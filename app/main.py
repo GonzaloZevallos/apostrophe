@@ -8,11 +8,12 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import partial
+from pathlib import Path
 from typing import Protocol, cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,17 @@ from app.customers.adapters.phone_countries_router import router as phone_countr
 from app.customers.adapters.router import router as customers_router
 from app.customers.application.ports import LastSales
 from app.db import make_engine
+from app.error_records.adapters.api_failures import MARKER_HEADERS, record_failure, route_templates
+from app.error_records.adapters.file_store import FileErrorRecords
+from app.error_records.adapters.front_reports_router import router as front_reports_router
+from app.error_records.adapters.place_table_files import PlaceTableFiles
+from app.error_records.adapters.uvicorn_log import filter_server_log
+from app.error_records.application.front_reports import (
+    FrontReports,
+    NoPlaceTables,
+    PlaceTables,
+)
+from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
 from app.expenses.adapters.expenses_ledger import SqlExpensesLedger
@@ -52,6 +64,7 @@ from app.money_format.adapters.router import router as money_format_router
 from app.onboarding.adapters.first_run_router import router as first_run_router
 from app.onboarding.adapters.opening import OnboardingOpening
 from app.onboarding.adapters.router import router as onboarding_router
+from app.onboarding.application.ports import UnexpectedFailures as OnboardingUnexpectedFailures
 from app.payment_methods.adapters.any_usage import AnyUsage
 from app.payment_methods.adapters.babel_defaults import BabelMethodDefaults
 from app.payment_methods.adapters.opening import PaymentMethodsOpening
@@ -72,6 +85,7 @@ from app.pinned_catalog.adapters.ticker import run_ticker
 from app.pinned_catalog.adapters.token_cipher import TokenCipher
 from app.pinned_catalog.adapters.upkeep_trigger import schedule_upkeep
 from app.pinned_catalog.application.channel_telegram import ChannelTelegram
+from app.pinned_catalog.application.ports import UnexpectedFailures
 from app.pinned_catalog.application.push import BusinessLocks
 from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
@@ -84,6 +98,7 @@ from app.results.adapters.router import router as results_router
 from app.sales.adapters.last_sales import SqlLastSales
 from app.sales.adapters.router import router as sales_router
 from app.sales.adapters.sales_ledger import SqlSalesLedger
+from app.sales.application.ports import UnexpectedStates
 from app.search.adapters.router import router as search_router
 from app.settings import Settings
 from app.shared.copy import CopyCatalog
@@ -190,7 +205,14 @@ async def _refused(request: Request, exc: Exception) -> JSONResponse:
 _METHODS_WITH_AMOUNT = frozenset({"POST", "PUT", "PATCH"})
 
 
-async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResponse:
+def answer_api_failure(request: Request, exc: Exception) -> PlainTextResponse:
+    # A failure nobody decided on: today's answer plus the marker. A plain `def`, so the
+    # record is written off the event loop; Starlette re-raises `exc` afterwards.
+    record_failure(request.scope, exc)
+    return PlainTextResponse("Internal Server Error", status_code=500, headers=MARKER_HEADERS)
+
+
+def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, MoneyNotRepresentable)
     if request.method in _METHODS_WITH_AMOUNT:
         # A write carrying a body whose amount is finer than the business's decimals reaches
@@ -207,8 +229,11 @@ async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResp
         )
     # A stored amount finer than the business's decimals is an integrity failure, never a
     # refusal of the request: 500, with the exception's own fixed literal and no amount.
+    record_failure(request.scope, exc)
     return JSONResponse(
-        status_code=500, content={"detail": str(exc), "code": MoneyNotRepresentable.code}
+        status_code=500,
+        content={"detail": str(exc), "code": MoneyNotRepresentable.code},
+        headers=MARKER_HEADERS,
     )
 
 
@@ -216,6 +241,8 @@ async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResp
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Starlette's `State` is untyped; `create_app` always assigns an `Engine`.
     upgrade_to_head(cast(Engine, app.state.engine))
+    # Never raises: an app whose Error records store cannot start still boots.
+    cast(ErrorRecorder, app.state.error_recorder).start()
     # The day-change ticker (ADR-0014): started only when asked, so the test app
     # (`upkeep_ticker=False`) never races a background sync against its own
     # assertions. Exposed on `app.state` so a test can prove it stops on shutdown.
@@ -230,6 +257,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ticker_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await ticker_task
+
+
+def _place_tables(directory: Path | None) -> PlaceTables:
+    return NoPlaceTables() if directory is None else PlaceTableFiles(directory)
 
 
 def create_app(
@@ -248,7 +279,7 @@ def create_app(
         ("/docs", "/redoc", "/openapi.json") if settings.api_docs else (None, None, None)
     )
     app = ProtectedFastAPI(
-        send_hsts=settings.secure_cookie,
+        send_hsts=settings.public_url_is_https,
         title="apostrophe",
         lifespan=lifespan,
         docs_url=docs_url,
@@ -263,6 +294,25 @@ def create_app(
     app.state.hasher = hasher or PasswordHasher()
     app.state.public_url = settings.public_url
     app.state.settings = settings
+    # Neither store touches a file here; `lifespan` starts the recorder.
+    error_records: ErrorRecords = (
+        NoErrorRecords()
+        if settings.error_records_dir is None
+        else FileErrorRecords(settings.error_records_dir, clock)
+    )
+    error_recorder = ErrorRecorder(error_records, settings.release, clock)
+    app.state.error_recorder = error_recorder
+    # One per app: it holds the limit of what the front may make this installation keep.
+    app.state.front_reports = FrontReports(
+        error_recorder, clock, _place_tables(settings.place_tables_dir)
+    )
+    # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
+    pinned_catalog_failures: UnexpectedFailures = error_recorder
+    app.state.pinned_catalog_failures = pinned_catalog_failures
+    onboarding_failures: OnboardingUnexpectedFailures = error_recorder
+    app.state.onboarding_failures = onboarding_failures
+    sales_unexpected_states: UnexpectedStates = error_recorder
+    app.state.sales_unexpected_states = sales_unexpected_states
     # `telegram=None` means the real adapter; every test but `telegram_http`'s own
     # injects a fake through this same keyword (the plan's invariant). The ticker
     # itself and the trigger dependency are the `upkeep` subtask's: this flag is only
@@ -277,6 +327,7 @@ def create_app(
     app.add_exception_handler(RequestValidationError, _without_request_data)
     app.add_exception_handler(Refused, _refused)
     app.add_exception_handler(MoneyNotRepresentable, _stored_amount_not_whole)
+    app.add_exception_handler(Exception, answer_api_failure)
     # A factory, not an instance: `get_business_opening` builds it over the request's
     # own `Session`. `CompositeOpening` composes every capability that seeds something
     # at opening, so a new one joins here, not as a second keyword argument on
@@ -443,6 +494,10 @@ def create_app(
     # Not `upkeep_gated` either: only a save that changed the symbol or the decimals may
     # touch the pin, and its router decides (ADR-0014).
     app.include_router(money_format_router, dependencies=gated)
+    app.include_router(front_reports_router, dependencies=gated)
+    # After the last router: a failure's Error record names its route from this map.
+    app.state.route_templates = route_templates(app.routes)
+    filter_server_log()
 
     if settings.web_dist is not None:
         if not (settings.web_dist / "index.html").is_file():

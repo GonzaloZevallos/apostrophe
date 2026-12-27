@@ -102,21 +102,9 @@
     "issue": 60
   },
   {
-    "screen": "ConfiguracionIntegraciones",
-    "rule": "touch-action",
-    "target": "button:Test it",
-    "issue": 60
-  },
-  {
     "screen": "ConfiguracionMensaje",
     "rule": "touch-action",
     "target": "button:Close",
-    "issue": 60
-  },
-  {
-    "screen": "ConfiguracionMensaje",
-    "rule": "touch-action",
-    "target": "button:Save the message",
     "issue": 60
   },
   {

@@ -37,7 +37,9 @@
  *   question is showing or a save (Collect's or the form's) is in flight. Close is never blocked by the host; back is
  *   held, with no question, only while Collect's save is in flight (`hold`, read from `collectSavingRef`).
  * - On its default exit a saved Sale is announced ("Sale to {name} saved · Undo") just before `leave()`, so the
- *   toast waits for the destination; a caller that passes `onSaved` owns its exit and gets no Undo.
+ *   toast waits for the destination; a Sale with a Customer also leaves the note of its new Account row
+ *   (`justRecorded.ts`) for that card to reveal. A caller that passes `onSaved` owns its exit and gets neither
+ *   Undo nor note.
  * - The re-pricing note's latch is host state (`useState`), so it ends with this route entry and no level-1
  *   Sheet closing resets it. A real Customer change is detected only in `onChosen`, from `committedRef` (the
  *   last committed render's Customer id and price), never from a closure; the latch steps as a render edge,
@@ -108,6 +110,7 @@ import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import { useUndoSale } from '../../sales/useUndoSale'
+import { setJustRecorded } from '../../justRecorded'
 import { parentOf } from '../../routes'
 import { useViewport } from '../../shell/useViewport'
 import CustomerFormCore from '../clientes/CustomerFormCore'
@@ -687,6 +690,10 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
             const name = customer.kind === 'known' ? customer.name : null
             if (onSaved === undefined) {
               announceSaved({ saleId: sale.id, name })
+              // For the Customer's card to reveal the row; `ScrollSync` drops it anywhere else.
+              if (draft.state.customerId !== null) {
+                setJustRecorded({ customerId: draft.state.customerId, kind: 'sale', id: sale.id })
+              }
               leave()
             } else onSaved(sale.id, name)
           }}

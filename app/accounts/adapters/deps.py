@@ -34,6 +34,14 @@ SESSION_COOKIE = "apostrophe_session"
 # password hashes): a digest from one context can never be replayed as another's.
 _CLIENT_ADDRESS_CONTEXT = "accounts.client-address.v1"
 
+# The home network's private ranges. One explicit list, never `ipaddress`'s `is_private`,
+# which also covers loopback, link-local and more.
+_HOME_NETWORKS = (
+    IPv4Network("10.0.0.0/8"),
+    IPv4Network("172.16.0.0/12"),
+    IPv4Network("192.168.0.0/16"),
+)
+
 # `auto_error=False`: the default would answer its own 401 before the cookie is looked at.
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -127,7 +135,7 @@ def _parse_ip(raw: str) -> IPv4Address | IPv6Address | None:
         return None
 
 
-def _is_trusted(
+def _is_inside(
     ip: IPv4Address | IPv6Address, networks: tuple[IPv4Network | IPv6Network, ...]
 ) -> bool:
     return any(network.version == ip.version and ip in network for network in networks)
@@ -143,7 +151,7 @@ def _forwarded_client(
         parsed = _parse_ip(raw)
         if parsed is None:
             return None
-        if not _is_trusted(parsed, networks):
+        if not _is_inside(parsed, networks):
             return parsed
     return None
 
@@ -159,7 +167,7 @@ def _direct_peer(request: Request, settings: Settings) -> _DirectPeer:
     is missing or cannot be read as an address is never trusted."""
     host = request.client.host if request.client else None
     address = _parse_ip(host) if host else None
-    is_trusted = address is not None and _is_trusted(address, settings.trusted_networks())
+    is_trusted = address is not None and _is_inside(address, settings.trusted_networks())
     return _DirectPeer(host, address, is_trusted)
 
 
@@ -191,3 +199,25 @@ def client_address(request: Request, settings: Annotated[Settings, Depends(get_s
 
 
 ClientAddressDep = Annotated[str, Depends(client_address)]
+
+
+def secure_cookie(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> bool:
+    """`Secure` on the session cookie, for every `set_cookie` and `delete_cookie` of it
+    (docs/adr/20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md).
+    The only reader of `X-Forwarded-Proto` in the codebase, and only from a trusted peer."""
+    peer = _direct_peer(request, settings)
+    if peer.is_trusted:
+        lines = ",".join(request.headers.getlist("x-forwarded-proto"))
+        forwarded_scheme = lines.split(",")[-1].strip().lower()
+        return settings.public_url_is_https or forwarded_scheme == "https"
+    # uvicorn never terminates TLS: a home machine that did not come through the proxy on
+    # this computer came over http, and its browser would drop a `Secure` cookie.
+    from_home = (
+        settings.trusts_only_loopback()
+        and peer.address is not None
+        and _is_inside(peer.address, _HOME_NETWORKS)
+    )
+    return settings.public_url_is_https and not from_home
+
+
+SecureCookieDep = Annotated[bool, Depends(secure_cookie)]

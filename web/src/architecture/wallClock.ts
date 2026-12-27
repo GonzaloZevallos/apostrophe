@@ -57,3 +57,23 @@ export function findWallClockReads(text: string): WallClockRead[] {
   }
   return found.sort((a, b) => a.line - b.line)
 }
+
+export interface ClockDrivingCall {
+  line: number
+  method: string
+}
+
+const CLOCK_DRIVING = /\.\s*clock\s*\.\s*(install|pauseAt|runFor|fastForward|resume|setSystemTime)\b/g
+
+/**
+ * Every place `text` drives the page's clock, with its line (ADR-0043, amendment GH-2158):
+ * only `e2e/helpers/clock.ts` may. `setFixedTime` stops no timer and is allowed. It reads
+ * text, so an aliased or destructured `clock` gets past it.
+ */
+export function findClockDriving(text: string): ClockDrivingCall[] {
+  const code = blankComments(text)
+  return [...code.matchAll(CLOCK_DRIVING)].map((match) => ({
+    line: code.slice(0, match.index).split('\n').length,
+    method: match[1] ?? '',
+  }))
+}

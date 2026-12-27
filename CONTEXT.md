@@ -332,7 +332,7 @@ De las últimas 8 semanas de lunes a domingo, la que tiene el total de Sales má
 _Avoid_: top week, record week
 
 **Best weekday**:
-Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no se marca ninguno cuando todos son $0. _In the app_: Best day.
+Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no hay ninguno cuando todos son $0. La API lo sigue marcando, pero la pantalla no muestra ninguna marca: se reconoce por la barra más larga y su cifra (docs/product/analysis-layout.md). _In the app_: no tiene palabra propia.
 _Avoid_: peak day, top day
 
 **Stock shortfall**:
@@ -381,7 +381,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-Un script que el Operator ejecuta a mano para restaurar el backup en un destino de prueba, nunca en la app en marcha. Informa el chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -478,7 +478,7 @@ Un aviso que el vendedor toca para abrir aquello a lo que apunta. Su oración ll
 _Avoid_: banner, card button, row, callout, alert
 
 **Design capture**:
-La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide. Nunca es un paso del Gate. En el teléfono la captura se toma en el viewport real del teléfono, sin agrandarlo nunca (scroll y unión); una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase, y nunca bloquea. Su regla completa vive en `docs/product/design-capture.md`.
+La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide; nunca es un paso del Gate, y en el teléfono se toma en su viewport real, sin agrandarlo nunca (scroll y unión). Una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase; eso no bloquea por sí solo, pero nunca reemplaza la mirada a la app en marcha que pide la Visual bar. Su regla completa vive en `docs/product/design-capture.md`.
 _Avoid_: screenshot test, visual regression test, snapshot, gate step
 
 **Screen image**:
@@ -522,11 +522,11 @@ El control del Gate que recorre las filas de teléfono del registro de pantallas
 _Avoid_: mobile test, phone audit, lint, allowlist
 
 **Drawing as guide**:
-Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto. La definición escrita del producto y los ADRs ganan sobre el dibujo. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto; la definición escrita del producto y los ADRs ganan sobre el dibujo. Juzga solo la diferencia con un dibujo: una falla visual de la app en marcha es siempre un hallazgo, con dibujo o sin él (Visual bar). En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: exact spec, pixel-perfect, design fidelity, mockup diff
 
 **Phone first**:
-Cuando hay que elegir, sale primero el flujo que funciona en el teléfono. El pulido es una tarea posterior que el dueño o PM elige programar. La computadora conserva todas las capacidades pero no recibe pulido dedicado. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Cuando hay que elegir, sale primero el flujo que funciona en el teléfono, y la computadora, que conserva todas las capacidades, nunca le gana al teléfono. No sirve para descartar ni postergar una falla visual en ninguno de los dos: la de una pantalla que la tarea toca se arregla en esa tarea, y la encontrada en otro lado abre su propio issue. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: mobile-only, responsive, mobile first, polish pass
 
 **Stored language**:
@@ -699,7 +699,7 @@ Eliminar con un toque, sin confirmación, la última Sale guardada desde New sal
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global y en el aviso en línea, sin prometer ni ofrecer reintentar (docs/product/offline-notice.md). Nunca hay más de un banner global en pantalla (en el teléfono flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell); un aviso en línea, en el lugar de avisos de una pantalla después de una solicitud que falló, es el mismo aviso en su segundo lugar y puede verse junto al banner. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), decisión del dueño del 2026-12-08, GH-1013; _In the app_: You're offline.
+El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global (nunca más de uno en pantalla) y en el aviso en línea de una pantalla, que puede verse junto al banner; no promete ni ofrece reintentar (docs/product/offline-notice.md). Tiene dos excepciones con nombre: el aviso de falla de la Customer search ("Customers did not load." con "Try again", decisión del dueño del 2026-12-08, GH-1013) y la línea del título de la cuenta de un Customer con filas en pantalla, que muestra solo el título, sin el detalle (GH-2043). _In the app_: You're offline.
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
@@ -759,9 +759,41 @@ Las páginas que describen la API y que la propia app puede servir en `/docs`, `
 _Avoid_: Swagger, API reference, developer portal, docs
 
 **Tunnel**:
-La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32` (docs/product/tunnel.md). Planned in GH-1901 (not yet in the code): la regla de la cookie de la Session a través del Tunnel y sus instrucciones en `README.md` y `scripts/serve.sh`. _In the app_: no tiene palabra propia.
+La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32`. Funciona a la vez que la entrada por http desde la red de casa: la cookie de la Session es `Secure` por el Tunnel y no lo es para un dispositivo de casa, según la regla de docs/product/tunnel.md, y sus instrucciones están en `README.md`. _In the app_: no tiene palabra propia.
 _Avoid_: VPN, port forwarding, published install, deploy, ngrok
 
 **Sealed copy**:
-Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. Lleva los conteos para poder compararlos después, pero abrirla no hace esa comparación; todavía ningún comando la hace ni la abre. _In the app_: no tiene palabra propia.
+Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. La hace y la sube al repositorio privado `python -m scripts.daily_copy`, que el Operator corre a mano porque ninguna copia está programada (docs/product/daily-copy.md), y el Restore drill la abre y compara esos conteos con los de la base que trae (docs/product/sealed-copy.md). _In the app_: no tiene palabra propia.
 _Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
+
+**Newest first**:
+La regla de que toda lista de cosas que ya pasaron va de lo más nuevo a lo más viejo, salvo una cuyo propio job es ocuparse primero de lo más viejo: "Owed to you" en Customers y Home, la vista previa de Record payment y el Reminder con sus Sales still owing; un gráfico no es una lista y va de izquierda a derecha. Por ahora se aplica solo a la cuenta del Customer, y su regla completa vive en `docs/product/newest-first.md`. En la app: no tiene palabra propia.
+_Avoid_: reverse order, descending, latest first, sort order, orden cronológico
+
+**Error record**:
+El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+_Avoid_: log, crash report, trace, telemetry, incident, alert
+
+**Crash message**:
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, o de la app entera cuando no se puede dibujar, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico y el mensaje en sí no registra nada: la rotura de una pantalla, con una Session, se reporta aparte (Front report). No es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+_Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
+
+**Front report**:
+Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Lo recibe `POST /error-reports`, con Session y dentro de un límite. El front lo manda cuando nadie atrapó un error, o cuando una pantalla de gastos atrapa uno inesperado, y hay una Session (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+_Avoid_: crash report, client error, telemetry, stack trace
+
+**Void effect**:
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: no tiene palabra propia; se lee en las líneas del pago y del Balance de la confirmación de Void del detalle de la Sale ("Its payment of {amount} ({method}) is deleted too." y, según la situación, "{customer} will owe you {amount}.", "{customer} will have a credit of {amount}." o "{customer} will owe you nothing.").
+_Avoid_: void preview, refund, reversal, Undo, delete impact
+
+**Payment reveal**:
+Lo que hace la ficha de un Customer al volver de guardar un Payment o una Sale abiertos desde ella: empieza arriba y muestra entera la fila de ese Payment o de esa Sale en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+_Avoid_: highlight, jump, auto-scroll, scroll restoration, note
+
+**Analysis layout**:
+Cómo se ubican y se leen las cifras de Analysis: la escala de las barras por día de la semana, las columnas y la segunda línea de las tablas, el lugar del selector de mes y de las marcas, y los títulos de sección. Nunca decide una cifra ni su cálculo, y su regla completa vive en `docs/product/analysis-layout.md`. En la app: no tiene palabra propia.
+_Avoid_: dashboard layout, grid, redesign
+
+**Visual bar**:
+Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de la app en marcha, en el teléfono y en la computadora, cada una con un nombre estable, qué falla, qué pasa y su test o "review". Una tarea arregla antes de fusionarse las fallas de las pantallas que toca, y solo el dueño da una excepción nueva, con fecha. Su texto completo vive en `DESIGN_STANDARDS.md`, "Visual bar"; en la app no tiene palabra propia.
+_Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide

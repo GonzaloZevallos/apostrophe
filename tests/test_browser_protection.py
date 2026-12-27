@@ -1,7 +1,11 @@
-"""Every answer of the app carries the browser protections, and every answer the static
-handler did not write is `private, no-store` (the ADR 20261224 on the browser protection
-headers). `protection_problems` is the one judge of a set of headers."""
+"""Every answer of the app carries the browser protections, every answer the static handler
+did not write is `private, no-store`, and a write is accepted only from the app's own pages
+or with a bearer token (the ADR 20261224 on both). `protection_problems` is the one judge of
+a set of headers, `unchecked_writes` of the writes of an app."""
 
+import asyncio
+import base64
+import hashlib
 import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
@@ -17,11 +21,23 @@ from sqlalchemy.engine import Engine
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.routing import Mount, Route
+from starlette.types import Message, Receive, Scope
 
+from app.accounts.adapters.deps import SESSION_COOKIE, bearer_scheme
+from app.browser_protection import ProtectedFastAPI
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.settings import Settings
 from app.static_spa import SpaStatic
-from tests.conftest import NOW, SETTINGS, TEST_HASHER, MovableClock
+from tests.conftest import (
+    CLIENT_EMAIL,
+    FRONT_HEADERS,
+    NOW,
+    SETTINGS,
+    TEST_HASHER,
+    MovableClock,
+    open_business,
+)
 from tests.fakes.telegram import FakeTelegram
 
 PROTECTIONS: Mapping[str, str] = {
@@ -30,18 +46,27 @@ PROTECTIONS: Mapping[str, str] = {
     "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }
 HSTS = "max-age=31536000"
+POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 PRIVATE = "private, no-store"
 NO_CACHE = "no-cache"
 
 
 def protection_problems(
-    response: Response, *, cache_control: str | None = PRIVATE, hsts: bool = False
+    response: Response,
+    *,
+    cache_control: str | None = PRIVATE,
+    hsts: bool = False,
+    policy: str = POLICY,
 ) -> list[str]:
     """What is wrong with an answer's headers. Each one is there exactly once with its
     value, or, where `None` is expected, is not there at all."""
     expected: dict[str, str | None] = dict(PROTECTIONS)
     expected["strict-transport-security"] = HSTS if hsts else None
     expected["cache-control"] = cache_control
+    expected["content-security-policy"] = policy
     problems: list[str] = []
     for name, value in expected.items():
         found = response.headers.get_list(name)
@@ -154,7 +179,9 @@ def test_what_the_static_handler_did_not_write_is_not_stored(
         ("GET", "/assets/missing.js", 404),
         ("POST", "/assets/app.js", 405),
     ):
-        response = served_client.request(method, path, headers={"Accept": "text/html"})
+        response = served_client.request(
+            method, path, headers={"Accept": "text/html", **FRONT_HEADERS}
+        )
 
         assert response.status_code == status, path
         assert protection_problems(response) == [], path
@@ -177,7 +204,7 @@ def test_the_errors_the_app_writes_itself_are_protected(engine: Engine) -> None:
             ("DELETE", "/health", 405),
             ("GET", "/boom", 500),
         ):
-            response = bare.request(method, path)
+            response = bare.request(method, path, headers=FRONT_HEADERS)
 
             assert response.status_code == status, path
             assert protection_problems(response) == [], path
@@ -194,6 +221,7 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engin
                 "Referrer-Policy": "unsafe-url",
                 "Permissions-Policy": "camera=*",
                 "Cache-Control": "public, max-age=60",
+                "Content-Security-Policy": "default-src *",
             }
         )
 
@@ -201,6 +229,148 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engin
         response = loose_client.get("/loose")
 
     assert protection_problems(response) == []
+
+
+def _sources(policy: str) -> dict[str, list[str]]:
+    directives = (directive.split() for directive in policy.split(";"))
+    return {words[0]: words[1:] for words in directives if words}
+
+
+def documentation_problems(policy: str, html: str) -> list[str]:
+    """What a documentation page's policy lacks to show the page `html` as served, or lets
+    through that no such page needs."""
+    sources = _sources(policy)
+    names = [directive.split()[0] for directive in policy.split(";") if directive.strip()]
+    problems = [f"the policy repeats {name}" for name in sources if names.count(name) > 1]
+    for script in re.findall(r"<script>(.*?)</script>", html, re.DOTALL):
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        if f"'sha256-{digest}'" not in sources.get("script-src", []):
+            problems.append(f"script-src: no hash of an inline script ('sha256-{digest}')")
+    allowed = {source for listed in sources.values() for source in listed}
+    for origin in sorted(set(re.findall(r"https://[^/\"'\s]+", html))):
+        if origin not in allowed:
+            problems.append(f"no directive allows {origin}")
+    for name in ("frame-ancestors", "object-src", "base-uri"):
+        if sources.get(name) != ["'none'"]:
+            problems.append(f"{name} is not 'none'")
+    if "'unsafe-inline'" in sources.get("script-src", []):
+        problems.append("script-src allows 'unsafe-inline'")
+    return problems
+
+
+def _documentation_pages(app: FastAPI) -> list[str]:
+    addresses = [app.docs_url, app.swagger_ui_oauth2_redirect_url, app.redoc_url]
+    return [address for address in addresses if address is not None]
+
+
+def test_each_documentation_page_has_a_policy_that_covers_what_it_serves(
+    engine: Engine,
+) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+    pages = _documentation_pages(app)
+    assert pages == ["/docs", "/docs/oauth2-redirect", "/redoc"]
+
+    with TestClient(app) as docs_client:
+        for address in pages:
+            response = docs_client.get(address)
+            policy = response.headers["content-security-policy"]
+
+            assert documentation_problems(policy, response.text) == [], address
+
+
+def test_a_documentation_page_loads_nothing_it_does_not_need(engine: Engine) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+
+    with TestClient(app) as docs_client:
+        swagger, redirect, redoc = (
+            _sources(docs_client.get(address).headers["content-security-policy"])
+            for address in _documentation_pages(app)
+        )
+
+    # Each page's whole policy, hashes apart: an extra host or directive turns this red.
+    # No validator.swagger.io: its badge would send the schema's address to a third party.
+    for policy in (swagger, redirect):
+        assert sum(source.startswith("'sha256-") for source in policy["script-src"]) == 1
+        policy["script-src"] = [s for s in policy["script-src"] if not s.startswith("'sha256-")]
+    locked = {
+        "default-src": ["'none'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+    }
+    library, favicon = "https://cdn.jsdelivr.net", "https://fastapi.tiangolo.com"
+    assert redirect == {**locked, "script-src": []}
+    assert swagger == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", favicon],
+        "connect-src": ["'self'"],
+    }
+    assert redoc == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "https://fonts.googleapis.com", "'unsafe-inline'"],
+        "font-src": ["https://fonts.gstatic.com"],
+        "img-src": ["'self'", "data:", favicon, "https://cdn.redoc.ly"],
+        "connect-src": ["'self'"],
+        "worker-src": ["blob:"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("policy", "problem"),
+    [
+        ("script-src {hash}; {nones}", "no directive allows https://cdn.example"),
+        ("script-src https://cdn.example; {nones}", "script-src: no hash of an inline script"),
+        (
+            "script-src {hash} https://cdn.example 'unsafe-inline'; {nones}",
+            "script-src allows 'unsafe-inline'",
+        ),
+        ("script-src {hash} https://cdn.example", "frame-ancestors is not 'none'"),
+        # A browser enforces the first of the two, `_sources` reads the last.
+        (
+            "script-src 'none'; script-src {hash} https://cdn.example; {nones}",
+            "the policy repeats script-src",
+        ),
+    ],
+)
+def test_the_documentation_checker_refuses_a_policy_that_does_not_fit(
+    policy: str, problem: str
+) -> None:
+    html = '<script src="https://cdn.example/a.js"></script><script>run()</script>'
+    digest = base64.b64encode(hashlib.sha256(b"run()").digest()).decode()
+    nones = "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+    found = documentation_problems(policy.format(hash=f"'sha256-{digest}'", nones=nones), html)
+
+    assert any(line.startswith(problem) for line in found), found
+
+
+@pytest.mark.parametrize(
+    "path", ["/docs/", "/docsx", "/Docs", "/docs/oauth2-redirect/", "/redoc/", "/api/docs"]
+)
+def test_a_path_that_only_resembles_a_documentation_page_has_the_apps_policy(
+    engine: Engine, path: str
+) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+
+    with TestClient(app, follow_redirects=False) as docs_client:
+        response = docs_client.get(path)
+
+    assert response.headers.get_list("content-security-policy") == [POLICY]
+
+
+def test_an_app_without_documentation_pages_has_the_apps_policy_on_their_paths() -> None:
+    app = ProtectedFastAPI(send_hsts=False, docs_url=None, redoc_url=None)
+
+    with TestClient(app) as docs_client:
+        for path in ("/docs", "/docs/oauth2-redirect", "/redoc"):
+            response = docs_client.get(path)
+
+            assert response.status_code == 404, path
+            assert response.headers.get_list("content-security-policy") == [POLICY], path
 
 
 def test_every_documentation_page_is_protected(engine: Engine) -> None:
@@ -218,7 +388,14 @@ def test_every_documentation_page_is_protected(engine: Engine) -> None:
             response = docs_client.get(str(address))
 
             assert response.status_code == 200, address
-            assert protection_problems(response) == [], address
+            # Each page has a policy of its own, judged by the tests above; the schema is
+            # no page.
+            policy = (
+                POLICY
+                if address == app.openapi_url
+                else response.headers["content-security-policy"]
+            )
+            assert protection_problems(response, policy=policy) == [], address
 
 
 def _https_settings() -> Settings:
@@ -270,6 +447,7 @@ def test_the_checker_fails_on_an_app_without_the_layer() -> None:
         "permissions-policy: [], expected "
         "['camera=(), microphone=(), geolocation=(), payment=(), usb=()']",
         "cache-control: [], expected ['private, no-store']",
+        f"content-security-policy: [], expected {[POLICY]}",
     ]
 
 
@@ -364,3 +542,259 @@ def test_the_route_guard_reports_a_route_it_does_not_know(
     add(served_app)
 
     assert unexpected_routes(served_app) == [reported]
+
+
+WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+CROSS_SITE = "request.cross_site"
+REFUSAL = {"detail": "This write did not come from the app's own pages", "code": CROSS_SITE}
+
+
+def _writes(app: FastAPI) -> list[tuple[str, str]]:
+    return [(method, path) for method, path in _api_routes(app) if method in WRITE_METHODS]
+
+
+def _send(
+    client: TestClient, method: str, path: str, headers: Mapping[str, str] | None = None
+) -> Response:
+    return client.request(method, re.sub(r"\{[^}]+\}", "1", path), headers=headers)
+
+
+def _refused_as_cross_site(response: Response) -> bool:
+    if response.status_code != 403:
+        return False
+    try:
+        answer = response.json()
+    except ValueError:
+        return False
+    return isinstance(answer, dict) and answer.get("code") == CROSS_SITE
+
+
+def unchecked_writes(
+    app: FastAPI, signal: Mapping[str, str] | None = None
+) -> list[tuple[str, str]]:
+    """The writes of the OpenAPI document of `app` that, sent with `signal` and nothing else
+    of where they come from, are not refused as cross-site."""
+    with TestClient(app) as unsigned:
+        return [
+            (method, path)
+            for method, path in _writes(app)
+            if not _refused_as_cross_site(_send(unsigned, method, path, signal))
+        ]
+
+
+def test_every_write_with_no_signal_is_refused(app: FastAPI) -> None:
+    assert ("POST", "/auth/login") in _writes(app)
+
+    assert unchecked_writes(app) == []
+
+
+def test_every_write_from_another_site_is_refused(app: FastAPI) -> None:
+    assert ("POST", "/auth/login") in _writes(app)
+
+    assert unchecked_writes(app, {"Sec-Fetch-Site": "cross-site"}) == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        ServerResponse(status_code=200),
+        ServerResponse(status_code=403),
+        PlainTextResponse("no", status_code=403),
+    ],
+    ids=["accepted", "empty-403", "not-json-403"],
+)
+def test_the_write_checker_fails_on_an_app_with_a_write_outside_the_check(
+    answer: ServerResponse,
+) -> None:
+    bare = FastAPI()
+
+    @bare.post("/things")
+    def things() -> ServerResponse:
+        return answer
+
+    assert unchecked_writes(bare) == [("POST", "/things")]
+
+
+@pytest.fixture
+def unsigned_client(app: FastAPI) -> Iterator[TestClient]:
+    """No default headers: a write carries exactly the signals its case names."""
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.mark.parametrize(
+    "signal",
+    [
+        {"Sec-Fetch-Site": "same-origin"},
+        {FRONT_HEADER_NAME: FRONT_HEADER_VALUE},
+        {"Authorization": "Bearer any-token"},
+    ],
+    ids=["same-origin", "front-header", "bearer"],
+)
+def test_every_write_with_one_good_signal_is_let_through(
+    app: FastAPI, unsigned_client: TestClient, signal: dict[str, str]
+) -> None:
+    for method, path in _writes(app):
+        response = _send(unsigned_client, method, path, signal)
+
+        assert not _refused_as_cross_site(response), (method, path)
+
+
+@pytest.mark.parametrize(
+    "fetch_site",
+    [
+        ["same-site"],
+        ["cross-site"],
+        ["none"],
+        ["Same-Origin"],
+        ["something-else"],
+        [""],
+        ["same-origin", "cross-site"],
+        ["same-origin", "same-origin"],
+    ],
+)
+def test_a_fetch_site_other_than_same_origin_is_refused_even_with_the_front_header(
+    unsigned_client: TestClient, fetch_site: list[str]
+) -> None:
+    headers = [("Sec-Fetch-Site", value) for value in fetch_site]
+    headers.append((FRONT_HEADER_NAME, FRONT_HEADER_VALUE))
+
+    response = unsigned_client.post("/auth/login", headers=headers)
+
+    assert response.status_code == 403
+    assert response.json() == REFUSAL
+
+
+@pytest.mark.parametrize("value", ["", "0", "true"])
+def test_a_front_header_with_another_value_is_refused(
+    unsigned_client: TestClient, value: str
+) -> None:
+    response = unsigned_client.post("/auth/login", headers={FRONT_HEADER_NAME: value})
+
+    assert response.status_code == 403
+    assert response.json() == REFUSAL
+
+
+def test_a_get_is_never_refused(unsigned_client: TestClient) -> None:
+    response = unsigned_client.get("/health", headers={"Sec-Fetch-Site": "cross-site"})
+
+    assert response.status_code == 200
+
+
+def test_a_refused_write_carries_every_protection(unsigned_client: TestClient) -> None:
+    response = unsigned_client.post("/auth/login", headers={"Sec-Fetch-Site": "cross-site"})
+
+    assert response.status_code == 403
+    assert response.json() == REFUSAL
+    assert protection_problems(response) == []
+
+
+def _write_scope(headers: list[tuple[bytes, bytes]]) -> Scope:
+    """A `POST` to a path no route has, with these header bytes and no others."""
+    return {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/nowhere",
+        "raw_path": b"/nowhere",
+        "query_string": b"",
+        "root_path": "",
+        "headers": headers,
+        "client": ("127.0.0.1", 50000),
+        "server": ("testserver", 80),
+    }
+
+
+def _raw_answer(app: FastAPI, scope: Scope, receive: Receive) -> Response:
+    """The answer of `app` called as a raw ASGI callable: nothing trims or re-encodes a
+    header, and `receive` is the test's own."""
+    sent: list[Message] = []
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    async def call() -> None:
+        await app(scope, receive, send)
+
+    asyncio.run(call())
+    start, *body = sent
+    return Response(
+        start["status"],
+        headers=start["headers"],
+        content=b"".join(message.get("body", b"") for message in body),
+    )
+
+
+async def _empty_body() -> Message:
+    return {"type": "http.request", "body": b"", "more_body": False}
+
+
+async def _unreadable_body() -> Message:
+    raise AssertionError("the body of a refused write was read")
+
+
+def test_a_write_is_refused_without_reading_its_body(app: FastAPI) -> None:
+    scope = _write_scope([(b"content-type", b"application/json"), (b"content-length", b"2")])
+    scope.update(path="/auth/login", raw_path=b"/auth/login")
+
+    response = _raw_answer(app, scope, _unreadable_body)
+
+    assert response.status_code == 403
+    assert response.json() == REFUSAL
+    assert protection_problems(response) == []
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        None,
+        b"",
+        b"Bearer",
+        b"Bearer   ",
+        b"Bearer \xa0",
+        b"Bearer\tx",
+        b"Bearer  x",
+        b"bearer x",
+        b"BEARER x",
+        b"Basic x",
+    ],
+)
+def test_a_write_is_exempt_by_bearer_exactly_when_the_session_gate_reads_one(
+    app: FastAPI, authorization: bytes | None
+) -> None:
+    headers = [] if authorization is None else [(b"authorization", authorization)]
+    credentials = asyncio.run(bearer_scheme(Request(_write_scope(headers))))
+
+    response = _raw_answer(app, _write_scope(headers), _empty_body)
+
+    assert _refused_as_cross_site(response) == (credentials is None)
+
+
+def test_a_cross_site_write_with_a_sellers_cookie_changes_nothing(
+    unsigned_client: TestClient, engine: Engine, clock: MovableClock
+) -> None:
+    token = open_business(unsigned_client, engine, clock, "Primer Negocio", CLIENT_EMAIL)
+    unsigned_client.cookies.clear()
+    unsigned_client.cookies.set(SESSION_COOKIE, token)
+
+    def forge(fetch_site: str) -> Response:
+        return unsigned_client.post(
+            "/api/withdrawal-reasons",
+            json={"name": "Forged"},
+            headers={"Sec-Fetch-Site": fetch_site},
+        )
+
+    def names() -> list[str]:
+        return [reason["name"] for reason in unsigned_client.get("/api/withdrawal-reasons").json()]
+
+    refused = forge("cross-site")
+
+    assert refused.status_code == 403
+    assert refused.json() == REFUSAL
+    assert "Forged" not in names()
+
+    # The control: the same request from the app's own page creates it.
+    assert forge("same-origin").status_code == 201
+    assert "Forged" in names()

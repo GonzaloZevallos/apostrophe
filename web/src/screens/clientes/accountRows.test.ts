@@ -1,10 +1,10 @@
-/** `deleteRowIndices` and `ledgerRowView`: one row per later payment, deletable once. */
+/** `shownRows`, `rowKey` and `ledgerRowView`: the account newest first, and what each row says. */
 
 import { expect, test } from 'vitest'
 import type { HowPaid, Standing } from '../../api/payments'
 import type { AccountRow, Payment } from '../../api/payments'
 import { moneyFormatter } from '../../format/money'
-import { deleteRowIndices, ledgerRowView as ledgerRowViewWith, rowKey } from './accountRows'
+import { accountRowKey, ledgerRowView as ledgerRowViewWith, rowKey, shownRows } from './accountRows'
 
 const MONEY = moneyFormatter({ symbol: '$', decimals: 0 })
 
@@ -38,21 +38,43 @@ function paymentRow(paymentId: number, standing: Standing = 'settled', running =
   }
 }
 
-test('each payment row gets its own index, once', () => {
-  expect([...deleteRowIndices([sale(1), sale(2), paymentRow(8), paymentRow(9)])]).toEqual([2, 3])
+test.each([
+  ['the Sale recorded first', [sale(1), paymentRow(8)], ['payment-8', 'sale-1']],
+  ['the Payment recorded first', [paymentRow(8), sale(1)], ['sale-1', 'payment-8']],
+])('a same-day Sale and Payment, %s, are shown in reverse', (_order, rows, keys) => {
+  const sameDay = rows.map((row) => ({ ...row, date: '2026-10-05' }))
+  expect(shownRows(sameDay).map(rowKey)).toEqual(keys)
 })
 
-test('a lone payment row gets one index', () => {
-  expect([...deleteRowIndices([paymentRow(7, 'credit', -3000)])]).toEqual([0])
+// The front has no `recorded_at`: a tie is same-date rows in the order the API gave them.
+test('tied rows are the API order reversed as it came, never sorted again', () => {
+  const tied = [paymentRow(9), sale(2), paymentRow(3), sale(7)]
+  expect(shownRows(tied).map(rowKey)).toEqual(['sale-7', 'payment-3', 'sale-2', 'payment-9'])
 })
 
-test('sale rows never get an index', () => {
-  expect(deleteRowIndices([sale(1), sale(2)]).size).toBe(0)
+test('a Credit, the ledger\'s last row, is shown first with its own running balance', () => {
+  const rows = [sale(1), paymentRow(8, 'credit', -3000)]
+  expect(shownRows(rows)[0]).toEqual(paymentRow(8, 'credit', -3000))
+})
+
+test('the API\'s rows are left unmutated', () => {
+  const rows = Object.freeze([sale(1), paymentRow(8), sale(2)])
+  const before = structuredClone(rows)
+  const shown = shownRows(rows)
+  expect(shown).not.toBe(rows)
+  expect(rows).toEqual(before)
 })
 
 test('row keys come from the ids of each kind', () => {
   expect(rowKey(sale(4))).toBe('sale-4')
   expect(rowKey(paymentRow(8))).toBe('payment-8')
+})
+
+test('the key built from a kind and an id is the row\'s own key, for a Sale and a Payment', () => {
+  expect(accountRowKey({ kind: 'sale', id: 4 })).toBe('sale-4')
+  expect(accountRowKey({ kind: 'sale', id: 4 })).toBe(rowKey(sale(4)))
+  expect(accountRowKey({ kind: 'payment', id: 8 })).toBe('payment-8')
+  expect(accountRowKey({ kind: 'payment', id: 8 })).toBe(rowKey(paymentRow(8)))
 })
 
 function saleWith(howPaid: HowPaid, standing: Standing, running: number, methodName = 'Cash'): AccountRow {

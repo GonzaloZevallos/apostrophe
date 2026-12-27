@@ -1,10 +1,12 @@
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
+- Cuando paso de una pestaña a otra, muchas veces con una sola mano y un cliente esperando, quiero que lo que se repite en todas quede siempre en el mismo lugar, para tocarlo sin volver a buscarlo.
 - Cuando leo una Sheet o un formulario de Settings, quiero que el título y el contenido empiecen en la misma línea, para recorrerlo de un vistazo.
 - Cuando cargo un dato en cualquier formulario, quiero que cada control se vea y se lea igual en todas las pantallas, para completarlo rápido desde el teléfono sin dudar qué es cada cosa.
 - Cuando uso el texto agrandado, quiero que los controles sigan completos y con aire, para leerlos y tocarlos sin equivocarme.
 - Cuando cambio algo en un formulario desde el celular, quiero tener su botón principal siempre abajo, al alcance del pulgar, para guardar sin buscarlo ni bajar hasta el final.
+- Cuando configuro o cambio el mensaje de mi Catalog o mis Integrations de Telegram desde el celular, con poco tiempo, quiero tener siempre al alcance el botón que termina la tarea y, si algo falla, ver por qué sin buscarlo, para terminar en la primera visita y saber si funcionó.
 - Cuando miro una pantalla, quiero que un enlace se vea igual en todas partes y que una acción nunca parezca un enlace, para saber qué va a pasar antes de tocar.
 - Cuando necesito achicar una lista con poco tiempo, quiero reconocer el campo de búsqueda de un vistazo en cualquier pantalla, para empezar a tipear sin buscar dónde.
 - Cuando ya tipeé una búsqueda y necesito otra, muchas veces con un cliente esperando, quiero borrar el texto con un toque sin perder el teclado, para tipear la siguiente enseguida.
@@ -15,7 +17,7 @@
 
 ## Alcance
 
-Esta definición dice cómo se ven los controles compartidos de los formularios. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
+Esta definición dice cómo se ven los controles compartidos de los formularios y en qué lugar queda lo que se repite entre las pestañas. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
 
 ## Reglas
 
@@ -31,6 +33,34 @@ Esta definición dice cómo se ven los controles compartidos de los formularios.
   - Las partes de un mismo control no cuentan como controles separados: la cifra, la abreviatura de la Unit y los botones − y + de un Quantity field son un solo control.
   - Es un mínimo: nunca achica un espacio que ya es mayor.
 - **Accesibilidad:** cada control conserva su rol y su nombre accesible.
+- **Botón principal no disponible:** cómo se ve el botón principal mientras no se puede usar lo define [unavailable-button.md](unavailable-button.md).
+
+## Lo que se repite entre pestañas no se mueve
+
+Un elemento que se repite entre pantallas ocupa el mismo lugar y mide lo mismo en todas, también mientras cargan. La regla vale para los Tab roots: Home, Analysis, Sales, Customers y Products, y en la computadora también Expenses. Las tarjetas, los detalles y las Sheets siguen las reglas de sus propios encabezados.
+
+- **Cómo se compara:** en el mismo dispositivo y al mismo ancho, con la página arriba de todo, sin un teclado de texto abierto y con los mismos avisos generales de la app a la vista. Una diferencia de más de 0,5 px es un defecto.
+- **Qué no se mueve en el teléfono:**
+  - el avatar "Settings": su caja completa;
+  - el título, o la fecha en Home y Analysis: su borde izquierdo y su centro vertical. El tamaño y el largo del texto pueden ser distintos;
+  - la barra de abajo con su +.
+- **Una sola fila de encabezado en el teléfono:** la comparten todos los Tab roots. Lleva el título o la fecha, las acciones de la pestaña si las tiene y, al final, el avatar.
+  - Tiene un único alto mínimo de 44 px, un único espacio de arriba y un único borde derecho, tenga o no un botón redondo. El avatar queda donde lo dejan Customers y Products, que llevan ese botón.
+  - Ninguna pestaña tiene reglas de CSS propias para su encabezado.
+  - Qué muestra cada pestaña en la fila lo decide `docs/product/navigation.md` y la definición de cada capacidad.
+  - La fila de Customers que se ve detrás de la Sheet de Customer nuevo, sin avatar, conserva el mismo alto.
+- **Mientras carga, falla o está vacía:** la fila tiene el mismo alto, y el avatar y el título o la fecha están en el mismo lugar que con datos, también sin conexión.
+- **En la computadora:** no se mueven la barra lateral ni el título de la página, que conserva su borde de arriba y su borde izquierdo.
+  - La única excepción permanente es el borde de arriba del título de Home, porque el nombre del Business va arriba de él (navigation.md, criterio 37). Su borde izquierdo sí coincide.
+  - Otra diferencia del título que no salga del mismo encabezado compartido se mide, se escribe en el pull request y se nombra como excepción en el test. Nunca se saltea en silencio.
+- **Una pestaña nueva** cumple la regla desde el primer día, porque el control toma las pestañas del registro de pantallas.
+- Si un dibujo muestra otra cosa, gana este texto.
+
+### Métricas
+
+1. **Nada compartido se mueve:** un test e2e recorre todos los Tab roots a 320, 390 y 1280 px, en claro, y falla cuando un elemento de esta sección cambia más de 0,5 px entre dos pestañas. La falla nombra el elemento, las dos pestañas y la diferencia. `DESIGN_STANDARDS.md`, "Visual bar", nombra ese test.
+2. **Tampoco al cargar:** diferencias de más de 0,5 px en el alto de la fila o en el lugar del avatar entre los estados de carga, error, vacío y con datos de una misma pestaña del teléfono: 0.
+3. **Ninguna lista a mano:** agregar un Tab root lo suma al control sin editar el test.
 
 ## Encabezado de una Sheet
 
@@ -111,7 +141,7 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 ![Business en el celular](../assets/screens/ConfiguracionNegocio.webp)
 
-- **Qué formularios la cumplen.** Business (parte 1 de GH-1830), Prices y Currency and decimals (parte 2). Catalog message e Integrations todavía tienen su botón debajo del último campo y se suman en la parte siguiente.
+- **Qué formularios la cumplen.** Business (parte 1 de GH-1830), Prices y Currency and decimals (parte 2), y Catalog message e Integrations (parte 3).
 - **El control compartido.** Es `PinnedActions` (`web/src/components/PinnedActions.tsx`), dentro del mismo `<form>`. En el teléfono fija la fila del botón, mide su alto y lo reserva al final del scroll, también cuando un aviso la hace más alta. Ese espacio forma parte de `--bottom-chrome-height`, el único valor de espacio de abajo (navigation.md, "Espacio de abajo"). En la computadora no agrega nada. Los formularios en una Sheet siguen con su propia fila (ADR-0062).
 - **Con el teclado abierto.** La fila vuelve a su lugar en el formulario y no reserva espacio. Un toast pasa arriba de la pantalla, así que no puede tapar el botón.
 - **El rechazo de un campo.** En el teléfono, `useRevealRefusal` trae a la vista el mensaje que está junto al campo, sin mover el foco, también cuando un rechazo reemplaza a otro. En la computadora no scrollea nada.
@@ -119,10 +149,21 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 - **Business en la computadora.** El error genérico va junto al nombre y el Offline notice debajo de Save, como antes. Cruzar los 900 px conserva el nombre tipeado y no deja espacio reservado.
 - **Prices.** El error genérico y el Offline notice de un guardado fallido van arriba de "Save the prices". En la computadora el orden es el de antes: interruptores, líneas de ayuda, aviso y botón.
 - **Currency and decimals.** El rechazo del símbolo sigue junto a su campo y en el teléfono se trae a la vista. Los rechazos de bajar y de subir los decimales, el error genérico y el Offline notice van arriba de Save. En la computadora el orden es el de antes: símbolo, decimales, Example, aviso y Save.
+- **Integrations.** La fila lleva, en este orden, el error, el Offline notice, el aviso sobre el mensaje fijado anterior y "Test it". "Find my chat" usa el mismo error y el mismo Offline notice, así que sus motivos también se ven ahí. El campo del token sigue atado al error para la tecnología de asistencia, y Enter desde un campo corre la prueba una sola vez. En el teléfono, el toast "Test sent" flota arriba de la fila. "Go to the catalog" sigue después del formulario.
+- **Límite conocido de Integrations.** Con el teclado abierto, Enter corre la prueba pero nada scrollea hasta el resultado: el motivo de una falla o el aviso sobre el mensaje fijado anterior pueden quedar fuera de la vista hasta scrollear o cerrar el teclado.
+- **Catalog message.** La fila lleva, en este orden, el error genérico, el Offline notice y "Save the message". El rechazo del header o del footer queda junto a su campo y se trae a la vista, también cuando uno del footer sigue a uno del header.
+- **El mismo formulario en el Onboarding.** Quien muestra `CatalogMessageForm` o `IntegrationsForm` elige con la prop obligatoria `actions`: Settings pasa `pinned` y los pasos 3 y 4 del Onboarding pasan `inline`. Con `inline` no hay fila fija ni se trae nada a la vista: el orden y el comportamiento son los de siempre, en todo ancho.
+- **Catalog message e Integrations en la computadora.** El orden de campos, errores, avisos, botón y toast es el de siempre, y nada scrollea solo.
+
+![Integrations en el celular](../assets/screens/ConfiguracionIntegraciones.webp)
+
+![Catalog message en el celular](../assets/screens/ConfiguracionMensaje.webp)
 
 ## Métricas
 
-Botón principal de un formulario, partes 1 y 2 de GH-1830. Se miden en Settings → Business, Prices y Currency and decimals; Catalog message e Integrations se suman en la parte siguiente.
+### Business, Prices y Currency and decimals (partes 1 y 2 de GH-1830)
+
+Botón principal de un formulario. Se miden en Settings → Business, Prices y Currency and decimals.
 
 - **Siempre a la vista**: en el teléfono y con el teclado cerrado, Save está dentro del viewport al abrir y al final del scroll en el 100 % de los casos, en Business con el formulario corto (un idioma) y con el largo (dos idiomas en un viewport bajo), en Prices al abrir, y en Currency and decimals con un rechazo de subir los decimales en un viewport de 320×400 al final del scroll, según `web/e2e/settings.spec.ts`.
 - **Nada tapado**: contenido que al final del scroll queda debajo del botón: 0; toasts "Saved" y "Prices saved" que se superponen con él: 0, según el mismo spec.
@@ -131,6 +172,17 @@ Botón principal de un formulario, partes 1 y 2 de GH-1830. Se miden en Settings
 - **La computadora no cambia**: cambios en el orden de campo, errores, Save y Offline notice a 900 px o más: 0, según `BusinessGroup.test.tsx`. Lo mismo en el orden de Prices y de Currency and decimals, según `PricingGroup.test.tsx` y `CurrencyAndDecimals.test.tsx`.
 - **Ningún espacio de más**: espacio reservado para el botón con el teclado abierto, al salir de la pantalla o al cruzar a 900 px: 0.
 - **Mobile check**: la lista de infractores de `touch-action` pierde solo las entradas de Save de ConfiguracionNegocio y de "Save the prices" de ConfiguracionPrecios, y ninguna lista crece.
+
+### Catalog message e Integrations (parte 3 de GH-1830)
+
+- **Siempre a la vista**: en el teléfono y con el teclado cerrado, "Save the message" y "Test it" están en la fila fija, dentro del viewport desde que se abre la pantalla hasta el final del scroll, en el 100 % de los casos.
+- **Nada tapado**: a 320 px, según `web/e2e/settings.spec.ts`, "Go to the catalog" y los rechazos del header y del footer terminan arriba de la fila. Después de una prueba exitosa, el aviso sobre el mensaje fijado anterior y "Test it" se ven enteros; toasts que se superponen con la fila: 0.
+- **Con el teclado abierto**: en un campo de Catalog message, la fila deja de estar fija, el campo se ve y un toque en el botón guarda exactamente una vez, según el mismo spec.
+- **El resultado, donde se lo busca**: en el teléfono, los errores y avisos del formulario están en la fila, y los rechazos del header y del footer se traen a la vista, también uno después del otro, según los tests de los dos formularios.
+- **Una sola prueba por Enter**: Enter desde un campo de Integrations corre "Test it" exactamente una vez.
+- **La computadora no cambia**: cambios en el orden de campos, errores, avisos y botón a 900 px o más: 0, con una comprobación por formulario.
+- **El Onboarding no cambia**: filas fijas en los pasos 3 y 4 en el teléfono: 0, con el orden de campos, avisos y botón de siempre, según `Steps.test.tsx`.
+- **Mobile check**: la lista de infractores de `touch-action` pierde solo "Save the message" de ConfiguracionMensaje y "Test it" de ConfiguracionIntegraciones, y ninguna lista crece.
 
 ## Fechas
 

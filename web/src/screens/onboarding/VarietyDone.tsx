@@ -9,6 +9,7 @@
 
 import { type FormEvent, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { ApiError, NetworkError, get } from '../../api/client'
 import { keys } from '../../api/keys'
@@ -21,9 +22,9 @@ import SinConexion from '../../components/SinConexion'
 import { useMoney } from '../../format/moneyContext'
 import { ONBOARDING_STOCK } from '../../routes'
 import type { Variety } from '../Variedades'
-import { COMMON_TEXT } from '../../copy/common'
 import { CHECKLIST_DONE } from '../../copy/inicio'
 import { ONBOARDING_TEXT } from '../../copy/onboarding'
+import { priceWithUnit } from '../../copy/readers/priceWithUnit'
 
 export interface VarietyDoneProps {
   target: OnboardingTarget
@@ -33,6 +34,7 @@ export interface VarietyDoneProps {
 
 export default function VarietyDone({ target, onStale }: VarietyDoneProps) {
   const money = useMoney()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const query = useQuery({
     queryKey: [...keys.variety(String(target.id)), 'step-one'],
@@ -60,7 +62,7 @@ export default function VarietyDone({ target, onStale }: VarietyDoneProps) {
       <div className="onboarding__tarjeta">
         <span className="onboarding__tarjeta-nombre">{target.name}</span>
         <span className="onboarding__tarjeta-detalle">
-          {price === null ? '' : COMMON_TEXT.pricePerGram(money.money(price.list_price))}
+          {price === null ? '' : priceWithUnit(money.money(price.list_price), query.data.unit, t)}
         </span>
         <span className="onboarding__tarjeta-detalle">{CHECKLIST_DONE}</span>
       </div>

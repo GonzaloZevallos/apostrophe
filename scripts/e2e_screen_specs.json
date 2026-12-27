@@ -4,6 +4,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -12,6 +13,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -20,6 +22,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -28,6 +31,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -82,6 +86,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/tapBudget.spec.ts"
   ],
@@ -93,6 +98,7 @@
     "web/e2e/inicioCobrar.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
@@ -155,6 +161,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/priceModal.spec.ts",
@@ -170,6 +177,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -177,6 +185,7 @@
     "web/e2e/clientesCobrar.spec.ts",
     "web/e2e/cobroHoja.spec.ts",
     "web/e2e/cobroModal.spec.ts",
+    "web/e2e/crashScreen.spec.ts",
     "web/e2e/customerSheet.spec.ts",
     "web/e2e/customers.spec.ts",
     "web/e2e/flow.spec.ts",
@@ -184,7 +193,9 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/leaveWithBack.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
+    "web/e2e/paymentReveal.spec.ts",
     "web/e2e/payments.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
@@ -199,8 +210,10 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
-    "web/e2e/tapBudget.spec.ts"
+    "web/e2e/tapBudget.spec.ts",
+    "web/e2e/unavailableButton.spec.ts"
   ],
   "inicio": [
     "web/e2e/barFit.spec.ts",
@@ -210,6 +223,7 @@
     "web/e2e/inicioCobrar.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
@@ -257,9 +271,11 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/priceModal.spec.ts",
+    "web/e2e/productUnitPrice.spec.ts",
     "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
@@ -270,12 +286,15 @@
   ],
   "ventas": [
     "web/e2e/clientesCobrar.spec.ts",
+    "web/e2e/collectTotalLayout.spec.ts",
     "web/e2e/customers.spec.ts",
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/leaveWithBack.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/onboarding.spec.ts",
+    "web/e2e/paymentReveal.spec.ts",
     "web/e2e/payments.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
@@ -291,6 +310,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
     "web/e2e/sharedControls.spec.ts",
+    "web/e2e/unavailableButton.spec.ts",
     "web/e2e/withdrawalSheet.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ]

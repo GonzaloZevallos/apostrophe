@@ -95,9 +95,9 @@ def pin_runner(capture: list[tuple[str, dict[str, Any]]]) -> list[str]:
 def pin_node(capture: list[tuple[str, dict[str, Any]]]) -> list[str]:
     broken = []
     for name, job in capture:
-        found = [s for s in steps(job) if s.get("uses") == "actions/setup-node@v7"]
+        found = uses_of(job, "actions/setup-node")
         if not any(str(s.get("with", {}).get("node-version")) == "24" for s in found):
-            broken.append(f"{name} lacks setup-node@v7 with node 24")
+            broken.append(f"{name} lacks setup-node with node 24")
     return broken
 
 
@@ -177,7 +177,7 @@ def is_subsequence(wanted: list[str], found: list[str]) -> bool:
 
 
 CAPTURE_ORDER = [
-    "actions/setup-node@v7",
+    "actions/setup-node@",
     "astral-sh/setup-uv@",
     "Tools the capture needs",
     "actions/checkout@",
@@ -185,7 +185,7 @@ CAPTURE_ORDER = [
     "uv sync --locked",
     "scripts/design/screen-images.sh",
     "GITHUB_STEP_SUMMARY",
-    "actions/upload-artifact@v4",
+    "actions/upload-artifact@",
 ]
 
 
@@ -210,12 +210,8 @@ def pin_master_order(master: Workflow) -> list[str]:
 def pin_uploads(workflow: Workflow, label: str) -> list[str]:
     broken = []
     for name, job in jobs(workflow).items():
-        for step in steps(job):
-            if not str(step.get("uses", "")).startswith("actions/upload-artifact"):
-                continue
+        for step in uses_of(job, "actions/upload-artifact"):
             where = f"{label}/{name}"
-            if step["uses"] != "actions/upload-artifact@v4":
-                broken.append(f"{where} upload is not @v4")
             if step.get("if") != "always()":
                 broken.append(f"{where} upload is not if: always()")
             options = step.get("with", {})
@@ -548,7 +544,7 @@ def test_another_node_is_rejected() -> None:
     for step in steps(jobs(master)["capture"]):
         if str(step.get("uses", "")).startswith("actions/setup-node"):
             step["with"]["node-version"] = "22"
-    assert pin_node(capture_jobs(master, pr)) == ["master/capture lacks setup-node@v7 with node 24"]
+    assert pin_node(capture_jobs(master, pr)) == ["master/capture lacks setup-node with node 24"]
 
 
 def test_a_uv_that_differs_from_ci_is_rejected() -> None:
@@ -624,12 +620,10 @@ def test_an_upload_that_differs_is_rejected() -> None:
     master, _ = real()
     for step in steps(jobs(master)["capture"]):
         if str(step.get("uses", "")).startswith("actions/upload-artifact"):
-            step["uses"] = "actions/upload-artifact@v3"
             del step["if"]
             step["with"]["retention-days"] = 30
             step["with"]["path"] += "\n${{ runner.temp }}/screen-images/index.json"
     assert pin_uploads(master, "master") == [
-        "master/capture upload is not @v4",
         "master/capture upload is not if: always()",
         "master/capture retention-days is not 7",
         f"master/capture uploads {[*ARTIFACT_PATHS, f'{OUT}/index.json']}",

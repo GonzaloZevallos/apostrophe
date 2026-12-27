@@ -4,6 +4,7 @@ can move, and clients signed in to two different businesses."""
 import os
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -106,6 +107,14 @@ def reason_id(client: TestClient, name: str) -> int:
     and "Own use" are the two every business starts with)."""
     listed = client.get("/api/withdrawal-reasons").json()
     return int(next(reason["id"] for reason in listed if reason["name"] == name))
+
+
+@pytest.fixture(autouse=True)
+def _error_records_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keeps every test, and the processes it starts, away from the default Error records
+    directory. Function-scoped because two tests must not share a directory. It does not
+    create the directory."""
+    monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", str(tmp_path / "error-records"))
 
 
 @pytest.fixture

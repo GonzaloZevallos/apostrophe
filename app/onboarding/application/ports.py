@@ -67,6 +67,14 @@ class UserFacts(Protocol):
     def user_count(self) -> int: ...
 
 
+class UnexpectedFailures(Protocol):
+    """Where a failure the Onboarding caught and answered through is kept."""
+
+    def record_failure(self, failure: Exception, route: str) -> None:
+        """Records `failure`, raised by the request of the route template `route`."""
+        ...
+
+
 class FirstRuns(Protocol):
     """The three first-run stamps of one business (docs/adr/0046). A stamp is written
     only while it is null and never cleared or moved; neither method commits."""

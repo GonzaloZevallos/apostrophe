@@ -183,7 +183,7 @@ export default function NuevaVentaLinea({
           preview !== null && (
             <div className="nueva-venta__linea-detalle">
               {preview.rule !== 'gift' && (
-                <span className="nueva-venta__linea-preciogramo cifra-n">{money.money(preview.pricePerGram)}{COMMON_TEXT.perGram}</span>
+                <span className="nueva-venta__linea-preciogramo cifra-n">{money.money(preview.pricePerGram)}</span>
               )}
               <ReglaInsignia rule={preview.rule} typeName={preview.typeName} />
               <span className="nueva-venta__linea-total cifra-s">{money.money(preview.lineTotal)}</span>
@@ -298,7 +298,7 @@ export default function NuevaVentaLinea({
       {error === null && !figuresLoading && preview !== null && (
         <div className="nueva-venta__linea-detalle">
           {preview.rule !== 'gift' && (
-            <span className="nueva-venta__linea-preciogramo cifra-n">{money.money(preview.pricePerGram)}{COMMON_TEXT.perGram}</span>
+            <span className="nueva-venta__linea-preciogramo cifra-n">{money.money(preview.pricePerGram)}</span>
           )}
           <ReglaInsignia rule={preview.rule} typeName={preview.typeName} />
           <span className="nueva-venta__linea-total cifra-s">{money.money(preview.lineTotal)}</span>

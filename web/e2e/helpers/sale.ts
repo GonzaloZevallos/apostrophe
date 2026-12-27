@@ -56,8 +56,8 @@ export async function expectNewSaleOpen(page: Page): Promise<void> {
 }
 
 /** The "New sale to <name>" link on a Customer's page (its pinned footer): the entry, and what a layout spec measures. */
-export function customerNewSaleLink(page: Page, customer: string): Locator {
-  return page.getByRole('link', { name: `New sale to ${customer}` })
+export function customerNewSaleLink(page: Page, customer?: string): Locator {
+  return page.getByRole('link', { name: customer === undefined ? /^New sale to / : `New sale to ${customer}` })
 }
 
 /** Opens New sale from `from`; a sale opens with no customer chosen. */
@@ -153,6 +153,16 @@ export function collectButton(page: Page): Locator {
 /** Collect's confirm: the button that saves the sale, named "Collect" and the total. */
 export function saveSaleButton(page: Page): Locator {
   return collectDialog(page).getByRole('button', { name: /^Collect/ })
+}
+
+/**
+ * Collect's confirm would save the sale: it is enabled and it names the figure, which is there
+ * exactly when there is something to send. With no figure (a date's prices still coming) it is
+ * named "Collect" alone and a tap on it does nothing.
+ */
+export async function expectSaleReadyToSend(page: Page): Promise<void> {
+  await expect(saveSaleButton(page)).toBeEnabled()
+  await expect(saveSaleButton(page)).toHaveAccessibleName(/^Collect \$/)
 }
 
 /** Puts Collect up, unless it already is. */

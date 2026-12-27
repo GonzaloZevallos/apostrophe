@@ -52,6 +52,8 @@ export function e2eEnv(): Record<string, string> {
     ...(offset === undefined ? {} : { [CLOCK_OFFSET_VARIABLE]: offset }),
     APOSTROPHE_SECRET_KEY: E2E_SECRET_KEY,
     APOSTROPHE_DATABASE_URL: `sqlite:///${e2eDbPath()}`,
+    // Never the default, which is in the Operator's home.
+    APOSTROPHE_ERROR_RECORDS_DIR: `web/e2e/.tmp/error-records-${e2ePort()}`,
     APOSTROPHE_PUBLIC_URL: e2eBaseUrl(),
     APOSTROPHE_WEB_DIST: 'web/dist',
   }
@@ -100,6 +102,7 @@ export function mobileEnv(): Record<string, string> {
     ...(mobileLanguage() === 'en-XA' ? { [LANGUAGE_VARIABLE]: 'en-XA' } : {}),
     APOSTROPHE_SECRET_KEY: E2E_SECRET_KEY,
     APOSTROPHE_DATABASE_URL: `sqlite:///${mobileDbPath()}`,
+    APOSTROPHE_ERROR_RECORDS_DIR: `web/e2e/.tmp/error-records-mobile-${mobilePort()}`,
     APOSTROPHE_PUBLIC_URL: mobileBaseUrl(),
     APOSTROPHE_WEB_DIST: 'web/dist',
   }

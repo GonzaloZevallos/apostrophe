@@ -162,6 +162,7 @@ CI runs all of this on every pull request, and one job, `ci-ok`, gates the merge
 - `ruff` and strict `mypy` on the backend, typecheck and lint on the frontend. Nothing is
   silenced: the system refuses edits that add `# type: ignore`, `noqa` or `@ts-ignore`.
 - pytest, Vitest and Playwright end-to-end tests against the real backend, with coverage.
+- A scan of the change's commits for leaked keys and of the npm dependencies it brings in for high or critical advisories, repeated every week over master's history.
 - Know these before adding a route or a table:
   - `tests/test_gated_routes.py`: every route answers 401 without a session.
   - `tests/test_business_isolation.py`: no route reaches another business's records.
@@ -185,7 +186,10 @@ npm --prefix web ci
 npm --prefix web run build    # the front, served by the backend from web/dist
 scripts/serve.sh              # http://localhost:8000
 scripts/invite-business.sh    # prints a one-time link to open the first business
+scripts/list-errors.sh        # lists recorded errors, grouped by kind and place
 ```
+
+A successful `scripts/list-errors.sh` does not mean there are no errors: read what it prints.
 
 Before updating: if your `APOSTROPHE_TRUSTED_PROXIES` trusts every address, correct it
 (see `.env.example`), or the app will not start.
@@ -194,12 +198,54 @@ The API documentation (`/docs`, `/redoc` and `/openapi.json`) is off. `APOSTROPH
 turns it on. Warning: anyone who can reach the app then sees it, without signing in, through
 a tunnel too.
 
+Each Error record names the release that was running: the git commit the code was at when the
+app started. `scripts/serve.sh` takes it from git, so `APOSTROPHE_RELEASE` is normally left
+unset: git's answer wins over it, and a value left by hand goes stale at the next update. A
+record says `unknown` when git could not answer, or the app was started another way, and no
+valid value (7 to 40 lowercase hex characters) was given. The records are kept in
+`APOSTROPHE_ERROR_RECORDS_DIR`, by default `~/apostrophe-error-records`; only one running app
+may use a directory.
+
 The full guide (reaching it from a phone, running every check, changing the schema) is in
 [docs/development.md](docs/development.md).
 
 It isn't online yet ([#12](https://github.com/GonzaloZevallos/apostrophe/issues/12)). The
-planned hosting (Render, Turso, UptimeRobot and an encrypted daily backup) is written up in
+encrypted daily copy exists as a command the owner runs or schedules; Render, Turso and
+UptimeRobot are the planned hosting. Both are written up in
 [deploy/README.md](deploy/README.md).
+
+## Reach it from outside through a Cloudflare Tunnel
+
+The home network over plain http and a Cloudflare Tunnel over https work at the same time.
+`cloudflared` runs on the same computer and system as the app:
+
+```sh
+cloudflared tunnel --url http://localhost:8000
+```
+
+Set these two in `.env`, the second to the tunnel's https address, and restart the app:
+
+```sh
+APOSTROPHE_TRUSTED_PROXIES=127.0.0.1/32
+APOSTROPHE_PUBLIC_URL=https://<the tunnel's address>
+```
+
+Never use that proxy value on the published install, and never list your home network.
+
+- **Quick tunnel** (a new address on every restart of `cloudflared`): signing in needs no
+  edit after a restart. Sellers sign in again at the new address, and unopened links with
+  the old address must be issued again.
+  Before issuing new links, set `APOSTROPHE_PUBLIC_URL` to the new address and restart the app.
+- **Named tunnel**: the address is set once, so neither cost applies.
+- Opening a new link needs the tunnel up, even at home.
+- Home devices are covered at addresses in `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. On the computer itself, use its network address instead of `localhost`.
+
+Check it by hand:
+
+1. Sign in through the tunnel: the browser's developer tools show the session cookie as
+   `Secure`.
+2. From one network (mobile data, say) fail to sign in 20 times with made-up emails, then
+   sign in from another network: it still works. The first one stays locked for 15 minutes.
 
 ## Docs
 

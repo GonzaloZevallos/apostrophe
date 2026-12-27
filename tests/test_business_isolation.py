@@ -490,6 +490,13 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("POST", "/onboarding-progress/passes"): {"step": "header_footer", "as": "done"},
     ("PUT", "/pricing-settings"): {"is_bulk_pricing": False, "is_vip_customers": False},
     ("PUT", "/api/money-format"): {"symbol": "ZZ", "decimals": 0},
+    # It names no record: the Business is only the report limit's key.
+    ("POST", "/error-reports"): {
+        "kind": "TypeError",
+        "route": "/sales/:id",
+        "release": "0123abc",
+        "frames": [],
+    },
     ("POST", "/auth/password"): {
         "current_password": "the wrong current password",
         "new_password": "a new password of some length",

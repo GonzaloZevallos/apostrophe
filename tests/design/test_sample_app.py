@@ -549,3 +549,55 @@ def test_the_pinned_today_is_the_pinned_instant_s_date() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("APOSTROPHE_")}
 
     assert sample_app.sample_today(env, True) == PINNED_INSTANT.date()
+
+
+def test_the_server_env_names_its_own_variables_inside_the_workdir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sample_app = load_script()
+    for name in [name for name in os.environ if name.startswith("APOSTROPHE_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "inherited-secret")
+    workdir = tmp_path.resolve() / "sample"
+
+    env = sample_app.server_env("http://127.0.0.1:9", workdir)
+
+    ours = {name: value for name, value in env.items() if name.startswith("APOSTROPHE_")}
+    # Compared apart, so that a failure never prints the generated secret.
+    fresh = ours.pop("APOSTROPHE_SECRET_KEY", "") not in ("", "inherited-secret")
+    assert fresh
+    assert ours == {
+        "APOSTROPHE_DATABASE_URL": f"sqlite:///{workdir / 'sample.db'}",
+        "APOSTROPHE_ERROR_RECORDS_DIR": str(workdir / "error-records"),
+        "APOSTROPHE_PUBLIC_URL": "http://127.0.0.1:9",
+        "APOSTROPHE_WEB_DIST": "web/dist",
+    }
+    assert not workdir.exists()
+
+
+def test_the_server_env_keeps_no_apostrophe_variable_of_the_shell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", "/inherited/records")
+    monkeypatch.setenv("APOSTROPHE_TRUSTED_PROXIES", "127.0.0.1/32")
+    monkeypatch.setenv("SAMPLE_UNRELATED", "kept")
+
+    env = load_script().server_env("http://127.0.0.1:9", tmp_path)
+
+    assert env["APOSTROPHE_ERROR_RECORDS_DIR"] == str(tmp_path.resolve() / "error-records")
+    assert "APOSTROPHE_TRUSTED_PROXIES" not in env
+    assert env["SAMPLE_UNRELATED"] == "kept"
+
+
+def test_the_server_env_of_a_relative_workdir_names_absolute_paths_inside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    env = load_script().server_env("http://127.0.0.1:9", Path("sample"))
+
+    records = Path(env["APOSTROPHE_ERROR_RECORDS_DIR"])
+    database = Path(env["APOSTROPHE_DATABASE_URL"].removeprefix("sqlite:///"))
+    assert records.is_absolute()
+    assert records.parent == tmp_path.resolve() / "sample"
+    assert database.parent == records.parent

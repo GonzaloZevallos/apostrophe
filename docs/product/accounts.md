@@ -23,6 +23,8 @@ Dónde está cada pantalla (pestañas, barra lateral, More, Settings, el marco y
 
 **Cuando** abro la app en el teléfono, **quiero** iniciar sesión una vez y quedarme adentro, **para poder** registrar una venta en segundos, mientras nadie más en la red ni quien adivine contraseñas entra.
 
+**Cuando** vuelvo a la app en medio de algo y no puede leer de nuevo mi sesión, **quiero** que la pantalla quede como la dejé, **para poder** seguir sin buscar dónde estaba ni tipear otra vez. (GH-2043; vale cuando falla solo esa lectura: si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla.)
+
 **Cuando** sé mi contraseña pero ya no la quiero (se la dije a alguien, la tipeé en un dispositivo compartido o creo que se filtró), **quiero** definir una nueva yo mismo desde el teléfono en pocos toques, **para que** quien conocía la anterior quede afuera de mi negocio al instante y yo siga trabajando en este dispositivo sin pedirle nada a nadie.
 
 **Cuando** me olvidé la contraseña y no puedo entrar a mi negocio, **quiero** que el Operator me dé un link que me deje elegir yo mismo una contraseña nueva, una sola vez y dentro de un día, **para poder** volver a mis números el mismo día, mientras nadie más (el Operator incluido) conoce ni elige mi contraseña y se cierra la sesión de cada dispositivo que la tenía iniciada como yo.
@@ -94,7 +96,7 @@ Criterios de éxito:
 7. Nada inventado: ninguna cifra de relleno, y ningún acceso de navegación a algo que todavía no existe.
 14. **Nada se debilita en internet.**
    - Quien vende inicia sesión y trabaja desde cualquier red con las mismas garantías que en la red de casa: ADR-0002, ADR-0004 y ADR-0005.
-   - Por HTTPS la cookie de la Session es `Secure`. Esto se fija en la configuración, nunca se deduce de la solicitud.
+   - Por HTTPS la cookie de la Session es `Secure`. Lo decide la configuración junto con la conexión directa; ninguna cabecera de una conexión que no es de confianza lo cambia. La regla completa y su única excepción, la red de casa junto a un Tunnel, están en [tunnel.md](tunnel.md).
    - El http plano en la red de casa sigue funcionando sin cambios.
 15. **Se frena el adivinado por email y por dirección.**
    - Una dirección que prueba muchos emails queda bloqueada.
@@ -104,7 +106,7 @@ Criterios de éxito:
 16. **Perder el servidor es recuperable.**
     - En el peor caso se pierde menos de 1 minuto de trabajo reciente (Sales, Payments, Stock entries), gracias al registro de escrituras de 24 horas de Turso.
     - Más allá de esas 24 horas, el respaldo tiene que ser la copia diaria cifrada, con un límite de pérdida de un día. Hoy no corre ninguna, así que esta parte del criterio todavía no se cumple (`docs/product/daily-copy.md`).
-    - Un **Restore drill** restaura el backup en un destino de prueba y comprueba que está intacto (integridad, conteos de filas, actualidad), sin efecto sobre la app en marcha.
+    - Un **Restore drill** abre una Sealed copy, comprueba que está sana y que cada tabla tiene los conteos registrados en ella, y pasa o falla, sin efecto sobre la app en marcha ([restore-drill.md](restore-drill.md)). Una restauración a un punto en el tiempo de Turso se comprueba aparte, a mano.
 17. **Reconstruible desde el repositorio.**
     - `deploy/README.md` documenta cada paso para levantar la instalación desde cero.
     - No hay ningún secreto en el repositorio.
@@ -222,7 +224,7 @@ Criterios de éxito, eliminar un Business:
 Criterios de éxito, el test de seguridad de la cookie (seguimiento de GH-130):
 
 37. **Mismo resultado cualquier día.** El test de seguridad de la cookie usa solo una hora fija que se le entrega mediante el reloj inyectado (ADR-0001) y da el mismo resultado sea cual sea la fecha real, anterior o posterior, sin editar su hora fija. Nada en él lee el reloj real.
-38. **La regla sigue probada.** Sigue afirmando que `Secure` está presente cuando HTTPS está configurado, ausente si no, y nunca se deduce del esquema ni de las cabeceras de la solicitud (criterio 14). No se quita ni se afloja ninguna aserción.
+38. **La regla sigue probada.** Los tests afirman que `Secure` está presente cuando la dirección pública es https, ausente en una instalación http sin Tunnel, y que ninguna cabecera de una conexión que no es de confianza la cambia (criterio 14). La excepción de la red de casa y la lectura de `X-Forwarded-Proto` desde un proxy de confianza se prueban según [tunnel.md](tunnel.md). Ninguna aserción se quita ni se afloja: solo se reemplaza por otra al menos igual de estricta.
 39. **No cambia ningún comportamiento del producto.** La Session sigue durando 30 días, como una cookie y un token. El código del producto que lea mal la fecha real es un ítem de bug aparte.
 40. **El Gate significa algo.** El control completo de tests del backend está en verde.
 
@@ -238,8 +240,9 @@ Criterios de éxito, el test de seguridad de la cookie (seguimiento de GH-130):
 - **Contraseña**: de al menos 10 caracteres; se guarda solo como hash.
 - **Inicio de sesión**: el email y la contraseña devuelven una Session que dura 30 días, como una cookie y un token. Una contraseña incorrecta y un email desconocido reciben la misma respuesta.
 - **Cookie de la Session**:
-  - Es `Secure` solo cuando HTTPS está configurado para el deploy, y nunca se deduce del esquema ni de las cabeceras de la solicitud.
-  - En el http plano de la red de casa no es `Secure`, como antes.
+  - Es `Secure` cuando la dirección pública es https, y también cuando un proxy de confianza informa que la solicitud llegó por https. La única excepción es una conexión directa desde la red de casa junto a un Tunnel; la regla completa está en [tunnel.md](tunnel.md).
+  - En una instalación http de la red de casa sin Tunnel no es `Secure`, como antes.
+  - La decisión técnica está en [ADR-20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme](../adr/20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md).
 - **Login brakes**: dos, en `/auth/login` y en un Password change. Las rutas de Invitation y de reseteo no tienen ninguno.
   - **Por email**: cinco fallos seguidos de un email lo bloquean por 15 minutos, incluso con la contraseña correcta. Un inicio de sesión, un Password change o un reseteo exitosos reinician el conteo de ese email.
   - **Por dirección**: 20 inicios de sesión fallidos desde una misma dirección de origen en 15 minutos bloquean los inicios de sesión de esa dirección por 15 minutos. Un éxito nunca reinicia este conteo.
@@ -549,13 +552,14 @@ Estos grupos de Settings (navigation.md) reemplazan a la antigua pantalla Busine
 - **`deploy/README.md`** da cada paso desde cero: el servicio de Render, la configuración de Turso, la identidad de `age`, el repositorio privado de copias y el monitor de UptimeRobot.
   - El límite de red y el TLS de Render reemplazan el escuchar en `127.0.0.1` detrás de un proxy inverso.
 - **Restore drill**: un script que el Operator corre a mano, sin temporizador y sin canal de notificación.
-  - Restaura en un destino de prueba, sin efecto sobre la app en marcha, desde la restauración a un punto en el tiempo de Turso o desde una copia cifrada del repositorio privado, si hay alguna.
-  - Cada corrida informa el resultado del chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
-  - Su frecuencia está fijada en `deploy/README.md`: una vez antes de salir en vivo, después de cualquier cambio en cómo se configuran la app o su backup, y una vez por mes.
+  - Recibe solo una Sealed copy y pasa o falla. El comando, los resultados y las líneas de falla están en [restore-drill.md](restore-drill.md). Todavía ningún comando hace una Sealed copy, así que no se puede correr sobre una real.
+  - Una restauración a un punto en el tiempo de Turso no pasa por el Restore drill: se comprueba aparte, a mano, con los pasos de `deploy/README.md`.
+  - Su frecuencia está fijada en `deploy/README.md`: una vez antes de salir en vivo, después de cualquier cambio en cómo se configuran la app o su backup, y una vez por mes. Mientras no haya Sealed copies, esas corridas no se pueden cumplir.
 - **Publicar tiene una condición previa**:
   - A nadie se le da la dirección pública hasta que se cumplan los criterios 14–17.
   - Mientras tanto se puede seguir invitando a quienes venden en la red de casa.
   - Publicar es cosa de la instalación entera: cada Business pasa a ser alcanzable a la vez, separado solo por el aislamiento de Sessions (ADR-0004).
+  - Antes de salir en vivo hacen falta dos comprobaciones a mano y separadas: que el Restore drill pase sobre una Sealed copy real (todavía no es posible), y que una Sale registrada menos de 1 minuto antes de la hora elegida esté en la restauración de Turso a esa hora. El último cambio que informa el Restore drill no prueba ese límite.
 - **Sin superficie de administración** (ADR-0002):
   - El estado de los frenos y los resultados del Restore drill se leen desde fuera de la app: los logs y la salida del Restore drill. La salud del backup diario no se lee hoy en ningún lado, porque no corre ninguna copia.
   - No se ve ni se hace nada desde una Session iniciada, y la app no suma ninguna pantalla, ruta ni acceso de navegación para eso. Settings no guarda ninguna configuración del Operator.
@@ -590,6 +594,7 @@ Estos estados los dibuja `Estados` (GH-49), con el estilo renovado a partir del 
 - **Salir de un formulario o una Sheet** con cambios sin guardar pregunta antes de descartar, y uno sin tocar se cierra al instante (navigation.md). La pregunta de New sale es "Discard the sale?" (sales.md). La Forgot sheet no tiene nada que guardar, así que siempre se cierra al instante.
 - **Los rechazos** se muestran en línea y conservan lo tipeado. La única excepción: una contraseña actual incorrecta vacía "Current password".
 - **Sin red** muestra "You're offline" y debajo "apostrophe needs a connection." ([offline-notice.md](offline-notice.md)); un error del servidor muestra un reintento genérico. Única excepción al reintento solo a pedido: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
+- **Volver a leer la sesión (GH-2043)**: si `GET /auth/me` ya respondió una vez y una nueva lectura falla, por red o por un error del servidor, esa falla por sí sola no saca nada de la pantalla actual, y nada nuevo la anuncia. Si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla. Un 401 sigue yendo al inicio de sesión, y una primera lectura fallida sigue mostrando el aviso ([offline-notice.md](offline-notice.md)).
 - **Un registro que ya no está** responde 404 tanto si se borró, como si nunca existió o si pertenece a otro Business (ADR-0004). La app nunca dice quién lo borró ni que alguna vez existió.
   - **Guardar una edición, confirmar un borrado o deshacer** sobre un registro que ya no está:
     - el formulario o el diálogo se cierra y lo tipeado se descarta;
@@ -742,14 +747,14 @@ Estos estados los dibuja `Estados` (GH-49), con el estilo renovado a partir del 
     - un éxito que reinicia solo el conteo del email;
     - la misma respuesta 429 y la misma demora de ambos bloqueos, sin revelar nada.
   - **Origen de la dirección (criterio 15)**: la cabecera reenviada se usa solo desde el proxy de confianza configurado y se ignora desde cualquier otro lugar.
-  - **Cookie (criterios 14, 37–38)**: `Secure` está presente cuando HTTPS está configurado y ausente si no, y nunca sigue al esquema ni a las cabeceras de la solicitud. El test usa solo la hora fija que se le entrega y da el mismo resultado con la fecha real movida antes y después, sin cambiar su propia hora fija; sus aserciones nunca son menos.
+  - **Cookie (criterios 14, 37–38)**: `Secure` está presente cuando la dirección pública es https y ausente en una instalación http sin Tunnel, y ninguna cabecera de una conexión que no es de confianza la cambia; los casos del Tunnel y de la red de casa se miden en [tunnel.md](tunnel.md). El test usa solo la hora fija que se le entrega y da el mismo resultado con la fecha real movida antes y después, sin cambiar su propia hora fija; sus aserciones nunca son menos.
   - **Sin filtraciones (criterios 14, 15)**:
     - ninguna línea de log del camino de inicio de sesión contiene una dirección de origen, un email ni un token;
     - el endpoint de salud no responde ningún nombre, id ni conteo de Business.
   - **Reconstruible (criterio 17)**: un control de que el repositorio no tiene ninguna credencial de Turso, identidad `age` ni otro secreto.
   - **Restore drill (criterio 16)**:
-    - Automatizado: contra una copia de prueba local, el Restore drill produce la integridad, los conteos de filas y el último cambio.
-    - A mano: la corrida antes de salir en vivo muestra, a partir del campo de actualidad, que la restauración está dentro del límite de menos de 1 minuto.
+    - Automatizado: sobre Sealed copies de prueba, el Restore drill pasa con una sana y falla con cada caso de [restore-drill.md](restore-drill.md).
+    - A mano, antes de salir en vivo: las dos comprobaciones separadas de "La instalación publicada".
 - **Gate en verde (criterios 39–40)**: el control completo de tests del backend (`uv run --no-project pytest -n auto`) está en verde, con los pasados iguales a los recolectados y 0 errores; los tests existentes de duración de la Session pasan sin cambios. El PR nombra la causa del rojo, y lista cualquier otro test que compare una fecha fija con la fecha real (o dice que no se encontró ninguno).
 
 ## Fuera de alcance

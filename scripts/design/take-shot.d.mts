@@ -1,7 +1,7 @@
 import type { BrowserContext, JSHandle, Locator, Page } from 'playwright';
 import type { Census } from './census.mjs';
 import type { SettleKind, SideOutcome } from './settle.mjs';
-import type { Clip, Side, Snapshot, Viewport } from './shot.mjs';
+import type { Clip, DifferenceRecord, Side, Snapshot, Viewport } from './shot.mjs';
 
 export type ShotConfig = { timeoutMs: number; instant: Date };
 export type ShotOptions = {
@@ -9,6 +9,7 @@ export type ShotOptions = {
   ofFirstText: boolean;
   census?: Census | null;
   side: Side;
+  onDifference?: (record: DifferenceRecord) => void | Promise<void>;
 };
 export type SettleArgs = { advanceMs: number; afterGoto?: boolean; ofFirstText: boolean };
 export type TextScaled = { text_scale?: number };

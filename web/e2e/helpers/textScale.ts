@@ -5,7 +5,7 @@
  * Chromium has no switch that scales text without also shrinking the CSS viewport, and the type
  * scale is set in px (`tokens.css`), so changing the root's font size would scale almost
  * nothing. So the page is scaled itself: every element under the root, and `<html>`, is tagged
- * `data-fit`, and one injected stylesheet sets each one's `font-size` to its computed baseline
+ * `data-fit`, and one adopted stylesheet (no `<style>` node: the Content-Security-Policy blocks it) sets each one's `font-size` to its computed baseline
  * times the factor (`!important`). A computed px `line-height` is scaled by the same factor
  * (`normal` is left alone). What follows:
  *  - `<html>` is scaled, so rem lengths follow (`flex: 1 1 10rem`);
@@ -27,7 +27,7 @@
  *    surface that never re-renders between the two calls (`barFit`'s bar and rail). A React
  *    re-render in between would leave new, unscaled elements in a measurement that says scaled.
  *
- * A scale of 1 injects nothing: the measurement reads the page as it is.
+ * A scale of 1 adopts nothing: the measurement reads the page as it is.
  */
 
 import { expect } from '../fixtures.js'
@@ -77,6 +77,13 @@ interface BrowserResult {
   small: string[]
 }
 
+declare global {
+  interface Window {
+    /** The page's one text-scale sheet, so a later scale undoes exactly it. */
+    textScaleSheet?: CSSStyleSheet
+  }
+}
+
 /**
  * Whether the page's primary pointer is coarse, read from a probe element a `(pointer: coarse)`
  * media rule widens. It asks the same media feature `matchMedia` would, through the stylesheet,
@@ -90,15 +97,15 @@ const COARSE_PROBE_CSS =
 async function inBrowser(page: Page, args: BrowserArgs): Promise<BrowserResult> {
   return page.evaluate((a): BrowserResult => {
     const coarsePointer = (): boolean => {
-      const probeStyle = document.createElement('style')
-      probeStyle.textContent = a.coarseProbeCss
+      const probeSheet = new CSSStyleSheet()
+      probeSheet.replaceSync(a.coarseProbeCss)
       const probe = document.createElement('div')
       probe.setAttribute('data-pointer-probe', '')
-      document.head.appendChild(probeStyle)
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, probeSheet]
       document.body.appendChild(probe)
       const coarse = parseFloat(getComputedStyle(probe).width) > 1
       probe.remove()
-      probeStyle.remove()
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== probeSheet)
       return coarse
     }
     const result: BrowserResult = {
@@ -121,7 +128,7 @@ async function inBrowser(page: Page, args: BrowserArgs): Promise<BrowserResult> 
     }
 
     // A scale from an earlier call is undone first, so the baseline is the real one.
-    document.querySelectorAll('style[data-fit-style]').forEach((style) => style.remove())
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.textScaleSheet)
     document.querySelectorAll('[data-fit]').forEach((element) => element.removeAttribute('data-fit'))
 
     if (a.factor !== 1) {
@@ -140,10 +147,10 @@ async function inBrowser(page: Page, args: BrowserArgs): Promise<BrowserResult> 
         result.scaled.push({ tag, baseline, scaled })
         tagged.push(element)
       })
-      const sheet = document.createElement('style')
-      sheet.setAttribute('data-fit-style', '')
-      sheet.textContent = rules.join('\n')
-      document.head.appendChild(sheet)
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(rules.join('\n'))
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+      window.textScaleSheet = sheet
 
       if (a.kind !== 'apply') {
         result.scaled.forEach((entry, index) => {

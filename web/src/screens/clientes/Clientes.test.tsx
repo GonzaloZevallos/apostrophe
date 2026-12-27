@@ -35,6 +35,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { keys } from '../../api/keys'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import customerFixture from '../../api/fixtures/customer.json'
 import customerNoPhoneFixture from '../../api/fixtures/customer-no-phone.json'
@@ -241,7 +242,8 @@ test('a dropped network on the list shows Sin conexión, never the empty-list te
 })
 
 test('a server error on the list shows the generic retry, never the empty-list text', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
@@ -814,7 +816,7 @@ test('on a phone the header holds the title and a round "New customer" with no v
   renderClientes()
 
   const nuevo = await screen.findByRole('link', { name: 'New customer' })
-  const header = nuevo.closest('.clientes__encabezado')
+  const header = nuevo.closest('.phone-header-row')
   expect(header).not.toBeNull()
   expect(within(header as HTMLElement).getByText('Customers')).toBeInTheDocument()
   expect(nuevo).toHaveTextContent('')
@@ -1479,7 +1481,8 @@ test('a failed refresh after figures were shown drops to the flat list with the 
 })
 
 test('with both reads failing only the generic panel shows, and no node holds the notice sentence', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
@@ -1639,7 +1642,7 @@ test('after a save the return waits for the debtors refetch the save triggers: f
       withPaymentMethods((url: string, init?: RequestInit) => {
         if (init?.method === 'POST' && url === `/customers/${customerFixture.id}/payments`) {
           saved = true
-          return Promise.resolve(jsonResponse(201, paymentPreviewFixture))
+          return Promise.resolve(jsonResponse(201, paymentFixture))
         }
         if (saved && isDebtorsRead(url)) return held
         return fetchApp(url)

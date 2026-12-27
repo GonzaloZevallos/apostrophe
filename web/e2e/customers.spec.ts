@@ -15,7 +15,7 @@
  * and sold to (its duration is not measured, docs/adr/0038), and that nothing personal reaches the console or the browser's own storage.
  */
 
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALE, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
 import type { Locator, Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
@@ -286,7 +286,187 @@ test.describe('the card\'s pinned New sale footer on a computer', () => {
     expect(end.x + end.width).toBeLessThanOrEqual(pane.x + pane.width + SUBPIXEL)
   })
 })
+/**
+ * The card after a failed re-read (GH-2043): the message sits on the Account heading line, and
+ * nothing under it moves. The card's own two reads are failed, never the connection, so the
+ * app-wide offline notice stays out of the way; `visibilitychange` is what reads them again.
+ */
+const LONG_SENTENCE = 'Something went wrong. Try again.'
+const SHORT_SENTENCE = 'Something went wrong.'
+const OFFLINE_SENTENCE = "You're offline"
+/** The computer width. */
+const COMPUTER = 1280
+type Failure = 'dropped' | '500'
+
+/** The Customer read and the account read of the card on screen. */
+function cardReadsOf(page: Page): (url: URL) => boolean {
+  const card = new URL(page.url()).pathname
+  return (url) => url.pathname === card || url.pathname === `${card}/account`
+}
+
+/** Makes the card's reads fail, and returns the way back to answering them. */
+async function failTheCardReads(page: Page, failure: Failure): Promise<() => Promise<void>> {
+  const reads = cardReadsOf(page)
+  await page.route(reads, (route) => {
+    // The card's own address is also the Customer read's: only the reads fail.
+    if (route.request().resourceType() !== 'fetch') return route.continue()
+    return failure === 'dropped' ? route.abort() : route.fulfill({ status: 500, json: {} })
+  })
+  return () => page.unroute(reads)
+}
+
+/** Holds the card's next reads in flight until released, so the recovery can be measured. */
+async function holdTheCardReads(page: Page): Promise<{ held: () => number; release: () => void; stop: () => Promise<void> }> {
+  const reads = cardReadsOf(page)
+  let held = 0
+  let release: () => void = () => undefined
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(reads, async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.continue()
+    held += 1
+    await released
+    return route.continue()
+  })
+  return { held: () => held, release, stop: () => page.unroute(reads) }
+}
+
+async function readAgain(page: Page): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+}
+
+/** The parts of the card these cases read. The first row is the newest Sale's title. */
+function headingLineOf(page: Page) {
+  const card = cardOf(page)
+  const heading = card.getByRole('heading', { name: /^Account/ })
+  const line = heading.locator('..')
+  return {
+    card,
+    heading,
+    line,
+    message: line.getByRole('status').or(line.getByRole('alert')),
+    firstRow: card.getByText('Sale #2', { exact: true }),
+  }
+}
+
+async function openTheLedger(page: Page): Promise<void> {
+  await signUpNewBusiness(page)
+  await seedLedger(page, `Aviso ${uniqueTag()}`, 2)
+}
+
+async function expectSettledAndDrawn(page: Page): Promise<void> {
+  await expect(headingLineOf(page).card).toHaveAttribute('data-account-settled', '')
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function widthsOf(sentence: Locator): Promise<{ scrollWidth: number; clientWidth: number }> {
+  return sentence.evaluate((node) => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }))
+}
+
+async function expectNotTruncated(sentence: Locator): Promise<void> {
+  const { scrollWidth, clientWidth } = await widthsOf(sentence)
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+}
+
+async function fontSizeOf(locator: Locator): Promise<number> {
+  return locator.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))
+}
+
+async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+}
+
+/** The one sentence on screen, checked against what each width must show. */
+async function expectTheSentence(line: Locator, failure: Failure, width: number): Promise<void> {
+  if (failure === 'dropped') {
+    const offline = line.getByText(OFFLINE_SENTENCE, { exact: true })
+    await expect(offline).toBeVisible()
+    if (width !== 246) await expectNotTruncated(offline)
+    expect(await fontSizeOf(offline)).toBeGreaterThanOrEqual(12)
+    return
+  }
+  const shown = line
+    .getByText(LONG_SENTENCE, { exact: true })
+    .or(line.getByText(SHORT_SENTENCE, { exact: true }))
+    .filter({ visible: true })
+  await expect(shown).toHaveCount(1)
+  expect(await fontSizeOf(shown)).toBeGreaterThanOrEqual(12)
+  // The long one needs 303px of line: it fits at 390 and on the computer, not at 320 or 246.
+  await expect(shown).toHaveText(width === 390 || width === COMPUTER ? LONG_SENTENCE : SHORT_SENTENCE)
+  // At 246 the short one is cut: reported, and the wording stays.
+  if (width !== 246) await expectNotTruncated(shown)
+}
+
+test('a failed re-read says so on one heading line and moves nothing, at every width', async ({ page }) => {
+  await openTheLedger(page)
+
+  for (const width of [390, 320, 246, COMPUTER]) {
+    await page.setViewportSize({ width, height: 700 })
+    for (const failure of ['dropped', '500'] as const) {
+      await expectSettledAndDrawn(page)
+      const { heading, line, message, firstRow } = headingLineOf(page)
+      await expect(message).toHaveCount(0)
+      const lineBefore = await rectOf(line)
+      const rowBefore = await rectOf(firstRow)
+
+      const recover = await failTheCardReads(page, failure)
+      await readAgain(page)
+      await expect(message).toHaveCount(1)
+      await expectTheSentence(line, failure, width)
+      expect((await rectOf(line)).height).toBe(lineBefore.height)
+      // Beside the heading, not under it.
+      const headingBox = await rectOf(heading)
+      const messageBox = await rectOf(message)
+      expect(messageBox.x).toBeGreaterThanOrEqual(headingBox.x + headingBox.width)
+      expect(messageBox.y).toBeLessThan(headingBox.y + headingBox.height)
+      expect(await fontSizeOf(heading)).toBeGreaterThanOrEqual(12)
+      expect(await rectOf(firstRow)).toEqual(rowBefore)
+      expect(await sidewaysOverflow(page)).toBe(0)
+
+      await recover()
+      const recovery = await holdTheCardReads(page)
+      await readAgain(page)
+      // Both reads are in flight: the message stays and nothing has moved.
+      await expect.poll(recovery.held).toBe(2)
+      await expect(message).toHaveCount(1)
+      expect((await rectOf(line)).height).toBe(lineBefore.height)
+      expect(await rectOf(firstRow)).toEqual(rowBefore)
+
+      recovery.release()
+      await expect(message).toHaveCount(0)
+      await recovery.stop()
+      await expectSettledAndDrawn(page)
+      expect(await rectOf(firstRow)).toEqual(rowBefore)
+    }
+  }
+})
+
+test('at 320 with large text the message stays on one line and ends in an ellipsis', async ({ page }) => {
+  await openTheLedger(page)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expectSettledAndDrawn(page)
+  const { line, message } = headingLineOf(page)
+
+  await failTheCardReads(page, '500')
+  await readAgain(page)
+  await expect(message).toHaveCount(1)
+  await expectSettledAndDrawn(page)
+
+  // Nothing re-renders between the scaling and the measurement: the read has failed and stays failed.
+  const scaled = await applyTextScale(page, 'body', TEXT_SCALE)
+  await expectTextScaled(page, scaled, TEXT_SCALE)
+
+  const sentence = line.getByText(SHORT_SENTENCE, { exact: true })
+  await expect(sentence).toBeVisible()
+  const { scrollWidth, clientWidth } = await widthsOf(sentence)
+  expect(scrollWidth).toBeGreaterThan(clientWidth)
+  await expect(sentence).toHaveCSS('text-overflow', 'ellipsis')
+  expect((await rectOf(sentence)).height).toBeLessThan(2 * (await fontSizeOf(sentence)))
+  expect(await sidewaysOverflow(page)).toBe(0)
+})
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
 
 /** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
  * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
@@ -298,3 +478,47 @@ async function expectNoPhoneLine(page: Page) {
   await expect(header).not.toContainText('No phone')
   await expect(header).not.toContainText('Phone')
 }
+
+test.describe('a Sale opened from its Account row, on a phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('the linked row keeps its layout, the arrow names the Customer and back returns to the same scroll', async ({
+    page,
+  }) => {
+    await signUpNewBusiness(page)
+    // The longest name the server takes.
+    const name = uniqueTag().padEnd(60, 'x')
+    await seedLedger(page, name, 9)
+
+    const link = page.getByRole('region', { name: /^Account/ }).getByRole('link').nth(5)
+    const date = await rectOf(link.getByText(/^\d{2}\/\d{2}$/))
+    const text = await rectOf(link.getByText(/^Sale #\d+$/).locator('..'))
+    const figures = await rectOf(link.getByText(/^balance /).locator('..'))
+    const row = await rectOf(link.locator('..'))
+    expect(text.x).toBeGreaterThanOrEqual(date.x + date.width)
+    expect(text.y).toBeLessThan(date.y + date.height)
+    expect(date.y).toBeLessThan(text.y + text.height)
+    expect(Math.abs(row.x + row.width - (figures.x + figures.width))).toBeLessThanOrEqual(SUBPIXEL)
+
+    await link.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const left = await page.evaluate(() => window.scrollY)
+    expect(left).toBeGreaterThan(0)
+    await link.click()
+
+    await expectPath(page, SALE)
+    const back = page.getByRole('button', { name: `‹ ${name}` })
+    await expect(back).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+
+    await back.click()
+    await expectPath(page, CUSTOMER)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (wanted) => Math.abs(window.scrollY - Math.min(wanted, document.documentElement.scrollHeight - window.innerHeight)),
+          left,
+        ),
+      )
+      .toBeLessThanOrEqual(SUBPIXEL)
+  })
+})

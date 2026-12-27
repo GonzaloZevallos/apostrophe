@@ -3,8 +3,9 @@ import { resolve } from 'node:path'
 import { chromium, type Browser, type BrowserContext } from 'playwright'
 import { PNG } from 'pngjs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Census } from '../../../scripts/design/census.mjs'
 import { SETTLE_ADVANCE_MS } from '../../../scripts/design/settle.mjs'
-import { CALM_CONTEXT, CAPTURE_SCALE, named } from '../../../scripts/design/shot.mjs'
+import { CALM_CONTEXT, CAPTURE_SCALE, named, type DifferenceRecord } from '../../../scripts/design/shot.mjs'
 import { addProbe, configureShot, pauseClock, settle, takeShot } from '../../../scripts/design/take-shot.mjs'
 
 // The seam: `takeShot(page, { block, ofFirstText, census, side })` in `scripts/design/take-shot.mjs`,
@@ -92,6 +93,11 @@ function decode(shot: { png: Buffer | null; failure: string | null }): PNG {
 }
 
 const changed = named('the page changed while it was shot', 'built')
+
+// What a page does on a scroll, done inside the `scrollTo` call: a `scroll` event arrives only at the
+// browser's next rendering update, which a read of the page can beat.
+const onScrollTo = (react: string) =>
+  `<script>{ const jump = window.scrollTo.bind(window); window.scrollTo = (to) => { jump(to); ${react} } }</script>`
 
 describe('takeShot on a phone page (scroll and stitch)', () => {
   it('refuses a page that jumps on its first scroll', async () => {
@@ -268,5 +274,163 @@ describe('takeShot on a phone page (scroll and stitch)', () => {
     )
     expect(shot.png).toBeNull()
     expect(shot.failure).toBe(named('the page scrolls inside an element', 'built'))
+  }, TAKE_SHOT_TEST_MS)
+})
+
+describe('takeShot reading on after a miss', () => {
+  // A census that only counts `atShot`: a miss at the second top read must not call it.
+  const counting = () => {
+    const calls = { atShot: 0 }
+    const census: Census = {
+      record: {},
+      before: async () => {},
+      atShot: () => {
+        calls.atShot += 1
+      },
+      after: async () => {},
+      dispose: async () => {},
+    }
+    return { calls, census }
+  }
+
+  // Every offset the page is scrolled to, in order, and the shot itself.
+  async function watched(markup: string, onDifference?: (record: DifferenceRecord) => void) {
+    const made = await context()
+    try {
+      const page = await made.newPage()
+      await page.setContent(
+        markup +
+          `<script>window.__scrolls = []; const go = window.scrollTo.bind(window)
+           window.scrollTo = (to) => { window.__scrolls.push(to.top); go(to) }</script>`,
+      )
+      expect(await settle(page, { advanceMs: SETTLE_ADVANCE_MS, afterGoto: true, ofFirstText: false })).toBeNull()
+      const { calls, census } = counting()
+      const shot = await takeShot(page, { block: null, ofFirstText: false, census, side: 'built', onDifference })
+      const scrolls = await page.evaluate(() => (window as unknown as { __scrolls: number[] }).__scrolls)
+      return { shot, scrolls, atShot: calls.atShot }
+    } finally {
+      await made.close()
+    }
+  }
+
+  // 3000 px: frames at 0, 812, 1624 and 2188. The hero grows on the first scroll, so frame 1 misses;
+  // `later` runs on every scroll beyond it.
+  const jumps = (later = '') =>
+    html(
+      `<div id="hero" class="hero" style="height:600px;background:${RED}"></div>${bands([2400, GREEN])}
+       ${onScrollTo(`
+         if (scrollY === 812) document.getElementById('hero').style.height = '600.515625px'
+         if (scrollY > 1000) { ${later} }
+       `)}`,
+    )
+  const collapses = (extra = '') =>
+    html(
+      `<div id="header" class="header" style="height:200px;background:${RED}"></div>${bands([1000, GREEN])}
+       <div style="height:300px"><div style="position:sticky;top:0;height:60px;background:${BLUE}"></div></div>
+       ${bands([600, PURPLE])}${extra}
+       ${onScrollTo(`if (scrollY > 0) document.getElementById('header').style.height = '50px'`)}`,
+    )
+
+  const recorded = async (markup: string) => {
+    const records: DifferenceRecord[] = []
+    const run = await watched(markup, (record) => void records.push(record))
+    expect(records).toHaveLength(1)
+    return { ...run, record: records[0] as DifferenceRecord }
+  }
+
+  it('reads the frames left after a miss and hands the unrounded difference, with no image', async () => {
+    const { shot, scrolls, record } = await recorded(jumps())
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+    expect(record).toMatchObject({ side: 'built', miss: { frame: 1, offset: 812 }, planned: 4, framesRead: 4, ending: 'complete' })
+    expect(scrolls).toEqual([0, 0, 0, 812, 1624, 2188])
+    expect(record.differences).toContainEqual(
+      expect.objectContaining({ at: { frame: 3, offset: 2188 }, condition: 'height', path: 'div.hero', before: 600, after: 600.515625 }),
+    )
+    // The frame that passed before the miss is compared too: nothing differed there.
+    expect(record.differences.filter((d) => d.at.frame === 0 || d.at.frame === null)).toEqual([])
+  }, TAKE_SHOT_TEST_MS)
+
+  it('keeps the reason, and what it read, when a later frame fails to read', async () => {
+    const { shot, record } = await recorded(jumps(`window.matchMedia = () => { throw new Error('page text') }`))
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+    expect(record).toMatchObject({ planned: 4, framesRead: 2, ending: 'reading failed' })
+    expect(record.differences.map((d) => d.at.frame)).toContain(1)
+    expect(JSON.stringify(record)).not.toContain('page text')
+  }, TAKE_SHOT_TEST_MS)
+
+  it('keeps the reason when a later frame does not settle, and stops there', async () => {
+    const { shot, scrolls, record } = await recorded(jumps(`setInterval(() => { document.body.dataset.tick = String(Math.random()) }, 1)`))
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+    expect(record).toMatchObject({ planned: 4, framesRead: 2, ending: 'stopped' })
+    expect(scrolls).toEqual([0, 0, 0, 812, 1624])
+  }, TAKE_SHOT_TEST_MS)
+
+  it('plans the frames only for the difference when the second top read misses', async () => {
+    const { shot, atShot, record } = await recorded(collapses())
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+    expect(record).toMatchObject({ miss: { frame: null, offset: 0 }, ending: 'complete' })
+    expect(record.planned).toBeGreaterThan(1)
+    expect(record.framesRead).toBe(record.planned)
+    expect(atShot).toBe(0)
+  }, TAKE_SHOT_TEST_MS)
+
+  it('notes a plan it cannot place as stopped, keeping the reason', async () => {
+    const bar = `<div style="position:fixed;left:0;right:0;bottom:0;height:50px;transform:translateX(1px)"></div>`
+    const { shot, record } = await recorded(collapses(bar))
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+    expect(record).toMatchObject({ framesRead: 0, ending: 'stopped' })
+    expect(record.differences.length).toBeGreaterThan(0)
+  }, TAKE_SHOT_TEST_MS)
+
+  it('gives the same outcome when the callback throws', async () => {
+    const { shot } = await watched(jumps(), () => {
+      throw new Error('a broken listener')
+    })
+    expect(shot).toStrictEqual({ png: null, failure: changed })
+  }, TAKE_SHOT_TEST_MS)
+
+  it('reads nothing extra without a callback, and nothing extra on a page that passes', async () => {
+    const deaf = await watched(jumps())
+    expect(deaf.shot).toStrictEqual({ png: null, failure: changed })
+    expect(deaf.scrolls).toEqual([0, 0, 0, 812])
+    const records: DifferenceRecord[] = []
+    const passing = await watched(html(bands([600, RED], [1200, GREEN])), (record) => void records.push(record))
+    expect(passing.shot.failure).toBeNull()
+    expect(passing.scrolls).toEqual([0, 0, 0, 812, 988, 0])
+    expect(records).toEqual([])
+  }, TAKE_SHOT_TEST_MS)
+})
+
+// The sizes `takeShot` compares between two frames are the browser's own, unrounded (GH-2108).
+describe('takeShot on a size that moves by less than 1/128 px', () => {
+  // A 33 px band squashed from the top to 4.125 px, and to 33 times `second` on the first scroll. The page is
+  // 820 px tall, so the second frame is 8 px down: further down, Chromium's floats lose the difference.
+  const squashed = (second: number) =>
+    html(
+      `<div id="squashed" style="height:33px;transform-origin:top;transform:scaleY(0.125);background:${RED}"></div>${bands([787, GREEN])}
+       ${onScrollTo(`if (scrollY > 0) document.getElementById('squashed').style.transform = 'scaleY(${second})'`)}`,
+    )
+
+  it('takes a page whose height goes from 4.125 to 4.124998092651367 px between frames', async () => {
+    const shot = await shoot(squashed(0.12499994))
+    expect(decode(shot).height).toBe((33 + 787) * CAPTURE_SCALE)
+  }, TAKE_SHOT_TEST_MS)
+
+  it('refuses a page whose height shrinks by 1/64 px between frames', async () => {
+    const shot = await shoot(squashed(4.109375 / 33))
+    expect(shot).toEqual({ png: null, failure: changed })
+  }, TAKE_SHOT_TEST_MS)
+
+  // The measured geometry (docs/evidence/GH-1908-archived-product-capture.md), with no injected size: the
+  // "Restaurar" icon at its place on the page, whose path Chromium reads as 4.125 px high at offset 0 and
+  // 4.124996185302734 px at offset 175, the second frame of this page.
+  it('takes a page whose icon path reads a different height once it is scrolled', async () => {
+    const icon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="display:block"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4.5h4.5"/></svg>`
+    const shot = await shoot(
+      html(
+        `<div style="height:231.3125px"></div><button style="display:block;border:0;padding:0">${icon}</button>${bands([733.6875, GREEN])}`,
+      ),
+    )
+    expect(decode(shot).height).toBe((VIEWPORT.height + 175) * CAPTURE_SCALE)
   }, TAKE_SHOT_TEST_MS)
 })

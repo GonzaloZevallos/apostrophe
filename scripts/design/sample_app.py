@@ -752,6 +752,21 @@ def wait_until_up(base: str, server: subprocess.Popen[bytes]) -> None:
     raise SystemExit("sample-app: /health never answered")
 
 
+def server_env(base: str, workdir: Path) -> dict[str, str]:
+    """The environment of the sample's server and of its operator commands: the shell's own
+    without any `APOSTROPHE_*`, plus the sample's. The workdir is made absolute because the
+    server runs from the repository, where a relative path would name another directory."""
+    workdir = workdir.resolve()
+    return {
+        **{k: v for k, v in os.environ.items() if not k.startswith("APOSTROPHE_")},
+        "APOSTROPHE_SECRET_KEY": secrets.token_hex(16),
+        "APOSTROPHE_DATABASE_URL": f"sqlite:///{workdir / 'sample.db'}",
+        "APOSTROPHE_ERROR_RECORDS_DIR": str(workdir / "error-records"),
+        "APOSTROPHE_PUBLIC_URL": base,
+        "APOSTROPHE_WEB_DIST": "web/dist",
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sample-app")
     parser.add_argument("--port", type=int, default=0, help="default: a free one")
@@ -766,17 +781,11 @@ def main(argv: list[str] | None = None) -> int:
     if len({name for group in names for name in group}) != sum(len(group) for group in names):
         raise SystemExit("sample-app: an account has more than one kind")
 
-    workdir: Path = args.dir or Path(tempfile.mkdtemp(prefix="apostrophe-sample-"))
+    workdir = Path(args.dir or tempfile.mkdtemp(prefix="apostrophe-sample-")).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     port = args.port or free_port()
     base = f"http://127.0.0.1:{port}"
-    env = {
-        **{k: v for k, v in os.environ.items() if not k.startswith("APOSTROPHE_")},
-        "APOSTROPHE_SECRET_KEY": secrets.token_hex(16),
-        "APOSTROPHE_DATABASE_URL": f"sqlite:///{workdir / 'sample.db'}",
-        "APOSTROPHE_PUBLIC_URL": base,
-        "APOSTROPHE_WEB_DIST": "web/dist",
-    }
+    env = server_env(base, workdir)
     pinned: bool = args.pinned
     server = subprocess.Popen(
         server_command(pinned, port),

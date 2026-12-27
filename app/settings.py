@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv6Network, collapse_addresses, ip_network
 from pathlib import Path
 
+from app.error_records.domain.record import UNKNOWN_RELEASE, release_or_unknown
 from app.shared.copy import OperatorText, missing_keys, operator_translator
 from app.shared.copy.messages import po_path
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
@@ -19,8 +20,13 @@ DEFAULT_PUBLIC_URL = "http://localhost:8000"
 # Where a removed business's export file is written (app/business_removal); never
 # served, never inside the repository.
 DEFAULT_EXPORT_DIR = "~/apostrophe-exports"
+# Where the installation keeps its Error records (app/error_records).
+DEFAULT_ERROR_RECORDS_DIR = "~/apostrophe-error-records"
 # The gettext catalogs (docs/adr/0050), next to the code that reads them.
 DEFAULT_LOCALES_DIR = Path(__file__).resolve().parent / "shared" / "copy" / "locales"
+# Where the front's build writes its place tables (web/scripts/placeTables.ts), read to
+# name the source of a front error; never served.
+DEFAULT_PLACE_TABLES_DIR = Path(__file__).resolve().parent.parent / "web" / "place-tables"
 # How many missing key ids an `IncompleteLanguage` diagnostic names.
 _NAMED_MISSING_KEYS = 5
 
@@ -73,7 +79,8 @@ class Settings:
     # point it anywhere outside the repository.
     export_dir: Path = Path(DEFAULT_EXPORT_DIR)
     # Comma-separated CIDRs (APOSTROPHE_TRUSTED_PROXIES): the reverse proxy hops whose
-    # `X-Forwarded-For` entry `ClientAddress` (app/accounts/adapters/deps.py) may trust.
+    # `X-Forwarded-For` entry and `X-Forwarded-Proto` value `client_address` and
+    # `secure_cookie` (app/accounts/adapters/deps.py) may read.
     # Kept as text, like `database_url` and `public_url` above; parsed once by
     # `Settings.trusted_networks()`. Empty by default (the home network has no proxy).
     trusted_proxies: tuple[str, ...] = ()
@@ -88,12 +95,19 @@ class Settings:
     # APOSTROPHE_API_DOCS: whether the app serves /docs, /redoc and /openapi.json,
     # which anyone who can reach it then reads without signing in.
     api_docs: bool = False
+    # APOSTROPHE_ERROR_RECORDS_DIR, held unexpanded; `None` keeps no Error records.
+    error_records_dir: Path | None = None
+    # APOSTROPHE_RELEASE: the commit the code was at when the app started, written into
+    # each Error record, or `unknown`. A bad value never stops start-up.
+    release: str = UNKNOWN_RELEASE
+    # The front's place tables; `None` reads none, so a front error's place is `unmapped`.
+    place_tables_dir: Path | None = None
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
         # not `public_url` is https.
         self._check_coverage(self.trusted_networks())
-        if self.secure_cookie and not self.trusted_proxies:
+        if self.public_url_is_https and not self.trusted_proxies:
             raise MissingSetting("APOSTROPHE_TRUSTED_PROXIES")
         self._check_languages()
 
@@ -131,9 +145,9 @@ class Settings:
         )
 
     @property
-    def secure_cookie(self) -> bool:
-        """`Secure` on the session cookie, decided only from configuration (plan
-        invariant), never guessed from a request's scheme or headers."""
+    def public_url_is_https(self) -> bool:
+        """Only whether `public_url` is https. It does not decide the cookie's `Secure`:
+        `secure_cookie` (app/accounts/adapters/deps.py) does."""
         return self.public_url.startswith("https://")
 
     def trusted_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
@@ -141,6 +155,11 @@ class Settings:
             return tuple(ip_network(cidr, strict=False) for cidr in self.trusted_proxies)
         except ValueError:
             raise InvalidSetting("APOSTROPHE_TRUSTED_PROXIES") from None
+
+    def trusts_only_loopback(self) -> bool:
+        """Whether there is at least one trusted range and every one is loopback."""
+        networks = self.trusted_networks()
+        return bool(networks) and all(network.is_loopback for network in networks)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -159,6 +178,12 @@ class Settings:
             forced_language=_forced_language(os.environ.get("APOSTROPHE_FORCED_LANGUAGE", "")),
             export_dir=Path(os.environ.get("APOSTROPHE_EXPORT_DIR", DEFAULT_EXPORT_DIR)),
             api_docs=_api_docs(os.environ.get("APOSTROPHE_API_DOCS", "")),
+            # `or`, so an empty variable is never `Path("")`, which would be the checkout.
+            error_records_dir=Path(
+                os.environ.get("APOSTROPHE_ERROR_RECORDS_DIR") or DEFAULT_ERROR_RECORDS_DIR
+            ),
+            release=release_or_unknown(os.environ.get("APOSTROPHE_RELEASE", "")),
+            place_tables_dir=DEFAULT_PLACE_TABLES_DIR,
         )
 
 

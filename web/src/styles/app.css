@@ -452,6 +452,15 @@ textarea.campo__input {
   cursor: default;
 }
 
+/* An unavailable main button stays readable instead of fading (unavailable-button.md): the one
+ * look for the whole app, so no screen or component repaints it. */
+.boton:not(.boton--suave):not(.boton--destructivo):not(.boton--critico):disabled,
+.boton:not(.boton--suave):not(.boton--destructivo):not(.boton--critico)[aria-disabled='true'] {
+  background: var(--acento-suave);
+  color: var(--acento);
+  opacity: 1;
+}
+
 .boton--suave {
   background: var(--superficie);
   color: var(--tinta);
@@ -682,6 +691,33 @@ textarea.campo__input {
   text-decoration: none;
 }
 
+/* The crash card (`CrashScreen`): fills its pane also where the pane's container is
+ * `display: contents` or a flex row, where it would shrink to the width of its sentence. */
+.crash-screen {
+  flex: 1;
+  min-width: 0;
+}
+
+/* No tap delay or double-tap zoom on the card's Reload and Go to Home. Scoped to the card, not on
+ * `.boton`, so no other screen's listed touch-action offender changes. */
+.crash-screen .boton {
+  touch-action: manipulation;
+}
+
+/* Go to Home, below the card and outside it: centred, and padded like the card's Reload. */
+.crash-screen .cuerpo > .boton {
+  align-self: center;
+  padding: 0 var(--espacio-xxl);
+}
+
+/* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card
+ * (`BehindPane`, and the inert panes behind a modal): none is drawn. A live pane is never inert. */
+.columna-principal:has(.crash-screen) .behind-pane,
+.columna-principal:has(.crash-screen) .cobro-paneles > [inert],
+.columna-principal:has(.crash-screen) .variedades-paneles > [inert] {
+  display: none;
+}
+
 .aviso-flotante {
   position: fixed;
   top: calc(var(--inset-arriba) + var(--espacio-md));
@@ -737,34 +773,6 @@ textarea.campo__input {
   .inicio-cabecera {
     gap: var(--espacio-xl);
   }
-}
-
-/* The date row: the date takes the free width and never wraps, the "Editar" slot is a
- * zero-width inert box, and the avatar closes the row. The row has no gap of its own: the date
- * keeps one `--espacio-md` after it: the two gaps around the empty slot left 212 px at 320 px. */
-.inicio-cabecera__fila {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-/* The long date is the `.cuerpo` text token (16 px) at weight 600, not `.titulo`: at 20 px even
- * "Wednesday, September 30" measured 251 px in the 224 px the row leaves at 320 px. The text
- * class is not used itself, because `.cuerpo` here is also the body's layout box. */
-.inicio-cabecera__fecha {
-  flex: 1;
-  margin-inline-end: var(--espacio-md);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.inicio-cabecera__editar {
-  flex: 0 0 0;
 }
 
 .encabezado__negocio {
@@ -910,14 +918,34 @@ textarea.campo__input {
 }
 
 /* The arrow is a thumb target (`ventasTelefono.spec.ts` measures every button at 44 px): its
- * box is 44 px tall and the negative margin gives back what it adds, so the card's header
- * does not move. */
+ * box is at least 44 px both ways and the negative margin gives back what one line adds, so the
+ * card's header does not move. A long word wraps: the padding keeps one line centred in the box
+ * and the further lines grow it downwards. */
 .flecha-atras .boton--enlace {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
+  min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
   margin-block: calc((19px - var(--alto-tocable)) / 2);
+  padding-block: calc((var(--alto-tocable) - 19px) / 2);
+  text-align: start;
   touch-action: manipulation;
+}
+
+/* The "‹" and the word are two boxes, so no line break falls between them. The space after the
+ * "‹" is generated here: the flex box renders no lone space. */
+.flecha-atras__signo {
+  flex: none;
+  white-space: pre;
+}
+
+.flecha-atras__signo::after {
+  content: ' ';
+}
+
+.flecha-atras__palabra {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The round look of the same arrow, for a card that draws it in its own title row (ADR
@@ -1009,38 +1037,6 @@ textarea.campo__input {
 .riel-lateral__ajustes--activo .riel-lateral__ajustes-fila {
   background: var(--superficie);
   font-weight: 600;
-}
-
-/* The trailing slot of a phone header: the title takes the room the avatar leaves and is cut
- * with an ellipsis, so a long title never widens the page. Phone only: the computer draws no
- * avatar and none of these rules apply there. `--envoltura` is a row added only to hold the
- * title and the avatar; on the computer it dissolves, so the title is the flex or grid item
- * of its header that it always was. */
-@media (max-width: 899.98px) {
-  .cabecera-fila {
-    display: flex;
-    align-items: center;
-    gap: var(--espacio-md);
-  }
-
-  .cabecera-fila--envoltura {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .cabecera-fila > .encabezado__titulo {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-@media (min-width: 900px) {
-  .cabecera-fila--envoltura {
-    display: contents;
-  }
 }
 
 /* The Expenses card on the phone's Analysis: a title and its two actions, stacked, each at the
@@ -2684,6 +2680,12 @@ a.boton--enlace {
   user-select: none;
 }
 
+/* A Payment method's name has no length the line can count on; the phone block already wraps
+ * every confirmation's detail, this one wraps the Void question's on a computer. */
+.venta-detalle > .confirmacion .confirmacion__detalle {
+  overflow-wrap: anywhere;
+}
+
 /* The sale bill's own wrapper (`SaleBillButton`): it lays its children out as the actions row
  * does, and its Share/Copy takes no tap delay or double-tap zoom. Scoped here, not on `.boton`,
  * so no other screen's listed touch-action offender changes. */
@@ -3431,19 +3433,96 @@ a.boton--enlace {
   flex-direction: column;
 }
 
-.cuenta-cliente__encabezado {
-  margin: 0;
+/* The heading line of `AccountHeading`: the heading and, beside it, a failed read's message.
+ * A named container that carries the font size, so an `em` step of a container query resolves
+ * against these 14px. */
+.cuenta-cliente__linea {
+  container-type: inline-size;
+  container-name: linea-cuenta;
+  display: flex;
+  gap: var(--espacio-sm);
   padding: 18px 0 6px;
+  font-size: 14px;
 }
 
-.cuenta-cliente__fila {
+.cuenta-cliente__linea > .rotulo {
+  margin: 0;
+}
+
+/* Only beside a message: alone, the heading shrinks and wraps as any text does. */
+.cuenta-cliente__linea > h2:not(:only-child) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  min-width: 0;
+  color: var(--deuda);
+}
+
+/* The 22px icon must not make the 21px line taller. */
+.cuenta-cliente__aviso > .aviso-ambar__icono {
+  margin-block: calc(-1 * var(--espacio-xs));
+}
+
+/* The ellipsis sits on each sentence: `text-overflow` does not reach flex items. */
+.cuenta-cliente__frase {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__frase--corta {
+  display: none;
+}
+
+/* The long generic sentence needs a line of 303px, measured in Chromium with Geist loaded: the
+ * heading 53, the gap 8, the icon 22, the gap 4 and the sentence 216. At 21.65em (303px) and
+ * under, the short one, a text of its own, takes its place. After the base rule, which a
+ * container query does not outrank. The short one is 150px and still ends in an ellipsis on a
+ * narrower line: at a 246px viewport it gets 111px. */
+@container linea-cuenta (max-width: 21.65em) {
+  .cuenta-cliente__frase--larga {
+    display: none;
+  }
+
+  .cuenta-cliente__frase--corta {
+    display: inline;
+  }
+}
+
+/* A row and, when it opens a Sale, the link around its content lay that content out alike. */
+.cuenta-cliente__fila,
+.cuenta-cliente__enlace {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: 12px;
   row-gap: 4px;
+}
+
+.cuenta-cliente__fila {
   padding: 13px 0;
   border-bottom: 1px solid var(--deuda-linea);
+}
+
+/* A linked row's vertical padding is the link's, so it is part of the target. */
+.cuenta-cliente__fila--enlace {
+  padding-block: 0;
+}
+
+.cuenta-cliente__enlace {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  padding: 13px 0;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
 }
 
 .cuenta-cliente__fila:last-child {
@@ -3899,12 +3978,53 @@ a.boton--enlace {
   gap: var(--espacio-md);
 }
 
-.analisis__dia {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-sm);
+/* The seven weekdays share one grid, so no row's text changes the width of its bar's track. The
+   default is the narrow layout: the day and its bar, then the amount and the count below, in all
+   seven rows together. With room, the four sit on one line (`@container` below). */
+.analisis__dias-marco {
+  container-type: inline-size;
   font-size: 14px;
+}
+
+.analisis__dias {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--espacio-sm);
+}
+
+.analisis__dia {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--espacio-xs);
+}
+
+.analisis__dia > .analisis__barra-pista {
+  min-width: 0;
+}
+
+.analisis__dia-texto {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--espacio-sm);
+}
+
+@container (min-width: 21em) {
+  .analisis__dias {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  }
+
+  .analisis__dia-texto {
+    display: contents;
+  }
+
+  .analisis__dia-texto > span {
+    justify-self: end;
+    white-space: nowrap;
+  }
 }
 
 .analisis__barra-pista {
@@ -4028,6 +4148,52 @@ a.boton--enlace {
 .analisis__gastos {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+/* A section's title (`.seccion` gives its size and weight): the left edge of what it names, in
+   full ink. Among the column's blocks it takes back part of the gap below it, so it sits closer
+   to its content than to the block before. */
+.analisis__titulo {
+  margin: 0 0 var(--espacio-sm);
+  color: var(--tinta);
+}
+
+.analisis__principal > .analisis__titulo,
+.analisis__aside > .analisis__titulo {
+  margin-bottom: calc(-1 * var(--espacio-md));
+}
+
+/* Its rows are inset and padded: the title lines up with them and needs no space of its own. */
+.analisis__historico > .analisis__titulo {
+  margin: 0 var(--margen-pantalla);
+}
+
+/* An amount never breaks, at any width: the name beside it gives way. */
+.analisis .cifra-xl,
+.analisis .analisis__dia-cifra {
+  white-space: nowrap;
+}
+
+/* An expense category's name ends in an ellipsis and its subtotal stays whole. The last
+   row (the purchases line, with its note) is not a name: it wraps and is never cut. */
+.analisis .analisis__gastos > .gastos__categoria-cabecera:not(:last-child) > .gastos__categoria-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analisis .analisis__gastos > .gastos__categoria-cabecera:last-child > .gastos__categoria-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.analisis .gastos__categoria-subtotal {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* `AnalisisCompu.dc.html`'s own tables (variety, week and month). `Analisis.tsx`
@@ -4065,54 +4231,37 @@ a.boton--enlace {
   text-align: right;
 }
 
-/* The current week — always the table's last row, `weeks[]` being "oldest first,
-   at most 8", the current week included (plan): no date math here, just a position
-   in the array the API already ordered. A row can carry this shading and the
+/* The current week — always the table's first row, the view's `weeks` being newest
+   first, at most 8, the current week included: no date math here, just a position
+   in the list the reader already ordered. A row can carry this shading and the
    "mejor" tag at once. */
 .analisis__fila-actual {
   background: var(--superficie);
 }
 
-/* The week and month tables (`analisis__tabla--periodos`): nine columns that scroll sideways in
-   their container instead of squashing, with the Period column fixed at the left edge. Only the
-   Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
-   does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
-   week's rows, the shading, and its edge is an inset line, never a border (the table collapses
-   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
-   widen the page. Tables render only at computer width. */
+/* The week and month tables (`analisis__tabla--periodos`): six columns whose whole amounts set
+   their minimum width, so they never scroll sideways; when that and the aside do not fit side by
+   side, the aside drops below (`.analisis__principal`). The variety table scrolls in its own
+   container and adds no width of its own to that minimum, so nine-digit figures in it never widen
+   the page. Tables render only at computer width. */
 .analisis__tabla-contenedor--variedades {
   overflow-x: auto;
+  contain: inline-size;
 }
 
-.analisis__tabla-contenedor--semanas,
-.analisis__tabla-contenedor--meses {
-  overflow-x: auto;
-  container-type: inline-size;
+.analisis__tabla--periodos th + th,
+.analisis__tabla--periodos td + td {
+  padding-left: var(--espacio-md);
 }
 
-.analisis__tabla--periodos {
-  min-width: 960px;
-  border-collapse: separate;
-  border-spacing: 0;
+/* No rule between a row and its own second line: the rule separates one period from the next. */
+.analisis__tabla--periodos tr:not(.analisis__fila-costos) td {
+  border-bottom: 0;
 }
 
-.analisis__tabla--periodos .analisis__celda-periodo {
-  position: sticky;
-  left: var(--inset-izquierda);
-  z-index: 1;
-  padding-right: var(--espacio-md);
-  background: var(--papel);
-  box-shadow: inset -1px 0 0 var(--linea);
-}
-
-.analisis__tabla--periodos .analisis__fila-actual .analisis__celda-periodo {
-  background: var(--superficie);
-}
-
-.analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
-  position: sticky;
-  left: var(--inset-izquierda);
-  max-inline-size: 100cqi;
+/* On the second line a Withdrawal reason's name gives way, never its amount. */
+.analisis__tabla--periodos .analisis__monto-etiqueta {
+  overflow-wrap: anywhere;
 }
 
 .analisis__celda-margen {
@@ -4128,7 +4277,6 @@ a.boton--enlace {
 }
 
 .analisis__etiqueta-mejor {
-  margin-left: var(--espacio-xs);
   font-weight: 600;
   color: var(--acento);
 }
@@ -4243,40 +4391,12 @@ a.boton--enlace {
      width, as the sale detail's total does, so nine digits and their "$" fit at 246 px. */
   .analisis .cifra-xl {
     font-size: clamp(20px, 8.5vw, 54px);
-    white-space: nowrap;
-  }
-
-  .analisis .analisis__monto-cifra,
-  .analisis .analisis__dia-cifra {
-    white-space: nowrap;
   }
 
   /* The aside: the page's column may not be wider than the screen, whatever it holds. */
   .analisis .analisis__aside,
-  .analisis .analisis__dias,
-  .analisis .analisis__gastos {
+  .analisis .analisis__dias {
     min-width: 0;
-  }
-
-  /* An expense category's name ends in an ellipsis and its subtotal stays whole. The last
-     row (the purchases line, with its note) is not a name: it wraps and is never cut. */
-  .analisis .analisis__gastos > .gastos__categoria-cabecera:not(:last-child) > .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .analisis .analisis__gastos > .gastos__categoria-cabecera:last-child > .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow-wrap: break-word;
-  }
-
-  .analisis .gastos__categoria-subtotal {
-    flex: none;
-    white-space: nowrap;
   }
 }
 
@@ -4361,11 +4481,18 @@ a.boton--enlace {
 
   .analisis__principal {
     flex: 999 1 420px;
+    /* Never narrower than the week and month tables' whole amounts: the aside wraps first. */
+    min-width: min-content;
   }
 
   .analisis__aside {
     flex: 1 1 300px;
     max-width: 380px;
+  }
+
+  /* Expenses puts its month selector after its header; in Analysis it stays first, as written. */
+  .analisis .gastos__mes {
+    order: 0;
   }
 
   /* `InicioCompu`: Te deben and Lo que te queda sit side by side instead of
@@ -5069,25 +5196,6 @@ a.boton--enlace {
   align-self: flex-start;
 }
 
-/* The Products phone title block (`ProductsPhone`): a plain div that scrolls with the screen, one
- * nowrap row. The heading takes what is left; the 44 px "New product" button and the avatar keep
- * their size. 12 px between the targets leaves 8 px between the button and the avatar's 44 px
- * box, whose -4 px margins eat 4 px of the gap. The button is `.boton-icono` (44 x 44, round) with
- * the `.boton-icono--contorno` border: --superficie, --tinta and --linea, the neutral round "+" of
- * Clientes.dc.html, never green (green is the avatar's). The same look at every phone width: the
- * labelled pill does not fit the row at 246 px, so nothing here switches by width. */
-.productos-cabecera {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--espacio-md);
-}
-
-.productos-cabecera > .encabezado__titulo {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 /* The neutral round add (Products' and Customers' phone title rows, New sale's results table): the
  * plain `.boton-icono` surface and ink (--superficie, --tinta) with a --linea ring, never --boton.
  * The ring is inside the 44 px target: a link is content-box by default, so without border-box it
@@ -5095,11 +5203,6 @@ a.boton--enlace {
 .boton-icono--contorno {
   box-sizing: border-box;
   border: 1px solid var(--linea);
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.productos-cabecera__nueva {
   user-select: none;
   touch-action: manipulation;
 }
@@ -6637,7 +6740,8 @@ a.boton--enlace {
  *   .riel-lateral__ajustes, .mas__item, .ajustes__item, .mas-info__boton, .sale-card,
  *   .fila-gasto, .fila-entrada, .fila-entrada__enlace, .lista-clientes__fila,
  *   .bloque-deben__titulo, .bloque-deben__fila, .bloque-deben__datos, .fila-stock--enlace, .variedad-item,
- *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .pestanas__opcion,
+ *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .cuenta-cliente__enlace,
+ *   .pestanas__opcion,
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
  *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
@@ -6713,6 +6817,7 @@ a.boton--enlace {
     .variedad-fila,
     .variedades__todas,
     .catalogo__fila-nombre,
+    .cuenta-cliente__enlace,
     .pestanas__opcion,
     .selector-pago__opcion,
     .gastos__mes-boton,
@@ -6910,26 +7015,14 @@ a.boton--enlace {
   text-decoration: none;
 }
 
-/* Clientes' header (Clientes.dc.html): the title on the left, "New customer" (icon + word) at
- * the end of the same row. Tokens only. */
+/* Clientes' header on a computer (Clientes.dc.html): the title on the left, "New customer" (icon +
+ * word) at the end of the same row; the phone draws `PhoneHeaderRow`. Tokens only. */
 .clientes__encabezado {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--espacio-md);
-}
-
-/* On the phone the row is one line: the title is cut by `.cabecera-fila`, the round add and the
- * avatar keep their 44 px. */
-@media (max-width: 899.98px) {
-  .clientes__encabezado {
-    flex-wrap: nowrap;
-  }
-
-  .clientes__encabezado > .boton-icono {
-    flex-shrink: 0;
-  }
 }
 
 .clientes__encabezado > .boton,
@@ -7144,6 +7237,12 @@ a.boton--enlace {
   opacity: 0.8;
   min-height: var(--alto-tocable);
   padding: 0 var(--espacio-xs);
+}
+/* While a deletion runs Deshacer fades like Void and Assign customer (`.boton:disabled`, the
+ * fade of the buttons that are not main ones). */
+.venta-guardada .boton--enlace:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 /* Pressed Deshacer keeps the bar's --boton fill (GH-113). `.boton--enlace` is in the
  * transparent `:active` group, whose --superficie fill would put --boton-texto ink on a
@@ -7440,6 +7539,14 @@ a.boton--enlace {
   padding: 0 var(--espacio-sm);
 }
 
+/* While a skip is on its way both links fade. The delay keeps a quick answer from flickering,
+ * and it sits on this rule only, so the release is immediate. */
+.onboarding__saltar .boton--enlace:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transition: opacity 120ms linear 200ms;
+}
+
 .onboarding__pista {
   padding: 0;
 }
@@ -7465,7 +7572,8 @@ a.boton--enlace {
 }
 
 /* A tappable notice whose action is in flight keeps its card, icon and sentence and takes the
- * app's disabled look (`.boton:disabled`), with no native `disabled`, so focus stays on it. */
+ * faded look that non-main buttons keep (`.boton:disabled`), with no native `disabled`, so focus
+ * stays on it. */
 .boton-aviso[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
@@ -7825,6 +7933,27 @@ a.boton--enlace {
   padding-bottom: var(--espacio-md);
 }
 
+/* The date price notice and the invisible sizer that holds its lines share one cell, the whole width. */
+.cobro__repreciado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cobro__repreciado > * {
+  grid-area: 1 / 1;
+}
+
+.cobro__repreciado-medida {
+  visibility: hidden;
+}
+
+/* The `/ ''` form gives the drawn words an empty alternative text; Safari before 17.4 drops that
+ * declaration and keeps the first. */
+.cobro__repreciado-medida::before {
+  content: attr(data-sizer);
+  content: attr(data-sizer) / '';
+}
+
 /* Change is secondary to the Collect total: the muted ink, laid out like the Total row. */
 .cobro__vuelto {
   display: flex;
@@ -7837,6 +7966,13 @@ a.boton--enlace {
 /* Empty, the status region stays in the accessibility tree but leaves the block's flow, so it adds no gap. */
 .cobro__vuelto:empty {
   position: absolute;
+}
+
+/* With Received typed the row keeps its line while the total is away (collect-button.md). This rule has
+ * the specificity of the `:empty` one above, so it wins only by coming after it. */
+.cobro__vuelto.cobro__vuelto--held {
+  position: static;
+  min-height: 1lh;
 }
 
 /* The Collect label always holds its full text and never wraps or shrinks; when it overflows its

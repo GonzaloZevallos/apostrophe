@@ -50,6 +50,9 @@ SELECTOR_INPUTS = (
     "scripts/e2e_screen_specs.json",
     "scripts/affected.py",
     "scripts/ci_vitest.py",
+    "scripts/ci_e2e.py",
+    "scripts/e2e_times.py",
+    "scripts/e2e_times.json",
 )
 
 STACK_PATH: Final = ".agentic/stack.yaml"
@@ -768,7 +771,7 @@ def _finish(plan: _Plan, root: Path) -> Selection:
     if plan.all_e2e:
         specs.update(_all_e2e_specs(root))
     e2e_specs = sorted(s for s in specs if (root / s).is_file())
-    guards = discover_guards(root / "web" / "src") if plan.guards else []
+    guards = discover_guards(root / "web") if plan.guards else []
     vitest_files = sorted(
         set(guards) | {t for t in plan.vitest_tests if (root / "web" / t).is_file()}
     )

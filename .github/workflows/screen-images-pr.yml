@@ -16,10 +16,10 @@ jobs:
   capture:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - name: Tools the capture needs
@@ -29,7 +29,7 @@ jobs:
           git --version
           uv --version
           docker version
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: uv venv --python 3.13
@@ -57,7 +57,7 @@ jobs:
           if [ -n "$(git diff --name-only "$BASE_SHA" HEAD -- docs/assets/screens)" ]; then
             echo "This pull request edits the images by hand. This comparison is against $BASE_SHA, and master's run will overwrite any image that differs from its capture." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: screen-images

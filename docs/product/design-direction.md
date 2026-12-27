@@ -1,6 +1,6 @@
 # Design direction
 
-La dirección de diseño de Apostrophe, escrita **a partir de lo que ya estaba definido**: la paleta Yerba, los dibujos aprobados y las reglas que el dueño ya dio. Describe; no inventa. Cada afirmación cita su fuente: un doc del repo, un dibujo aprobado o una regla del dueño dicha en GH-1295.
+La dirección de diseño de Apostrophe, escrita **a partir de lo que ya estaba definido**: la paleta Yerba, los dibujos aprobados y las reglas que el dueño ya dio. Describe; no inventa. Cada afirmación cita su fuente: un doc del repo, un dibujo aprobado o una regla del dueño dicha en GH-1295 o en el issue que cita su entrada.
 
 Regla del dueño (2026-12-03, GH-1295, su fuente original): toda pantalla o estado que todavía no define un dibujo aprobado va al dueño para su aprobación antes de construirse. Los roles proponen; el dueño decide.
 
@@ -41,7 +41,7 @@ Solo lo que las reglas del dueño ya prohíben; no se suma nada nuevo.
 
 - **Píldoras (pill chips) para estados o marcas.** Regla del dueño, 2026-12-02: GH-1295 (owner's statement). La muestran los dibujos de #1276 fijados al commit `00e46bb6` (ver `## Referencias`). Alcance: solo estados y marcas. Excepción que dan sus fuentes: un chip que es una elección de un Fixed set declarado es una elección, no una marca, y sigue (ADR-0074; [selector.md](selector.md)).
 - **Chips para opciones que pueden crecer.** Regla del dueño, 2026-11-04: GH-1295 (owner's statement); además la registran [DESIGN_STANDARDS.md](../../DESIGN_STANDARDS.md) ("Choosing from a set"), [selector.md](selector.md), [ADR-0074](../adr/0074-fixed-chip-sets-are-a-branded-type-declared-in-one-registry-the-native-select-is-banned-and-the-selector-is-the-only-control-for-a-growable-set.md), el párrafo "Chips o Selector" del [README del sistema de diseño](design-system/README.md) y [DECISIONS.md de campos personalizados](../design/campos-personalizados/DECISIONS.md). Excepción que dan sus fuentes: un Fixed set declarado en [fixedSets.ts](../../web/src/components/fixedSets.ts) con un motivo puede ser chips (por ejemplo Today · Week · Month). Nunca hay una prohibición general de los chips.
-- **Botones extra en filas o tarjetas.** Estilo limpio: las acciones viven en el detalle. Regla del dueño, 2026-11-19: GH-1295 (owner's statement). Excepción que dan sus fuentes: "Collect" en la fila de un deudor de Customers y de Home, la única acción de fila ya definida (el glosario, entrada Payment, en [CONTEXT.md](../../CONTEXT.md); [customers.md](customers.md)).
+- **Botones extra en filas o tarjetas.** Estilo limpio: las acciones viven en el detalle. Regla del dueño, 2026-11-19: GH-1295 (owner's statement). Excepción que dan sus fuentes: "Collect" en la fila de un deudor de Customers y de Home, la única acción de fila ya definida (el glosario, entrada Payment, en [CONTEXT.md](../../CONTEXT.md); [customers.md](customers.md)). En el celular, la decisión del dueño del 2026-12-23 reemplaza esa excepción (ver `## Decisiones`).
 - **Un marcador deshabilitado para una función oculta.** Lo que no existe se oculta, nunca queda como un control deshabilitado. Regla del dueño, 2026-11-19: GH-1295 (owner's statement); además la registran [sale-in-progress.md](sale-in-progress.md) (Desviaciones de dibujo de #940) y [varieties.md](varieties.md) ("Publish catalog" nunca se dibuja deshabilitado). Excepción: la regla es sobre una función que no existe; un control real puede tener su estado bloqueado, como el Selector de Phone country, que lo define [selector.md](selector.md) (no las dos fuentes de arriba).
 
 ## Componentes
@@ -59,18 +59,37 @@ Solo lo que las reglas del dueño ya prohíben; no se suma nada nuevo.
 
 ## Decisiones
 
-Registro con fecha. Las diez primeras son las reglas del dueño de GH-1295; cada una lleva la fecha que le dio el dueño y su fuente, "GH-1295 (owner's statement)", más el doc del repo que ya la registra cuando existe. No lleva ningún id `D-` inventado.
+Registro con fecha. Las diez primeras son las reglas del dueño de GH-1295; cada una lleva la fecha que le dio el dueño y su fuente, "GH-1295 (owner's statement)", más el doc del repo que ya la registra cuando existe. No lleva ningún id `D-` inventado. Cada entrada posterior nombra su propia fuente.
 
 - **2026-12-02 · Sin píldoras.** No hay chips en forma de píldora o burbuja para estados o marcas. GH-1295 (owner's statement); la muestran los dibujos de #1276 en `00e46bb6`.
 - **2026-12-02 · Lo que se debe va primero.** GH-1295 (owner's statement).
 - **2026-12-02 · El nombre de un producto nunca se corta.** GH-1295 (owner's statement).
 - **2026-11-04 · Un Selector, nunca chips, para opciones que pueden crecer.** GH-1295 (owner's statement); registrada en [selector.md](selector.md), [DESIGN_STANDARDS.md](../../DESIGN_STANDARDS.md) y ADR-0074.
-- **2026-11-19 · Estilo limpio: las acciones viven en el detalle, no en filas ni tarjetas.** GH-1295 (owner's statement); la única acción de fila definida es "Collect" en un deudor ([customers.md](customers.md)).
+- **2026-11-19 · Estilo limpio: las acciones viven en el detalle, no en filas ni tarjetas.** GH-1295 (owner's statement); la única acción de fila definida es "Collect" en un deudor ([customers.md](customers.md)). En el celular, la decisión del 2026-12-23 reemplaza esa excepción.
 - **2026-11-19 · El texto de un dibujo se publica en inglés hasta #317.** GH-1295 (owner's statement); registrada en [sale-in-progress.md](sale-in-progress.md) y en el glosario, entrada Product language ([CONTEXT.md](../../CONTEXT.md)). Es una regla sobre el texto de las pantallas, no sobre la documentación.
 - **2026-11-19 · Lo oculto se oculta; nunca queda un marcador deshabilitado.** GH-1295 (owner's statement); registrada en [sale-in-progress.md](sale-in-progress.md).
 - **2026-11-19 · Un estado sin dibujo es el mismo estilo más una línea.** GH-1295 (owner's statement).
 - **2026-11-26 · El "+" redondo como alternativa en el encabezado del teléfono.** GH-1295 (owner's statement); registrada en [icon-and-text-rule.md](icon-and-text-rule.md) (regla del dueño del 2026-11-26, Q34) y en D-8ecb8c1d ([decisiones-del-dueño.md](decisiones-del-dueño.md)).
 - **2026-12-03 · Toda pantalla o estado que un dibujo aprobado todavía no define va al dueño para su aprobación antes de construirse; los roles proponen, el dueño decide.** Su fuente original es GH-1295 (owner's statement).
+- **2026-12-23 · Row actions by sliding: en el celular, "Collect" y "Remind" se muestran juntos al deslizar la fila, con "Collect" en el extremo derecho, y ninguno queda en la fila cerrada; en la computadora los dos siguen visibles.** GH-1890 y #1834, que lo va a construir; "Remind" lo sumó el dueño después, en GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Nothing overlaps, is cut or touches an edge.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Nothing shared moves.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · One control, one look.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Nothing as the browser draws it.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Rows line up.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Rows behave alike.** GH-1890; origen #1948. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Pinned main button.** GH-1890; origen #1947. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Order by dragging.** GH-1890; origen #1836. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Computer layout.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Questions open in the middle.** GH-1890; origen #1894. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Composed as a whole.** GH-1890; origen #1899. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · A field looks like a field.** GH-1890; origen #1895. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Say it before saving.** GH-1890; origen #1896. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Quiet highlight.** GH-1890; origen #1895. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Say why a figure changed.** GH-1890; origen #1897. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · A word matches the data.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Looked at, not assumed.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **entre el 2026-12-22 y el 2026-12-24 · Newest first.** GH-1890; origen #1946. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
 
 **2026-12-03 · El conflicto de las píldoras.** Las píldoras prohibidas siguen dibujadas en lo ya construido y en los docs de master.
 
@@ -88,3 +107,5 @@ Registro con fecha. Las diez primeras son las reglas del dueño de GH-1295; cada
 - 2026-12-19 · Design 1 (GH-1691): How does the computer's New sale register show the Customer it opened with (pending, named, or failed), given its field is only a search box?: A — Show the Customer as a line above the search box, in the same look as the phone Sheet's…
 - 2026-12-23 · Design 1 (GH-1784): How should "Choose a customer" look under "Owing needs a customer…"? (On computer it closes Collect and puts the cursor in the Customer field.): A — A text link on its own line just below the sentence, like "Change" on the Customer line…
 - 2026-12-23 · Design 1 (GH-1787): On a computer sale line, where do the price of one unit and the line's total go?: B — Name on top with the price of one unit in grey beside it, as on the Collect screen; below it, the − quantity + field at the left and the line total at…
+- 2026-12-26 · Design 1 (GH-2111): On the Sale's page, where does the notice appear when the check after tapping "Void" fails (offline or other error)?: B — Just above the "Void" button, in the same notice style, so it appears next to where you tapped. A failed deletion's…
+- 2026-12-26 · Design 1 (GH-2017): No drawing shows a crashed screen: how should Go to Home look under the card?: A — A secondary pill button with a home icon, centred just below the card. Reload stays the only green button inside the card.

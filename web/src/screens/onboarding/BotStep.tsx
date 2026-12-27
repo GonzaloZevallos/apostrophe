@@ -44,6 +44,7 @@ export default function BotStep({ progress, onDirtyChange, onProgress }: StepBod
       <IntegrationsForm
         initial={query.data}
         showCatalogLink={false}
+        actions="inline"
         onDirtyChange={onDirtyChange}
         onSaved={() => {
           setTested(true)

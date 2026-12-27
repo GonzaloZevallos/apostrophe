@@ -202,7 +202,9 @@ describe('the Archivadas card', () => {
     expect(screen.queryByText('Hidden')).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(2)
     expect(screen.getByRole('button', { name: '‹ Products' })).toBeTruthy()
-    expect(screen.queryByText('+ New sale')).toBeNull()
+    // The rail is in the markup on a phone too (CSS hides it): it is the first navigation.
+    const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+    expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([within(rail as HTMLElement).getByRole('link', { name: 'New sale' })])
   })
 
   test('marks Hidden, from the stored catalog attributes, only on the hidden archived variety', async () => {
@@ -274,7 +276,7 @@ describe("an archived variety's page", () => {
     const { router } = renderAt(pathTo(VARIETY, { id: 4 }))
     expect(await screen.findByRole('heading', { name: 'Alfa Vieja' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '‹ Archived' })).toBeTruthy()
-    expect(screen.getByText('Archived')).toBeTruthy()
+    expect(screen.getByText('Archived', { selector: '.insignia' })).toBeTruthy()
     expect(screen.getByText('7 g', { exact: false })).toBeTruthy()
     for (const gone of [
       '+ Entry',

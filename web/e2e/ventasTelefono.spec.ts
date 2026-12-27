@@ -198,7 +198,7 @@ test.describe('phone sales sweep', () => {
     test('an element the scaling did not reach', async ({ browser, workerServer }) => {
       const { context, page } = await onVentas(browser, workerServer, { phone: true })
       await page.evaluate(() =>
-        document.querySelector('main *')?.setAttribute('style', 'font-size: 10px !important'),
+        document.querySelector<HTMLElement>('main *')?.style.setProperty('font-size', '10px', 'important'),
       )
       await expect(expectThumbSized(page, 'uncovered', TEXT_SCALE)).rejects.toThrow(/not at baseline/)
       await context.close()
@@ -208,11 +208,22 @@ test.describe('phone sales sweep', () => {
     async function inMain(
       browser: Browser,
       server: WorkerServer,
-      html: string, measure: (page: Page) => Promise<void>,
+      html: string,
+      css: string,
+      measure: (page: Page) => Promise<void>,
       pattern: RegExp,
     ): Promise<void> {
       const { context, page } = await onVentas(browser, server, { phone: true })
-      await page.evaluate((markup) => document.querySelector('main')?.insertAdjacentHTML('beforeend', markup), html)
+      // The markup carries no `style` attribute, which the Content-Security-Policy blocks.
+      await page.evaluate(
+        ({ markup, style }) => {
+          const main = document.querySelector('main')
+          main?.insertAdjacentHTML('beforeend', markup)
+          const added = main?.lastElementChild
+          if (added instanceof HTMLElement) added.style.cssText = style
+        },
+        { markup: html, style: css },
+      )
       await expect(measure(page)).rejects.toThrow(pattern)
       await context.close()
     }
@@ -221,20 +232,21 @@ test.describe('phone sales sweep', () => {
       await inMain(
         browser,
         workerServer,
-        '<div style="width: 2000px; height: 5px"></div>', (page) => expectNoSidewaysOverflow(page, 'wide', 1), /overflow/)
+        '<div></div>', 'width: 2000px; height: 5px', (page) => expectNoSidewaysOverflow(page, 'wide', 1), /overflow/)
     })
 
     test('a control under 44 px', async ({ browser, workerServer }) => {
       await inMain(
         browser,
         workerServer,
-        '<button type="button" style="display: block; height: 30px">Corto</button>', (page) => expectThumbSized(page, 'short', 1), /small controls/)
+        '<button type="button">Corto</button>', 'display: block; height: 30px', (page) => expectThumbSized(page, 'short', 1), /small controls/)
     })
 
     test('an input under 16 px, and one under 16 px × the scale', async ({ browser, workerServer }) => {
-      const field = '<input aria-label="Chico" style="display: block; height: 48px; font-size: 15px" />'
-      await inMain(browser, workerServer, field, (page) => expectThumbSized(page, 'unscaled', 1), /font under 16/)
-      await inMain(browser, workerServer, field, (page) => expectThumbSized(page, 'scaled', TEXT_SCALE), /font under 20\.8/)
+      const field = '<input aria-label="Chico" />'
+      const css = 'display: block; height: 48px; font-size: 15px'
+      await inMain(browser, workerServer, field, css, (page) => expectThumbSized(page, 'unscaled', 1), /font under 16/)
+      await inMain(browser, workerServer, field, css, (page) => expectThumbSized(page, 'scaled', TEXT_SCALE), /font under 20\.8/)
     })
 
     test('a page without a coarse pointer', async ({ browser, workerServer }) => {

@@ -6,6 +6,8 @@ Antes, quien vendía caía en un Home vacío y abría Products, la pantalla del 
 
 **Cuando** acabo de aceptar mi Invitation y estoy armando mi Business nuevo desde el celular, **quiero** que el primer paso muestre solo lo que me pide (mi primer Product y su precio para hoy), **para** completarlo de una sin leer líneas sobre las que ahí no puedo hacer nada. (GH-1070: el paso 1 no muestra la marca ni una línea de moneda, y el bloque de título queda justo arriba de "Name".)
 
+**Cuando** paso rápido los pasos opcionales desde el celular y toco dos veces seguidas, **quiero** que el segundo toque no haga nada hasta que vea la pantalla siguiente, **para** no saltear nada sin haberlo visto ni quedarme tocando un control que parece disponible y no responde. (GH-1891.)
+
 **Cuando** estoy por pegar el token de mi bot de Telegram, **quiero** saber qué va a hacer la app con él antes de guardarlo, **para** pegarlo sin miedo a que se vuelva a mostrar o se filtre. (Se define en pinned-catalog.md; lo sirve acá el paso 4, que comparte el formulario de Integrations y muestra "Saved encrypted and never shown again." bajo "Bot token" mientras el campo está abierto para tipear: sin token guardado, o después de Change.)
 
 **Cuando** acabo de probar mi bot de Telegram durante la configuración, **quiero** que me digan dónde voy a publicar mi Catalog, **para** terminar la configuración ahora y publicarlo más adelante desde Products → Publish catalog sin tener que buscarlo. (GH-1285 parte 1: el paso 4 nombra el botón Publish catalog que reemplazó al viejo link en #1213; es el único lugar del Onboarding que dice dónde vive **Publish**.)
@@ -45,6 +47,7 @@ Criterios de éxito:
 9. **El paso 1 muestra solo lo que pide** (GH-1070): en el celular (320 px incluidos) y en la computadora, el bloque de título queda justo arriba de "Name", sin la marca, sin línea de moneda y sin hueco; a 320 px el orden es el mismo y nada queda fuera de la pantalla. No se pierde nada que quien vende necesite: los campos de precio conservan el símbolo del Business como prefijo, y el símbolo y los decimales se siguen cambiando en Settings → Business → Currency and decimals.
 10. **Saber qué pasa con el token antes de pegarlo** (GH-1070): mientras el campo "Bot token" está abierto para tipear (sin token guardado, o después de Change), el paso 4 muestra "Saved encrypted and never shown again." bajo él, atada al campo; con un token guardado y el campo cerrado, solo "Saved on … · not shown again" (pinned-catalog.md).
 11. **Saber dónde publicar** (GH-1285 parte 1): después de un Test it exitoso en el paso 4, quien vende lee exactamente "Whenever you like, publish it from Products → Publish catalog", en el celular primero y en la computadora, en claro y oscuro, y ese nombre es el de un botón que existe. El texto del link retirado no aparece en ningún lado del producto, y la oración de nada para ofrecer de Products tiene una sola fuente, `products:publish.nothingToOffer`, con su texto en inglés sin cambios.
+12. **Un segundo toque rápido no saltea nada** (GH-1891): desde el primer toque que saltea hasta que se ve el título de la pantalla siguiente, "Skip" y "Skip the rest" no están disponibles y un toque no hace nada ni se recuerda. Después de un salteo que falla, los dos vuelven a estar disponibles.
 
 ## Comportamiento
 
@@ -87,6 +90,18 @@ Criterios de éxito:
 - **El marco del paso sigue el diseño dibujado** (`docs/product/design-system/pantallas/Onboarding*.dc.html`); una diferencia entre este archivo y el dibujo sobre lo que muestra un paso es un defecto del diseño. Un dibujo que todavía diga "variety" es un defecto conocido del dibujo, que diseño corrige en su propio trabajo.
 - **Cambios sin guardar**: salir de un paso con algo tipeado y sin guardar, por "Close", "Back" o "Skip", pregunta antes de descartar. Un paso sin tocar se sale de inmediato.
 - **Dentro de los pasos**, rige sin cambios el comportamiento propio de los dueños: reglas de campos, rechazos en línea que conservan lo tipeado, toasts, los motivos de Test it y de Find my chat, "No connection", el reintento genérico y "That is gone.".
+
+### Un segundo toque rápido
+
+Rige para "Skip" y "Skip the rest" (GH-1891).
+
+- **Mientras se saltea**: desde el primer toque que saltea hasta que se ve la pantalla siguiente (el próximo paso o "Done"), los dos controles se ven no disponibles, como mientras se envía. Un toque en ese lapso no hace nada: no se recuerda y no saltea nada; nunca se ven disponibles mientras ignoran toques.
+- **Con algo tipeado y sin guardar**, el salteo empieza cuando se confirma la pregunta de descartar, no antes.
+- **En la pantalla siguiente**: una vez que se ve el título del próximo paso, el primer toque en su "Skip" funciona.
+- **Si el salteo falla**, el paso queda, se ve el aviso de siempre (el de sin conexión o el de error genérico) y los dos controles vuelven a estar disponibles.
+- **Si el registro ya no existe**, la app va a Home y los controles siguen no disponibles hasta salir.
+- **Cómo se ve** (elección del dueño, Design 1, opción A): los dos controles se atenúan al 60 %, con las mismas palabras y en el mismo lugar, sin indicador de carga; nada se mueve ni cambia de tamaño. Dejan de estar disponibles de inmediato; solo la atenuación espera un momento corto, para que una espera imperceptible no parpadee. Al volver a estar disponibles, la atenuación se va de inmediato.
+- "Continue", "Leave as is" y "Save" no entran en esta regla.
 
 ### Los seis pasos, en orden
 
@@ -199,7 +214,7 @@ Es el formulario de Stock entry de stock.md, fijo en el Product que nombra el pa
 
 ### Diseño
 
-- Solo elementos del design system: tokens, componentes y los dos temas. Sin ilustraciones, animación, textos de marketing, colores nuevos ni componentes nuevos.
+- Solo elementos del design system: tokens, componentes y los dos temas. Sin ilustraciones, animación, textos de marketing, colores nuevos ni componentes nuevos. La única excepción a "sin animación" es la atenuación de "Skip" y "Skip the rest" ("Un segundo toque rápido"), elegida por el dueño.
 - Si nada existente sirve para el indicador de avance o la disposición del paso, diseño lo dibuja solo a partir de tokens, dentro del design system, antes de construirlo; nunca se inventa en el código.
 - El texto del producto sigue el **Product language** (product-language.md). Nada recortado entre 320 y 430 px ni con el texto al 130 %; controles de al menos 44 px de alto y campos de al menos 16 px.
 - Cada paso y "Done" entran en `scripts/design/screens.json`; `scripts/design/compare.sh` corre antes y después, en celular y computadora, juzgado a ojo. Home ya no tiene filas del Onboarding: las filas `InicioOnboardingEnCurso*` e `InicioOnboardingCompleto*` se retiraron.
@@ -256,6 +271,10 @@ No hay telemetría.
   - "Skip the rest" solo una vez que los dos pasos obligatorios están hechos, y nunca en el paso 6;
   - "Skip" y "Skip the rest" como acciones de solo texto, sin línea, en una línea;
   - "Done" nombrando dónde vive cada paso salteado.
+- **Un segundo toque rápido (criterio 12)**:
+  - tests del front (`OnboardingStep.test.tsx`) muestran que, con la respuesta ya recibida y la pantalla siguiente todavía pendiente, los dos controles están desactivados y un segundo toque no manda ningún pedido; que después de un salteo que falla el paso queda, se ve el aviso y los dos vuelven a estar disponibles; y que el primer toque en el "Skip" del paso siguiente funciona;
+  - un test de avance muestra que saltear cada paso opcional nunca retoma en ese mismo paso;
+  - ningún test e2e actúa sobre un paso del Onboarding antes de verificar su título. Después de terminar un paso, con cualquier botón, el test espera el título de la pantalla siguiente, "Done" incluida, antes de volver a actuar, con el timeout de expect configurado y nunca con una espera fija ni más larga.
 - **El marco del paso**: tests del front muestran que no hay "Back" en el paso 1 y que "Back" abre el paso anterior en los pasos 2–6.
 - **Paso 1**: tests del front muestran:
   - una acción principal, que guarda el Product y su precio;
@@ -319,6 +338,7 @@ No hay telemetría.
 - Editar o renombrar un Product guardado desde el paso 1: eso es la página del Product.
 - Un campo o chip de fecha en el paso 1: siempre guarda un precio que rige desde hoy.
 - Un "Back" en el paso 1, la marca en cualquier paso, o mostrar o cambiar el formato de dinero en el Onboarding (eso es Settings → Business → Currency and decimals).
+- Extender la regla de "Un segundo toque rápido" a "Continue", "Leave as is" o "Save", o cambiar cómo se ven otros botones de texto desactivados: va a un seguimiento.
 - Cambiar la redacción o el lugar de los motivos de Test it, o "Enter the token first" (pendiente del dueño).
 - Los pasos todavía no construidos de `Onboarding.dc.html` (#418, #329).
 - Una etiqueta "Origin" sobre el chip del paso 2; cualquier cambio en la elección de origen del formulario completo de Stock entry o en su etiqueta.
@@ -326,7 +346,7 @@ No hay telemetría.
 - Corregir, en el cambio en revisión, una diferencia de diseño ya presente en su base de tarea: va a un seguimiento.
 - Hacer de la comparación de diseño un paso del Gate, o cualquier control automático de una captura.
 - Seguimiento de uso, un dashboard o un script del Operator para sus métricas.
-- Ilustraciones, animación, textos de marketing, colores nuevos o componentes nuevos.
+- Ilustraciones, animación (salvo la atenuación de "Skip" y "Skip the rest"), textos de marketing, colores nuevos o componentes nuevos.
 - Actualizaciones en vivo entre socios mientras está abierto.
 
 ## Planned in GH-318
