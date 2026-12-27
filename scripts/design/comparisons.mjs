@@ -72,6 +72,7 @@ import { FONT_FAMILIES, fontCss, fontRoute } from './fonts.mjs'
 import { applyInPage } from './textScale.mjs'
 import { createCensus } from './census.mjs'
 import { scrollTopInPage } from './shot-page.mjs'
+import { FRONT_HEADER } from '../../web/src/api/client.ts'
 import { resolveStep } from '../../web/src/i18n/step.ts'
 import { loadBundle } from '../../web/scripts/i18n/loadBundle.ts'
 import {
@@ -88,6 +89,7 @@ import {
   CAPTURE_SCALE,
   NO_DESIGN,
   captureContextOptions,
+  differenceNote,
   launchOptions,
   named,
   rowCapture,
@@ -333,8 +335,12 @@ async function captureDesign(browser, s, options, ctx, census, probe) {
       if (count !== 1) throw new Error(`${s.screen}: section matches ${count} elements, expected 1`)
       block = label.locator('xpath=..')
     }
-    const shot = await takeShot(page, { block, ofFirstText: true, census, side: 'design' })
-    if (shot.failure !== null) return shot
+    let difference = null
+    const onDifference = (record) => {
+      difference = record
+    }
+    const shot = await takeShot(page, { block, ofFirstText: true, census, side: 'design', onDifference })
+    if (shot.failure !== null) return { ...shot, difference }
     const outcome = await verifyAfterShot(page, s, 'diseño', shot.png, 'design')
     await census?.after(page)
     return outcome
@@ -403,6 +409,7 @@ async function captureBuiltIn(context, s, census, probe) {
   if (!s.signed_out) {
     const login = await context.request.post('/auth/login', {
       data: { email: user.email, password: user.password },
+      headers: FRONT_HEADER,
     })
     if (!login.ok()) throw new Error(`login failed: ${login.status()}`)
   }
@@ -429,8 +436,12 @@ async function captureBuiltIn(context, s, census, probe) {
   }
   const scaled = await applyTextScale(page, s, 'construido', false)
   if (scaled.reason) return sideOutcome(scaled.reason, null, scaled.kind)
-  const shot = await takeShot(page, { block: null, ofFirstText: false, census, side: 'built' })
-  if (shot.failure !== null) return shot
+  let difference = null
+  const onDifference = (record) => {
+    difference = record
+  }
+  const shot = await takeShot(page, { block: null, ofFirstText: false, census, side: 'built', onDifference })
+  if (shot.failure !== null) return { ...shot, difference }
   const outcome = await verifyAfterShot(page, s, 'construido', shot.png, 'built')
   await census?.after(page)
   return outcome
@@ -467,6 +478,16 @@ const censusSide = (options, ofFirstText) =>
     settle: (page) => settle(page, { advanceMs: 0, ofFirstText }),
   })
 
+// What differed on a miss of a scrolled shot (`takeShot`'s `onDifference`), as a note of its own: the failure
+// line and the reason stay as they are.
+function noteOf(difference) {
+  try {
+    return differenceNote(difference)
+  } catch {
+    return 'difference not available'
+  }
+}
+
 // The capture of one side, whole, again while it missed for load and its attempt sent no write
 // (`settle.mjs`, ADR-0076). `capture(census, probe)` is one attempt, in its own context and with its
 // own census (`makeCensus()`, or none); the row keeps the last attempt's. What the side could not do
@@ -496,6 +517,7 @@ async function attempt(label, side, ctx, makeCensus, capture) {
       return { png: result.outcome.png, reason: null }
     }
     fail(ctx, `${label} no se pudo capturar: ${result.outcome.failure}${note}`)
+    if (result.outcome.difference) ctx.notes.push(noteOf(result.outcome.difference))
     if (started > 1) ctx.retried.push(started)
     return { png: null, reason: shotReason(result.outcome.failure, side) }
   } catch (error) {
@@ -588,7 +610,10 @@ try {
       if (sides[side].path === null && !sides[side].reason) sides[side].reason = named('could not take the shot', side)
     }
     // A built-only row, and a row with no design, is captured when its built PNG exists: the design side is not asked for.
-    Object.assign(entry, rowCapture(builtStandsIn ? { design: { path: sides.built.path, reason: null }, built: sides.built } : sides))
+    const row = rowCapture(builtStandsIn ? { design: { path: sides.built.path, reason: null }, built: sides.built } : sides)
+    // Field by field, so that nothing but these two is ever written on the entry.
+    entry.capture = row.capture
+    if (row.reasons) entry.reasons = row.reasons
     if (withoutDesign) entry.reasons = { ...entry.reasons, design: NO_DESIGN }
     if (ctx.census) {
       const censusSides = Object.entries(ctx.census).filter(

@@ -82,6 +82,7 @@ src_api_refusals_ts-->src_api_contract_json
 src_api_saleSuggestions_ts-->src_api_client_ts
 src_api_saleSuggestions_ts-->src_api_keys_ts
 src_api_sales_ts-->src_api_client_ts
+src_api_sales_ts-->src_api_payments_ts
 src_api_stock_ts-->src_api_client_ts
 src_api_varieties_ts-->src_api_client_ts
 src_api_withdrawalReasons_ts-->src_api_client_ts

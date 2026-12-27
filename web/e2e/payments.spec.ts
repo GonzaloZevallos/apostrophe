@@ -62,6 +62,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Rosa/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -204,6 +205,9 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
   // Three rows: the first sale, its cobro, and the new cobro that takes the balance below zero.
   await expect(page.locator('.cuenta-cliente__fila')).toHaveCount(3)
+  // Newest first (newest-first.md): the cobro just taken is the first row under the heading.
+  const account = page.getByRole('region', { name: 'Account · running balance' })
+  await expect(account.locator(':scope > div').first()).toContainText('In your favor')
   const creditRow = page.locator('.cuenta-cliente__fila').filter({ hasText: 'In your favor' })
   await expect(creditRow).toHaveCount(1)
   // Every cobro offers "Delete payment" once: the first's, and the one in your favor.
@@ -237,3 +241,4 @@ test('a seller records, settles, undoes and traces payments, from the front alon
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { NBSP } from './helpers/text.js'
 import { businessToday, idAt, seedSale } from './helpers/seed.js'
+import { pickGram } from './helpers/soldBy.js'

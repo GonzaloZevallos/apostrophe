@@ -7,6 +7,7 @@
  * the sale's from the response.
  */
 
+import { FRONT_HEADER } from '../../src/api/client.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './labels.js'
 import {
   CUSTOMER,
@@ -92,6 +93,7 @@ async function postSale(page: Page, sale: SeededSale): Promise<number> {
     })
   }
   const response = await page.request.post('/sales', {
+    headers: FRONT_HEADER,
     data: {
       date: sale.date ?? (await businessToday(page)),
       customer_id: sale.customerId,

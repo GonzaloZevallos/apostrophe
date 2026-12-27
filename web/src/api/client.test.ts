@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, NetworkError, del, get, getBlob, patch, post, putBody } from './client'
+import { ApiError, FRONT_HEADER, NetworkError, UNKNOWN_CODE, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+/** A response whose body arrives in part and then loses the connection. */
+function cutResponse(status: number): Response {
+  let sent = false
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent) return controller.error(new TypeError('network error'))
+      sent = true
+      controller.enqueue(new TextEncoder().encode('{"code":'))
+    },
+  })
+  return new Response(body, { status })
 }
 
 afterEach(() => {
@@ -43,13 +56,47 @@ describe('get', () => {
     expect(error).toBeInstanceOf(NetworkError)
   })
 
+  test('an accepted body cut off midway is a NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(200)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
+  })
+
+  test.each([500, 401])('a refused %i whose body is cut off midway is a NetworkError', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(status)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
+  })
+
+  test('a 200 that is not JSON is an UnparseableAnswer, an UnreadableAnswer and no NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>secret', { status: 200 })))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(UnparseableAnswer)
+    expect(error).toBeInstanceOf(UnreadableAnswer)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'quantity.unreadable' })
+  })
+
+  test('a 401 whose body is null is an ApiError without a code', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, null)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 401, code: UNKNOWN_CODE, fields: {}, message: 'request refused: unknown' })
+  })
+
   test('an unrecognised refusal body still becomes an ApiError, not a crash', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('not json', { status: 500 }))
     vi.stubGlobal('fetch', fetchMock)
 
     const error = await get('/business').catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({ status: 500, code: 'unknown' })
+    expect(error).toMatchObject({ status: 500, code: 'unknown', message: 'request refused: unknown' })
   })
 })
 
@@ -93,9 +140,9 @@ describe('post, patch and del', () => {
 describe('the Accept header', () => {
   test.each([
     ['get', () => get('/expenses'), undefined],
-    ['post', () => post('/expenses', { amount: 1 }), { 'Content-Type': 'application/json' }],
-    ['patch', () => patch('/expenses/1', { amount: 1 }), { 'Content-Type': 'application/json' }],
-    ['del', () => del('/expenses/1'), undefined],
+    ['post', () => post('/expenses', { amount: 1 }), { 'Content-Type': 'application/json', ...FRONT_HEADER }],
+    ['patch', () => patch('/expenses/1', { amount: 1 }), { 'Content-Type': 'application/json', ...FRONT_HEADER }],
+    ['del', () => del('/expenses/1'), FRONT_HEADER],
   ])('%s asks for JSON, so the server never mistakes it for a navigation', async (_name, call, extra) => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     vi.stubGlobal('fetch', fetchMock)
@@ -106,6 +153,42 @@ describe('the Accept header', () => {
       expect.any(String),
       expect.objectContaining({ headers: { Accept: 'application/json', ...extra } }),
     )
+  })
+})
+
+describe("the front's own header", () => {
+  function sentHeaders(fetchMock: ReturnType<typeof vi.fn>): Record<string, string> {
+    const sent = fetchMock.mock.calls[0]?.[1] as { headers: Record<string, string> }
+    return sent.headers
+  }
+
+  test.each([
+    ['post', () => post('/expenses', { amount: 1 })],
+    ['patch', () => patch('/expenses/1', { amount: 1 })],
+    ['put', () => put('/expenses/1', { amount: 1 })],
+    ['del', () => del('/expenses/1')],
+    ['putBody', () => putBody('/api/business/logo', new Blob(['a']), 'application/octet-stream')],
+  ])('%s, a write, sends it', async (_name, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await call()
+
+    expect(sentHeaders(fetchMock)).toMatchObject(FRONT_HEADER)
+  })
+
+  test.each([
+    ['get', () => get('/expenses')],
+    ['getBlob', () => getBlob('/api/business/logo')],
+  ])('%s, a read, does not', async (_name, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await call()
+
+    for (const [name] of Object.entries(FRONT_HEADER)) {
+      expect(sentHeaders(fetchMock)).not.toHaveProperty(name)
+    }
   })
 })
 
@@ -142,6 +225,15 @@ describe('getBlob', () => {
 
     await expect(getBlob('/api/business/logo')).rejects.toBeInstanceOf(NetworkError)
   })
+
+  test('turns an image cut off midway into a NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(200)))
+
+    const error = await getBlob('/api/business/logo').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
+  })
 })
 
 describe('putBody', () => {
@@ -155,7 +247,7 @@ describe('putBody', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/business/logo', {
       method: 'PUT',
       credentials: 'include',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream', ...FRONT_HEADER },
       body: file,
     })
     const sent = fetchMock.mock.calls[0]?.[1] as { body: unknown }

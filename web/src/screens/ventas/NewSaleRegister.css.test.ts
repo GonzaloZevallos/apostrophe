@@ -17,6 +17,7 @@ const BAR = ".nv-register__bar";
 const SCROLL = ".nv-register__scroll";
 const PRODUCTS = ".nv-register__products";
 const LABEL = ".nv-register .prt__label";
+const LINE_TOTAL = ".nv-register__line-total";
 const BLOCK = "--nv-register-search-block";
 
 /** Every declaration body written for exactly `selector`, in any rule list, joined. */
@@ -50,8 +51,8 @@ function layoutProblems(source: string): string[] {
   }
   expectIn(
     SHELL_FRAME,
-    /height:\s*calc\(100dvh - var\(--inset-arriba\)\)/,
-    "height is not calc(100dvh - var(--inset-arriba))",
+    /height:\s*calc\(100dvh - var\(--inset-arriba\) - var\(--inset-abajo\)\)/,
+    "height does not leave out both insets",
   );
   expectIn(SHELL_FRAME, /min-height:\s*0\b/, "has no min-height: 0");
   expectIn(SHELL_FRAME, /padding:\s*0\s*;/, "has no padding: 0");
@@ -78,7 +79,14 @@ function layoutProblems(source: string): string[] {
   const autos = source.match(/overflow-y:\s*auto/g)?.length ?? 0;
   if (autos !== 2)
     problems.push(`overflow-y: auto occurs ${autos} times, not 2`);
+  expectIn(SCROLL, /flex:\s*1\s*;/, "has no flex: 1");
+  expectIn(
+    SCROLL,
+    /padding:\s*0 var\(--espacio-lg\) var\(--espacio-lg\)\s*;/,
+    "has no bottom padding",
+  );
   expectIn(PRODUCTS, /padding-inline:/, "has no padding-inline");
+  expectIn(LINE_TOTAL, /white-space:\s*nowrap/, "can wrap inside the figure");
   expectIn(
     FRAME,
     new RegExp(`${BLOCK}:\\s*var\\(--alto-boton\\)`),
@@ -105,6 +113,15 @@ describe("New sale register CSS", () => {
     expect(layoutProblems(STRIPPED)).toEqual([]);
   });
 
+  // The bar is pinned at the panel's bottom, so a frame that only leaves out the top inset puts Collect
+  // over the home bar.
+  test("refuses a frame that reaches into the bottom inset", () => {
+    const topOnly = STRIPPED.replace(" - var(--inset-abajo)", "");
+    expect(layoutProblems(topOnly)).toEqual([
+      `${SHELL_FRAME}: height does not leave out both insets`,
+    ]);
+  });
+
   test("refuses a viewport-height frame, a third scroller, a media query and a missing search block", () => {
     const bad = `
       @media (min-width: 800px) { .x { color: red; } }
@@ -116,6 +133,7 @@ describe("New sale register CSS", () => {
       .nv-register__scroll { overflow-y: auto; }
       .nv-register__products { overflow-y: auto; scroll-padding-top: 56px; }
       .nv-register__bar { overflow-y: auto; }
+      .nv-register__line-total { white-space: normal; }
       .nv-register .prt__label { position: relative; min-height: 56px; }
     `;
     expect(layoutProblems(bad)).toEqual(
@@ -126,12 +144,14 @@ describe("New sale register CSS", () => {
         `${FRAME}: has no box-sizing: border-box`,
         `${FRAME}: is not overflow: clip`,
         `${FRAME}: does not declare ${BLOCK}`,
-        `${SHELL_FRAME}: height is not calc(100dvh - var(--inset-arriba))`,
+        `${SHELL_FRAME}: height does not leave out both insets`,
         `${SHELL_FRAME}: has no flex: none`,
         `${BODY}: is not a grid`,
         `${BODY}: is not overflow: clip`,
         `${PANEL}: has no min-height: 0`,
         `${SCROLL}: has no overscroll-behavior: contain`,
+        `${SCROLL}: has no flex: 1`,
+        `${SCROLL}: has no bottom padding`,
         `${HEAD}: shrinks`,
         `${BAR}: shrinks`,
         "overflow-y: auto occurs 3 times, not 2",
@@ -141,6 +161,7 @@ describe("New sale register CSS", () => {
         `${LABEL}: is not sticky`,
         `${LABEL}: has no top: 0`,
         `${LABEL}: has no box-sizing: border-box`,
+        `${LINE_TOTAL}: can wrap inside the figure`,
       ]),
     );
   });

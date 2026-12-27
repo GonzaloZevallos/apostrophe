@@ -23,6 +23,33 @@ msgstr "⟦ṗřìňť å łìňķ ťĥåť öṗèňš öňè ňèŵ ƀûšìň
 msgid "operator.accounts.help_reset_password"
 msgstr "⟦ṗřìňť å łìňķ ťĥåť łèťš öňè ûšèř çĥööšè å ňèŵ ṗåššŵöřđ·~·~·~·~·~·~·~·~·~·⟧"
 
+msgid "operator.errors.help"
+msgstr "⟦łìšť řèçöřđèđ èřřöřš, ĝřöûṗèđ ƀý ķìňđ åňđ ṗłåçè·~·~·~·~·~·~·~·~·⟧"
+
+msgid "operator.errors.since"
+msgstr "⟦Řèçöřđš ĝö ƀåçķ ťö {oldest}. Åň èřřöř ṁåý ĥåṽè ḟìřšť ĥåṗṗèňèđ ƀèḟöřè ťĥåť. Ťìṁèš åřè ìň Åřĝèňťìňå ťìṁè.·~·~·~·~·~·~·~·~·~·~·~·~·~·~·~·~·~⟧"
+
+msgid "operator.errors.group_line"
+msgstr "⟦{kind} åť {place} · ťìṁèš: {count} · ḟìřšť {first_seen} · łåšť {last_seen} · řèłèåšè {release} · řöûťè {route}·~·~·~·~·~·~·~·~·~⟧"
+
+msgid "operator.errors.no_route"
+msgstr "⟦ňöňè·~⟧"
+
+msgid "operator.errors.unknown_value"
+msgstr "⟦ûňķňöŵň·~·⟧"
+
+msgid "operator.errors.none"
+msgstr "⟦Ňö èřřöřš řèçöřđèđ šìňçè {since}. Ťìṁèš åřè ìň Åřĝèňťìňå ťìṁè.·~·~·~·~·~·~·~·~·~·~⟧"
+
+msgid "operator.errors.unreadable"
+msgstr "⟦Çöûłđ ňöť řèåđ ťĥè èřřöř řèçöřđš. Ťĥìš đöèš ňöť ṁèåň ťĥèřè ŵèřè ňö èřřöřš.·~·~·~·~·~·~·~·~·~·~·~·~·~⟧"
+
+msgid "operator.errors.partial"
+msgstr "⟦Šöṁè řèçöřđš çöûłđ ňöť ƀè řèåđ, šö ťĥè łìšť åňđ çöûňťš åřè ìňçöṁṗłèťè.·~·~·~·~·~·~·~·~·~·~·~·~·⟧"
+
+msgid "operator.errors.partial_empty"
+msgstr "⟦Šöṁè řèçöřđš çöûłđ ňöť ƀè řèåđ. Ťĥè řèšť ĥöłđ ňö èřřöřš.·~·~·~·~·~·~·~·~·~·~⟧"
+
 msgid "operator.import.dry_run"
 msgstr "⟦Ðřý řûň: {business_name}·~·~⟧"
 

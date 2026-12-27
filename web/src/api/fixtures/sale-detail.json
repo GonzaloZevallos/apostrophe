@@ -38,5 +38,6 @@
     ],
     "payment": { "state": "owed", "still_owed": 11000, "paid": null },
     "balance": 11000
-  }
+  },
+  "void_effect": { "on_the_spot": null, "balance_after": { "balance": 0, "standing": "settled" } }
 }

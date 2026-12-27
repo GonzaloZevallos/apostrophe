@@ -24,11 +24,12 @@ import { flipViewport, stubViewport } from '../test-viewport'
 import type { Viewport } from '../routes'
 import { rowOf } from './analisis/rowOf'
 import Analisis, {
-  BEST_WEEKDAY_MARK,
   BEST_WEEK_MARK,
   BEST_WEEK_TABLE_MARK,
   NO_BEST_WEEK_LINE,
+  PURCHASES_NOTE,
   SINCE_FIRST_RECORD_LABEL,
+  VARIETY_TOTAL_NOTE,
 } from './Analisis'
 import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
@@ -79,6 +80,15 @@ function partsOf(row: HTMLElement): string[] {
 /** The phone's cards of one section, in document order: its list holds one named group per row. */
 const cardsIn = (list: string): HTMLElement[] =>
   Array.from(document.querySelectorAll<HTMLElement>(`${list} > [role="group"]`))
+
+/** A period by the name it shows: its phone card, or its cost lines on the computer. */
+const weekOn = (firstDay: string): HTMLElement => screen.getByRole('group', { name: formatDateShort(firstDay) })
+const monthOn = (month: string): HTMLElement => screen.getByRole('group', { name: formatMonthLong(month) })
+
+/** The row of a week or month table whose Period cell reads `name`. */
+function figureRowOf(table: HTMLElement, name: string): HTMLElement {
+  return within(table).getByText(name, { selector: 'td' }).closest('tr') as HTMLElement
+}
 
 /** A card's figures in order (the headline first). */
 const figuresOf = (card: HTMLElement): string[] =>
@@ -141,7 +151,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('reads the best and worst variety by margin, the best week, the best weekday and the largest category', async () => {
+test('reads the best and worst variety by margin, the best week and the largest category', async () => {
   renderAnalisis(async (url) => {
     expect(url.toString()).toBe('/analysis?month=2026-10')
     return jsonResponse(200, analysisFixture)
@@ -162,9 +172,6 @@ test('reads the best and worst variety by margin, the best week, the best weekda
   // The fixture's last week (28/9) carries `best: true`.
   expect(screen.getAllByText(BEST_WEEK_MARK)).toHaveLength(1)
 
-  // The fixture's Friday (weekday 5) carries `best: true`.
-  expect(screen.getAllByText(BEST_WEEKDAY_MARK)).toHaveLength(1)
-
   // The month's largest expense category ("Insumos", $ 4.000) is readable on screen.
   const insumos = screen.getAllByText('Insumos')[0]!
   const category = insumos.closest('.gastos__categoria-cabecera') as HTMLElement
@@ -175,8 +182,8 @@ test('pending marks show their own N, never a $0 cost', async () => {
   renderAnalisis(async () => jsonResponse(200, analysisFixture))
 
   // The month header: average margin and stock shortfall each carry their own N.
-  expect(await screen.findByText(/average margin/)).toHaveTextContent(
-    '28 g sold · $ 5.000 given away · average margin 55% and 2,5 g without cost',
+  expect((await screen.findByText(/average margin/)).textContent).toBe(
+    '$ 5.000 given away · average margin 55% and 2,5 g without cost',
   )
   const shortfall = rowOf(strip(), 'Stock shortfall')
   expect(shortfall.textContent).toBe('Stock shortfall $ 3.000 and 1 g without cost')
@@ -284,21 +291,83 @@ test('the computer table carries headers, the margin stack, pending marks and th
 
   const weekTables = (await screen.findAllByText('Week')).map((node) => node.closest('table'))
   const weekTable = weekTables.find((t) => t !== null) as HTMLElement
-  // Drop the header row and each row's cost sub-row.
-  const rows = within(weekTable)
-    .getAllByRole('row')
-    .slice(1)
-    .filter((row) => !row.classList.contains('analisis__fila-costos'))
-  const lastRow = rows.at(-1)
-  expect(lastRow).not.toBeUndefined()
-  expect((lastRow as HTMLElement).className).toContain('analisis__fila-actual')
-  expect(within(lastRow as HTMLElement).getByText(BEST_WEEK_TABLE_MARK)).toBeInTheDocument()
+  const currentRow = figureRowOf(weekTable, '28/09')
+  expect(currentRow.className).toContain('analisis__fila-actual')
+  expect(within(currentRow).getByText(BEST_WEEK_TABLE_MARK)).toBeInTheDocument()
 
   const monthHeaders = await screen.findAllByText('Month')
   const monthTable = monthHeaders
     .map((node) => node.closest('table'))
     .find((t) => t !== null) as HTMLElement
   expect(within(monthTable).getByText('Cash')).toBeInTheDocument()
+})
+
+/** The name of a group that takes it from another element: a phone card's title, or the Period cell
+ * above a table's cost lines. */
+const nameOf = (group: HTMLElement): string =>
+  document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''
+
+const WEEKS_NEWEST_FIRST = ['28/09', '21/09', '14/09', '07/09', '31/08', '24/08', '17/08', '10/08']
+const MONTHS_NEWEST_FIRST = [
+  'October 2026',
+  'September 2026',
+  'August 2026',
+  'July 2026',
+  'June 2026',
+  'May 2026',
+]
+
+describe.each(['phone', 'computer'] as const)('weeks and months at %s width', (viewport) => {
+  // In `analysis.json` the Best week is also the current one; here it is an older one, so each mark
+  // is told apart from the other and from a position.
+  const bestIsOlder: Analysis = {
+    ...analysisFixture,
+    weeks: analysisFixture.weeks.map((week) => ({ ...week, best: week.first_day === '2026-08-31' })),
+  }
+
+  /** What one period shows: on the phone its card, on the computer its figure row and its cost sub-row. */
+  function partsOfPeriod(name: string): HTMLElement[] {
+    const group = screen.getByRole('group', { name })
+    if (viewport === 'phone') return [group]
+    const costRow = group.closest('tr') as HTMLElement
+    const periodCell = document.getElementById(group.getAttribute('aria-labelledby') ?? '') as HTMLElement
+    return [periodCell.closest('tr') as HTMLElement, costRow]
+  }
+
+  test('both list the current period first and go back, each with its own figures', async () => {
+    renderAnalisis(async () => jsonResponse(200, bestIsOlder), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const weeks = screen.getAllByRole('group', { name: /^\d{2}\/\d{2}$/ })
+    expect(weeks.map(nameOf)).toEqual(WEEKS_NEWEST_FIRST)
+    const months = screen.getAllByRole('group', { name: /^[A-Z][a-z]+ \d{4}$/ })
+    expect(months.map(nameOf)).toEqual(MONTHS_NEWEST_FIRST)
+
+    const sales = [...WEEKS_NEWEST_FIRST, ...MONTHS_NEWEST_FIRST].map((name) => [name, partsOfPeriod(name)[0]!] as const)
+    const expected = [30000, 21000, 24000, 19000, 22000, 20000, 18000, 15000, 83818, 86000, 75000, 60000, 55000, 40000]
+    for (const [i, [name, shown]] of sales.entries()) {
+      expect(shown, name).toHaveTextContent(money.money(expected[i]!))
+    }
+  })
+
+  test('only the week of 28/09 is the current one and only the week of 31/08 the best one', async () => {
+    renderAnalisis(async () => jsonResponse(200, bestIsOlder), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const currentClass = viewport === 'phone' ? 'analisis__tarjeta--actual' : 'analisis__fila-actual'
+    const marked = WEEKS_NEWEST_FIRST.flatMap((name) =>
+      partsOfPeriod(name)
+        .filter((part) => part.classList.contains(currentClass))
+        .map(() => name),
+    )
+    // The computer marks both rows of the week: its figures and its cost lines.
+    expect(marked).toEqual(viewport === 'phone' ? ['28/09'] : ['28/09', '28/09'])
+
+    const bestMark = viewport === 'phone' ? BEST_WEEK_MARK : BEST_WEEK_TABLE_MARK
+    const best = WEEKS_NEWEST_FIRST.filter((name) => within(partsOfPeriod(name)[0]!).queryByText(bestMark) !== null)
+    expect(best).toEqual(['31/08'])
+    expect(screen.getAllByText(bestMark)).toHaveLength(1)
+  })
 })
 
 describe.each(['phone', 'computer'] as const)('"None stood out" at %s width', (viewport) => {
@@ -355,17 +424,20 @@ test('a week and a month row show a withdrawal line only when the period has one
   // Phone cards: only the fixture's first week (10/8) has a promotion and an own use.
   const weekCards = cardsIn('.analisis__semanas')
   expect(weekCards).toHaveLength(8)
-  expect(rowStarting(weekCards[0]!, 'Marketing')).toBe('Marketing 0,5 g without cost')
-  expect(rowStarting(weekCards[0]!, 'Own use')).toBe('Own use $ 500')
-  for (const card of weekCards.slice(1)) {
+  const withBoth = weekOn('2026-08-10')
+  expect(rowStarting(withBoth, 'Marketing')).toBe('Marketing 0,5 g without cost')
+  expect(rowStarting(withBoth, 'Own use')).toBe('Own use $ 500')
+  for (const card of weekCards.filter((other) => other !== withBoth)) {
     expect(rowStarting(card, 'Marketing')).toBeUndefined()
     expect(rowStarting(card, 'Own use')).toBeUndefined()
   }
 
-  // The month cards: the same, with the fixture's last month holding no promotion.
-  const monthCards = cardsIn('.analisis__meses')
-  expect(rowStarting(monthCards[0]!, 'Marketing')).toBe('Marketing 0,5 g without cost')
-  expect(rowStarting(monthCards.at(-1)!, 'Marketing')).toBeUndefined()
+  // The month cards: the same, only May holds a promotion.
+  const may = monthOn('2026-05')
+  expect(rowStarting(may, 'Marketing')).toBe('Marketing 0,5 g without cost')
+  for (const card of cardsIn('.analisis__meses').filter((other) => other !== may)) {
+    expect(rowStarting(card, 'Marketing')).toBeUndefined()
+  }
 })
 
 const FIXTURE_FIRST_WEEK = analysisFixture.weeks[0]!
@@ -433,7 +505,7 @@ test('every week and month row shows Cost of goods sold, in the PRD order', asyn
   }
 
   // Cost of goods sold, Stock shortfall, Marketing, Own use: the named rows, in order.
-  const first = weekCards[0]!
+  const first = weekOn(FIXTURE_FIRST_WEEK.first_day)
   const names = rowsOf(first)
     .map((text) => text.match(/^(Cost of goods sold|Stock shortfall|Marketing|Own use)/)?.[1])
     .filter((name) => name !== undefined)
@@ -487,13 +559,16 @@ test('Stock shortfall shows on a row only when its shortfall is not null', async
   await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
   const weekCards = cardsIn('.analisis__semanas')
-  expect(rowStarting(weekCards[0]!, 'Stock shortfall')).toBe('Stock shortfall $ 2.000')
-  for (const card of weekCards.slice(1)) {
+  const shortWeek = weekOn('2026-08-10')
+  expect(rowStarting(shortWeek, 'Stock shortfall')).toBe('Stock shortfall $ 2.000')
+  for (const card of weekCards.filter((other) => other !== shortWeek)) {
     expect(rowStarting(card, 'Stock shortfall')).toBeUndefined()
   }
-  const monthCards = cardsIn('.analisis__meses')
-  expect(rowStarting(monthCards[0]!, 'Stock shortfall')).toBe('Stock shortfall $ 2.000')
-  expect(rowStarting(monthCards.at(-1)!, 'Stock shortfall')).toBeUndefined()
+  const may = monthOn('2026-05')
+  expect(rowStarting(may, 'Stock shortfall')).toBe('Stock shortfall $ 2.000')
+  for (const card of cardsIn('.analisis__meses').filter((other) => other !== may)) {
+    expect(rowStarting(card, 'Stock shortfall')).toBeUndefined()
+  }
   expect(FIXTURE_LAST_WEEK.shortfall).toBeNull()
 })
 
@@ -507,8 +582,8 @@ test('a fully pending figure reads only its grams on the header, the since lines
   expect(shortfall.querySelector('.analisis__monto-cifra')).toBeNull()
   expect(shortfall.textContent).not.toContain('$')
   expect(rowOf(history(), 'Marketing').textContent).toBe('Marketing 3 g without cost')
-  expect(rowStarting(cardsIn('.analisis__meses')[1]!, 'Marketing')).toBe('Marketing 4 g without cost')
-  expect(rowStarting(cardsIn('.analisis__semanas')[2]!, 'Cost of goods sold')).toBe(
+  expect(rowStarting(monthOn('2026-06'), 'Marketing')).toBe('Marketing 4 g without cost')
+  expect(rowStarting(weekOn('2026-08-24'), 'Cost of goods sold')).toBe(
     'Cost of goods sold 4 g without cost',
   )
   expect(screen.queryByText(/\$ 0 y \d+ g without cost/)).not.toBeInTheDocument()
@@ -518,11 +593,10 @@ test('a partly pending cost of goods reads its amount and its grams; a real zero
   renderAnalisis(async () => jsonResponse(200, pendingRowFixture()))
   await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-  const weekCards = cardsIn('.analisis__semanas')
-  expect(rowStarting(weekCards[1]!, 'Cost of goods sold')).toBe(
+  expect(rowStarting(weekOn('2026-08-17'), 'Cost of goods sold')).toBe(
     'Cost of goods sold $ 7.000 and 1,5 g without cost',
   )
-  expect(rowStarting(weekCards[3]!, 'Cost of goods sold')).toBe('Cost of goods sold $ 0')
+  expect(rowStarting(weekOn('2026-08-31'), 'Cost of goods sold')).toBe('Cost of goods sold $ 0')
 })
 
 test('the computer tables carry the same cost lines under each row', async () => {
@@ -532,15 +606,15 @@ test('the computer tables carry the same cost lines under each row', async () =>
   const weekTable = document.querySelector<HTMLElement>('.analisis__tabla-contenedor--semanas')!
   const costRows = weekTable.querySelectorAll<HTMLElement>('.analisis__fila-costos')
   expect(costRows).toHaveLength(analysisFixture.weeks.length)
-  expect(rowOf(costRows[2]!, 'Cost of goods sold').textContent).toBe(
+  expect(rowOf(rowOf(weekTable, '24/08'), 'Cost of goods sold').textContent).toBe(
     'Cost of goods sold 4 g without cost',
   )
-  expect(rowOf(costRows[0]!, 'Stock shortfall').textContent).toBe('Stock shortfall $ 2.000')
+  expect(rowOf(rowOf(weekTable, '10/08'), 'Stock shortfall').textContent).toBe('Stock shortfall $ 2.000')
 
   const monthTable = document.querySelector<HTMLElement>('.analisis__tabla-contenedor--meses')!
   const monthCostRows = monthTable.querySelectorAll<HTMLElement>('.analisis__fila-costos')
   expect(monthCostRows).toHaveLength(analysisFixture.months.length)
-  expect(rowOf(monthCostRows[1]!, 'Marketing').textContent).toBe('Marketing 4 g without cost')
+  expect(rowOf(rowOf(monthTable, formatMonthLong('2026-06')), 'Marketing').textContent).toBe('Marketing 4 g without cost')
 })
 
 test('the history block has one named row per metric, in order, each with its amount', async () => {
@@ -601,8 +675,13 @@ test('the hero is a group named "You sold in the month" holding the amount in on
   expect(amount).toHaveClass('analisis__monto-cifra')
 })
 
-describe('the strip line of grams and average margin', () => {
-  const line = '28 g sold · $ 5.000 given away'
+/** The line under "You sold in the month": what follows the group that holds the month's amount. */
+function monthLine(): HTMLElement {
+  return screen.getByRole('group', { name: ANALYSIS_TEXT.vendisteEnElMes }).nextElementSibling as HTMLElement
+}
+
+describe('the month line of the Gift cost and average margin', () => {
+  const line = '$ 5.000 given away'
   function withMargin(average_margin: {
     amount: number
     percent: number | null
@@ -645,8 +724,8 @@ describe('the strip line of grams and average margin', () => {
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
     // Each figure is its own nowrap element.
-    const figures = Array.from(node.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)
-    expect(figures).toEqual(['28 g sold', '$ 5.000', '55%'])
+    expect(within(node).getByText('$ 5.000')).toHaveClass('analisis__monto-cifra')
+    expect(within(node).getByText('55%')).toHaveClass('analisis__monto-cifra')
   })
 
   test('percent null with pending grams', async () => {
@@ -707,7 +786,8 @@ describe('an Average margin with nothing pending', () => {
       },
     }
     renderAnalisis(async () => jsonResponse(200, body))
-    expect(await screen.findByText(/28 g/)).toBeInTheDocument()
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(monthLine().textContent).toBe('$ 5.000 given away')
     expect(screen.queryByText(/average margin/)).not.toBeInTheDocument()
   })
 })
@@ -841,15 +921,14 @@ describe('the phone renders cards, one per row, month selector first', () => {
     })
   })
 
-  test('each week is one card with its figures in order, the last is current and the best is marked', async () => {
+  test('each week is one card with its figures in order, the week of 28/09 is current and the best is marked', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
     const cards = cardsIn('.analisis__semanas')
     expect(cards).toHaveLength(analysisFixture.weeks.length)
-    analysisFixture.weeks.forEach((week, index) => {
-      const card = cards[index]!
-      expect(card).toHaveAccessibleName(formatDateShort(week.first_day))
+    analysisFixture.weeks.forEach((week) => {
+      const card = weekOn(week.first_day)
       const withdrawals = [week.shortfall, ...week.withdrawals]
         .filter((cost) => cost !== null && cost.amount !== null)
         .map((cost) => money.money(cost.amount))
@@ -865,12 +944,10 @@ describe('the phone renders cards, one per row, month selector first', () => {
         money.money(week.profit.amount),
         money.money(week.cash),
       ])
-      expect(card.classList.contains('analisis__tarjeta--actual')).toBe(
-        index === analysisFixture.weeks.length - 1,
-      )
+      expect(card.classList.contains('analisis__tarjeta--actual')).toBe(week.first_day === '2026-09-28')
       expect(within(card).queryByText(BEST_WEEK_MARK) !== null).toBe(week.best)
     })
-    const labels = rowsOf(cards[0]!).map((text) =>
+    const labels = rowsOf(weekOn('2026-08-10')).map((text) =>
       text.replace(/\$ [\d.]+/g, '').replace(/[\d,.]+ g( sold| without cost)?/g, '').trim(),
     )
     expect(labels).toEqual([
@@ -888,8 +965,8 @@ describe('the phone renders cards, one per row, month selector first', () => {
     ])
     expect(labels).not.toContain('Grams')
     // The label comes before its figure, as it always did.
-    analysisFixture.weeks.forEach((week, index) => {
-      const rows = rowsOf(cards[index]!)
+    analysisFixture.weeks.forEach((week) => {
+      const rows = rowsOf(weekOn(week.first_day))
       expect(rows).toContain(`expenses ${money.money(week.expenses)}`)
       expect(rows).toContain(`cash ${money.money(week.cash)}`)
       expect(rows).toContain(`Purchases ${money.money(week.purchases)}`)
@@ -903,9 +980,8 @@ describe('the phone renders cards, one per row, month selector first', () => {
 
     const cards = cardsIn('.analisis__meses')
     expect(cards).toHaveLength(analysisFixture.months.length)
-    analysisFixture.months.forEach((row, index) => {
-      const card = cards[index]!
-      expect(card).toHaveAccessibleName(formatMonthLong(row.month))
+    analysisFixture.months.forEach((row) => {
+      const card = monthOn(row.month)
       const withdrawals = [row.shortfall, ...row.withdrawals]
         .filter((cost) => cost !== null && cost.amount !== null)
         .map((cost) => money.money(cost.amount))
@@ -929,8 +1005,9 @@ describe('the phone renders cards, one per row, month selector first', () => {
     renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-    const [, partly, fully] = cardsIn('.analisis__semanas')
-    const partlyCost = Array.from(partly!.querySelectorAll('.analisis__tarjeta-fila')).find(
+    const partly = weekOn('2026-08-17')
+    const fully = weekOn('2026-08-24')
+    const partlyCost = Array.from(partly.querySelectorAll('.analisis__tarjeta-fila')).find(
       (node) => node.textContent?.startsWith('Cost of goods sold'),
     )!
     const figure = partlyCost.querySelector('.analisis__tarjeta-cifra')!
@@ -941,7 +1018,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
     expect(pending.contains(figure)).toBe(false)
     expect(figure.nextElementSibling).toBe(pending)
 
-    const fullyCost = Array.from(fully!.querySelectorAll('.analisis__tarjeta-fila')).find(
+    const fullyCost = Array.from(fully.querySelectorAll('.analisis__tarjeta-fila')).find(
       (node) => node.textContent?.startsWith('Cost of goods sold'),
     )!
     expect(fullyCost.querySelector('.analisis__tarjeta-cifra')).toBeNull()
@@ -1122,8 +1199,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     renderAnalisis(async () => jsonResponse(200, quiet), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-    const [empty, busy] = cardsIn('.analisis__semanas')
-    const emptyRows = rowsOf(empty!)
+    const emptyRows = rowsOf(weekOn('2026-08-10'))
     expect(emptyRows[0]).toBe('Average sale No sales')
     expect(emptyRows[0]).not.toContain('$')
     expect(emptyRows[1]).toBe('0 g sold')
@@ -1131,7 +1207,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     expect(emptyRows).toContain('Purchases $ 0')
     expect(emptyRows.some((text) => text.startsWith('Grams'))).toBe(false)
 
-    const busyRows = rowsOf(busy!)
+    const busyRows = rowsOf(weekOn('2026-08-17'))
     const week = analysisFixture.weeks[1]!
     expect(busyRows[0]).toBe(`Average sale ${money.money(week.average_sale!)}`)
     expect(busyRows[1]).toBe(`${formatGrams(gramsSold(week))} sold`)
@@ -1143,25 +1219,95 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     renderAnalisis(async () => jsonResponse(200, analysisFixture), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-    const [weekCard] = cardsIn('.analisis__semanas')
+    const weekCard = weekOn('2026-08-10')
     const [productCard] = cardsIn('.analisis__variedades')
-    expect(rowsOf(weekCard!).some((text) => text.startsWith('You gave away '))).toBe(true)
-    expect(rowsOf(weekCard!).some((text) => text.endsWith(' given away'))).toBe(false)
+    expect(rowsOf(weekCard).some((text) => text.startsWith('You gave away '))).toBe(true)
+    expect(rowsOf(weekCard).some((text) => text.endsWith(' given away'))).toBe(false)
     expect(rowsOf(productCard!).some((text) => text.endsWith(' given away'))).toBe(true)
     expect(rowsOf(productCard!).some((text) => text.includes('You gave away'))).toBe(false)
   })
 
-  test('computer: every column header is found by name, and Grams is gone', async () => {
+  test.each(['Week', 'Month'] as const)('computer: the %s table has six columns, in order', async (period) => {
     renderAnalisis(async () => jsonResponse(200, quiet), 'computer')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-    for (const [period, label] of [['Week', 'weeks'], ['Month', 'months']] as const) {
-      const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
-      for (const name of ['Sales', 'Average sale', 'Sold', 'You gave away', 'Expenses', 'Purchases', 'Profit', 'Cash']) {
-        expect(within(table).getByRole('columnheader', { name }), `${label}: ${name}`).toBeInTheDocument()
-      }
-      expect(within(table).queryByRole('columnheader', { name: 'Grams' })).toBeNull()
-      expect(within(table).getAllByRole('columnheader')).toHaveLength(9)
+    const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      period,
+      'Sales',
+      'Average sale',
+      'Sold',
+      'Profit',
+      'Cash',
+    ])
+  })
+
+  /** The fixture with a different figure in every field of the week of 10/08 and of May (the first
+   * rows on the wire), both with a shortfall, two withdrawal reasons and something pending, so each
+   * text is found once. */
+  function distinct() {
+    const clone = structuredClone(analysisFixture)
+    const figures = {
+      sales: 910000,
+      average_sale: 920000,
+      quantity_sold_by_unit: [{ unit: 'gram', quantity: 10 }],
+      gift_cost: { amount: 930000, pending_by_unit: [], all_pending: false },
+      cost_of_goods: { amount: 940000, pending_quantity_by_unit: [], all_pending: false },
+      shortfall: { amount: 950000, pending_quantity_by_unit: [], all_pending: false },
+      withdrawals: [
+        { reason_id: 1, name: 'Marketing', amount: 960000, pending: false, pending_quantity_by_unit: [] },
+        { reason_id: 2, name: 'Own use', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }] },
+      ],
+      expenses: 970000,
+      purchases: 980000,
+      profit: { amount: 990000, pending_quantity_by_unit: [{ unit: 'gram', quantity: 7 }] },
+      cash: -999000,
+    }
+    Object.assign(clone.weeks[0]!, figures)
+    Object.assign(clone.months[0]!, figures)
+    return clone
+  }
+
+  const SECOND_LINE = [
+    `You gave away ${money.money(930000)}`,
+    `Cost of goods sold ${money.money(940000)}`,
+    `Stock shortfall ${money.money(950000)}`,
+    `Marketing ${money.money(960000)}`,
+    'Own use 4 g without cost',
+    `Expenses ${money.money(970000)}`,
+    `Purchases ${money.money(980000)}`,
+  ]
+
+  test.each([
+    ['Week', formatDateShort('2026-08-10')],
+    ['Month', formatMonthLong('2026-05')],
+  ])('computer: every figure of a %s is in its row or its second line, once', async (period, name) => {
+    renderAnalisis(async () => jsonResponse(200, distinct()), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
+    const row = figureRowOf(table, name)
+    const second = within(table).getByRole('group', { name })
+    const read = (node: HTMLElement) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+    expect(within(second).getAllByRole('group').map(read)).toEqual(SECOND_LINE)
+    for (const amount of [910000, 920000, 930000, 940000, 950000, 960000, 970000, 980000, 990000, -999000]) {
+      const text = money.money(amount)
+      const found = [row, second].flatMap((line) => within(line).queryAllByText(text))
+      expect(found, text).toHaveLength(1)
+    }
+    const cells = within(row).getAllByRole('cell')
+    expect(cells.map(read)).toEqual([
+      name,
+      money.money(910000),
+      money.money(920000),
+      '10 g',
+      `${money.money(990000)} and 7 g without cost`,
+      money.money(-999000),
+    ])
+    // Each amount sits in an element of its own, apart from a mark beside it.
+    for (const [at, amount] of [[1, 910000], [2, 920000], [4, 990000], [5, -999000]] as const) {
+      expect(within(cells[at]!).getByText(money.money(amount)).tagName).toBe('SPAN')
     }
   })
 
@@ -1172,54 +1318,34 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const table = screen.getByRole('columnheader', { name: 'Week' }).closest('table') as HTMLElement
     const headers = within(table).getAllByRole('columnheader')
     const column = headers.findIndex((header) => header.textContent === 'Average sale')
-    const [, firstRow, , secondRow] = within(table).getAllByRole('row')
-    expect(within(firstRow!).getAllByRole('cell')[column]).toHaveTextContent(/^No sales$/)
-    expect(within(secondRow!).getAllByRole('cell')[column]).toHaveTextContent(/^\$ [\d.]+$/)
+    expect(within(figureRowOf(table, '10/08')).getAllByRole('cell')[column]).toHaveTextContent(/^No sales$/)
+    expect(within(figureRowOf(table, '17/08')).getAllByRole('cell')[column]).toHaveTextContent(/^\$ [\d.]+$/)
   })
 
-  test('computer: only the Period cell of each figure row is sticky, the sub-row cell never; Best week stays in Profit', async () => {
+  test('computer: "best" is in the Sales cell of the Best week and in no other cell', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
     const table = screen.getByRole('columnheader', { name: 'Week' }).closest('table') as HTMLElement
-    const headers = within(table).getAllByRole('columnheader')
-    expect(headers[0]!.classList.contains('analisis__celda-periodo')).toBe(true)
-    headers.slice(1).forEach((header) => expect(header.classList.contains('analisis__celda-periodo')).toBe(false))
-
-    const rows = within(table).getAllByRole('row').slice(1)
-    const costRows = rows.filter((row) => row.classList.contains('analisis__fila-costos'))
-    const figureRows = rows.filter((row) => !row.classList.contains('analisis__fila-costos'))
-    expect(figureRows).toHaveLength(analysisFixture.weeks.length)
-    for (const row of figureRows) {
-      const [period, ...rest] = within(row).getAllByRole('cell')
-      expect(period!.classList.contains('analisis__celda-periodo')).toBe(true)
-      rest.forEach((cell) => expect(cell.classList.contains('analisis__celda-periodo')).toBe(false))
-    }
-    for (const row of costRows) {
-      const cells = within(row).getAllByRole('cell')
-      expect(cells).toHaveLength(1)
-      expect(cells[0]!.classList.contains('analisis__celda-periodo')).toBe(false)
-      expect(cells[0]).toHaveAttribute('colspan', String(headers.length))
-    }
-
-    const profit = headers.findIndex((header) => header.textContent === 'Profit')
-    analysisFixture.weeks.forEach((week, index) => {
-      const cells = within(figureRows[index]!).getAllByRole('cell')
-      expect(within(cells[profit]!).queryByText(BEST_WEEK_TABLE_MARK) !== null).toBe(week.best)
+    const sales = within(table).getAllByRole('columnheader').findIndex((header) => header.textContent === 'Sales')
+    expect(analysisFixture.weeks.filter((week) => week.best)).toHaveLength(1)
+    analysisFixture.weeks.forEach((week) => {
+      const cells = within(figureRowOf(table, formatDateShort(week.first_day))).getAllByRole('cell')
       cells.forEach((cell, at) => {
-        if (at !== profit) expect(within(cell).queryByText(BEST_WEEK_TABLE_MARK)).toBeNull()
+        expect(within(cell).queryByText(BEST_WEEK_TABLE_MARK) !== null).toBe(week.best && at === sales)
       })
+      // The mark stays outside the amount, so it never splits the figure.
+      expect(within(cells[sales]!).getByText(money.money(week.sales))).not.toHaveTextContent(BEST_WEEK_TABLE_MARK)
     })
   })
 
   test.each([0, 1])('the cost text of week %i is the same on the phone card and in the computer sub-row', async (at) => {
     const week = pendingRowFixture().weeks[at]!
     const name = formatDateShort(week.first_day)
+    const isCost = (text: string) => /^(Cost of goods sold|Stock shortfall|Marketing|Own use)/.test(text)
     renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-    const onPhone = rowsOf(screen.getByRole('group', { name })).filter((text) =>
-      /^(Cost of goods sold|Stock shortfall|Marketing|Own use)/.test(text),
-    )
+    const onPhone = rowsOf(screen.getByRole('group', { name })).filter(isCost)
     cleanup()
 
     renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'computer')
@@ -1228,6 +1354,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const onComputer = within(sub)
       .getAllByRole('group')
       .map((line) => (line.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .filter(isCost)
     expect(onPhone.length).toBeGreaterThanOrEqual(1)
     expect(onComputer).toEqual(onPhone)
     if (at === 1) expect(onComputer[0]).toContain('and 1,5 g without cost')
@@ -1270,29 +1397,28 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
   }
   const ZERO: WireGift = { amount: 0, pending_by_unit: [], all_pending: false }
 
-  /** The "You gave away" cell of a table's first row, found by its column header. */
-  function giftedCell(columnName: 'Week' | 'Month'): HTMLElement {
+  /** The "You gave away" figure on the second line of the edited week or month row. */
+  function giftedLine(columnName: 'Week' | 'Month'): HTMLElement {
     const table = screen.getByRole('columnheader', { name: columnName }).closest('table')
     if (table === null) throw new Error('the header is not inside a table')
-    const column = within(table)
-      .getAllByRole('columnheader')
-      .findIndex((header) => header.textContent === 'You gave away')
-    return within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')[column]!
+    const edited = columnName === 'Week' ? formatDateShort('2026-08-10') : formatMonthLong('2026-05')
+    return rowOf(rowOf(table, edited), 'You gave away')
   }
 
   test('a period with no Gifts reads "$ 0" on a week card, a month card and the header', async () => {
     renderAnalisis(async () => jsonResponse(200, withGift(ZERO)), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-    expect(rowStarting(cardsIn('.analisis__semanas')[0]!, 'You gave away')).toBe('You gave away $ 0')
-    expect(rowStarting(cardsIn('.analisis__meses')[0]!, 'You gave away')).toBe('You gave away $ 0')
-    expect(screen.getByText(/average margin/)).toHaveTextContent('28 g sold · $ 0 given away')
+    expect(rowStarting(weekOn('2026-08-10'), 'You gave away')).toBe('You gave away $ 0')
+    expect(rowStarting(monthOn('2026-05'), 'You gave away')).toBe('You gave away $ 0')
+    expect(collapsed(screen.getByText(/average margin/))).toBe(
+      '$ 0 given away · average margin 55% and 2,5 g without cost',
+    )
   })
 
   test('a partly pending cost is the money and "and … without cost", on a week and a month card', async () => {
     renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-    for (const list of ['.analisis__semanas', '.analisis__meses']) {
-      const card = cardsIn(list)[0]!
+    for (const card of [weekOn('2026-08-10'), monthOn('2026-05')]) {
       expect(rowStarting(card, 'You gave away')).toBe(`You gave away $ 1.200${MARK_PARTLY}`)
     }
   })
@@ -1300,14 +1426,14 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
   test('a wholly pending cost shows its quantities and no currency, never "$ 0", on both cards', async () => {
     renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-    for (const list of ['.analisis__semanas', '.analisis__meses']) {
-      const row = rowStarting(cardsIn(list)[0]!, 'You gave away')
+    for (const card of [weekOn('2026-08-10'), monthOn('2026-05')]) {
+      const row = rowStarting(card, 'You gave away')
       expect(row).toBe(`You gave away ${MARK_ALL}`)
       expect(row).not.toContain('$')
     }
   })
 
-  test('the computer column reads the same three forms', async () => {
+  test('the computer second line reads the same three forms', async () => {
     for (const [gift, text] of [
       [ZERO, '$ 0'],
       [PARTLY, `$ 1.200${MARK_PARTLY}`],
@@ -1315,8 +1441,8 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     ] as const) {
       renderAnalisis(async () => jsonResponse(200, withGift(gift)), 'computer')
       await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-      expect(collapsed(giftedCell('Week'))).toBe(text)
-      expect(collapsed(giftedCell('Month'))).toBe(text)
+      expect(collapsed(giftedLine('Week'))).toBe(`You gave away ${text}`)
+      expect(collapsed(giftedLine('Month'))).toBe(`You gave away ${text}`)
       cleanup()
     }
   })
@@ -1325,7 +1451,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
     const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
-      `28 g sold · $ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
+      `$ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
     )
     const marker = within(line).getByText(MARK_PARTLY.trim())
     expect(marker).toBe(line.lastElementChild)
@@ -1336,10 +1462,17 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
     const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
-      `28 g sold · given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
+      `given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
     )
     expect(line.textContent).not.toContain('$')
-    expect(Array.from(line.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)).toEqual(['28 g sold', '55%'])
+    expect(within(line).getByText(/given away/)).toHaveAccessibleDescription(/^1,5\skg · 3\su without cost$/)
+  })
+
+  test('a wholly pending header with no average margin reads only "given away" and the marker below', async () => {
+    const no_margin = { amount: 0, percent: null, pending_quantity_by_unit: [] }
+    renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY, { average_margin: no_margin })), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(collapsed(monthLine())).toBe(`given away${MARK_ALL}`)
   })
 
   test('with two markers, "given away" is described by the Gift marker and not the margin one', async () => {
@@ -1416,7 +1549,7 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     screen
       .getAllByRole('row')
       .map((row) => within(row).queryAllByRole('cell'))
-      .filter((cells) => cells.length === 9)
+      .filter((cells) => cells.length === 6)
       .map((cells) => cells[3] as HTMLElement)
 
   /** The last amount of a Sold line with its suffix: a number and its Unit, then " sold" (not "Cost of goods sold"). */
@@ -1431,16 +1564,18 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     expect(soldRowsOnPhone().map(text)).toContain(`${MIXED} sold`)
   })
 
+  test('a long mixed period reads every amount on the card, "sold" after the last', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixedLong))
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldRowsOnPhone().map(text)).toContain('3 u · 123.456.789 g · 1.250,5 kg sold')
+  })
+
   test('an all-gram period keeps the text it always had, byte for byte', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture))
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
     const week = analysisFixture.weeks[1]!
     expect(
-      text(
-        cardsIn('.analisis__semanas').map(
-          (card) => within(card).getByText(SOLD_AMOUNT).parentElement as HTMLElement,
-        )[1]!,
-      ),
+      text(within(weekOn(week.first_day)).getByText(SOLD_AMOUNT).parentElement as HTMLElement),
     ).toBe(`${formatGrams(gramsSold(week))} sold`)
   })
 
@@ -1509,30 +1644,25 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
   )
 
   const header = async (): Promise<HTMLElement> => screen.findByText(/average margin/)
-  const TAIL = ' · $ 5.000 given away · average margin 55% and 2,5 g without cost'
+  const MONTH_LINE = '$ 5.000 given away · average margin 55% and 2,5 g without cost'
 
   test.each([
-    ['analysisMixed', analysisMixed, '3 u · 1,5 kg sold'],
-    ['analysisMixedLong', analysisMixedLong, '3 u · 123.456.789 g · 1.250,5 kg sold'],
-    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods, '3 u · 1,5 kg sold'],
-    ['analysisEmptyOneUnit', analysisEmptyOneUnit, '0 g sold'],
-    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits, '0 sold'],
-    ['analysisEmptyNoUnits', analysisEmptyNoUnits, '0 sold'],
-    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek, '28 g sold'],
-  ])('%s: the month header reads the Sold text of the card, then the Gift cost', async (_name, variant, sold) => {
+    ['analysisMixed', analysisMixed],
+    ['analysisMixedLong', analysisMixedLong],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek],
+  ])('%s: the month header starts with the Gift cost and names no quantity sold', async (_name, variant) => {
     renderAnalisis(async () => jsonResponse(200, variant), 'phone')
-    const line = await header()
-    expect(text(line).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
-    const amounts = Array.from(line.children).filter((child) => child.classList.contains('nowrap'))
-    expect(amounts.length).toBeGreaterThan(0)
-    for (const amount of amounts) expect(amount).toHaveClass('nowrap', 'analisis__monto-cifra', 'cifra-n')
-    if (variant !== analysisGramWithEmptyWeek) expect(soldRowsOnPhone().map(text)).toContain(sold)
+    expect(text(await header())).toBe(MONTH_LINE)
     cleanup()
     renderAnalisis(async () => jsonResponse(200, variant), 'computer')
-    expect(text(await header()).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
+    expect(text(await header())).toBe(MONTH_LINE)
   })
 
-  test('the Gift marker below the header stays referenced by "given away" with a mixed Sold', async () => {
+  test('the Gift marker below the header stays referenced by "given away", the first thing on the line', async () => {
     const clone = structuredClone(analysisMixed)
     Object.assign(clone.month, {
       gift_cost: { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: 3 }], all_pending: false },
@@ -1540,9 +1670,9 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     renderAnalisis(async () => jsonResponse(200, clone), 'phone')
     const line = await header()
     const given = within(line).getByText(/given away/)
-    expect(given.parentElement).toBe(line)
+    expect(line.firstChild).toBe(given)
     expect(given).toHaveAccessibleDescription(/^and 3\su without cost$/)
-    expect(text(line)).toContain('3 u · 1,5 kg sold · $ 1.200 given away')
+    expect(text(line).startsWith('$ 1.200 given away · average margin')).toBe(true)
   })
 
   /** A deep clone of the checked variant with one named field of its Sold spoiled. */
@@ -1565,6 +1695,10 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     ],
     ['a Sold list that is not a list', (clone) => Reflect.set(lastWeek(clone), 'quantity_sold_by_unit', null)],
     ['an entry Unit missing from product_units', (clone) => Reflect.set(clone, 'product_units', ['unit', 'gram'])],
+    [
+      'a month entry Unit nobody knows, which no line shows',
+      (clone) => Reflect.set(clone.month.quantity_sold_by_unit[0]!, 'unit', 'furlong'),
+    ],
   ]
 
   test.each(UNREADABLE)('%s fails the whole reading with the generic error, never offline', async (_name, change) => {
@@ -1625,5 +1759,73 @@ describe('a Product row in its own Unit', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
     expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
     expect(screen.queryByText(/Flor A/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the weekday block, the section titles and the month selector', () => {
+  test('no weekday is marked, at either width, though the API still says which was best', async () => {
+    expect(analysisFixture.weekdays.some((day) => day.best)).toBe(true)
+    for (const viewport of ['phone', 'computer'] as const) {
+      renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      expect(screen.queryByText(/best day/i)).toBeNull()
+      cleanup()
+    }
+  })
+
+  test('the weekday block names its span', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture))
+    expect(await screen.findByRole('heading', { name: 'By day of the week · since your first record' })).toBeInTheDocument()
+  })
+
+  test('the seven section titles are headings and the notes are not', async () => {
+    for (const viewport of ['phone', 'computer'] as const) {
+      renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+        ANALYSIS_TEXT.porVariedad,
+        ANALYSIS_TEXT.semanaASemanaUltimas,
+        ANALYSIS_TEXT.mesAMesUltimos,
+        ANALYSIS_TEXT.porDiaDeLa,
+        SINCE_FIRST_RECORD_LABEL,
+        ANALYSIS_TEXT.gastosDelMes,
+        ANALYSIS_TEXT.gastosDesdeElPrimer,
+      ])
+      // The since-the-first-record block is still named by its title.
+      expect(screen.getByRole('group', { name: SINCE_FIRST_RECORD_LABEL })).toBeInTheDocument()
+      for (const note of [VARIETY_TOTAL_NOTE, PURCHASES_NOTE]) {
+        for (const node of screen.getAllByText(note)) {
+          expect(screen.getAllByRole('heading').some((heading) => heading.contains(node))).toBe(false)
+        }
+      }
+      cleanup()
+    }
+  })
+
+  test('on the computer the month selector comes before every figure', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const selector = screen.getByRole('button', { name: 'Previous month' })
+    const figures = screen.getAllByText(/\$\s-?\d/)
+    expect(figures.length).toBeGreaterThan(0)
+    for (const figure of figures) {
+      expect(selector.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  test('the product table keeps each amount with its symbol, a negative one too', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: 'Margin' }).closest('table') as HTMLElement
+    // jsdom lays nothing out: what can be read here is that no amount holds a space it can
+    // break at. The browser run measures the lines.
+    const amounts = within(table)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent ?? '')
+      .filter((text) => text.includes('$'))
+    expect(amounts.some((text) => text.includes('$\u00a0-5.000'))).toBe(true)
+    for (const text of amounts) expect(text).not.toMatch(/\$ /)
   })
 })

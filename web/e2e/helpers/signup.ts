@@ -38,9 +38,11 @@ export interface SignedUpBusiness {
 /**
  * A new-business accept lands in the Onboarding (GH-86); the specs that sign up are
  * about something else, so they close it to reach Inicio, the way a seller who skips it
- * does. "Close" on an untouched step sends nothing.
+ * does. "Close" on an untouched step sends nothing. It waits for step 1's heading first, so
+ * the "Close" it presses is that step's own.
  */
 export async function leaveOnboarding(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Add your first product', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('.inicio-cabecera')).toBeVisible()
 }

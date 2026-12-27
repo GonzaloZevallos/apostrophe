@@ -30,6 +30,7 @@ import {
 import { invalidateResource, keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { isGone, kindOf, resolveOverride, type RefusalCode } from '../../api/refusals'
+import { reportUnexpected } from '../../errorReports/report'
 import type { SuccessToast } from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
 import DateRow from '../../components/DateRow'
@@ -231,6 +232,7 @@ export default function ExpenseForm({
       setCreatingCategory(false)
       setNewCategoryName('')
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (isRefusal(caught)) setNewCategoryError(GENERIC_REFUSAL)
       else setFormError(ERROR_GENERICO_MENSAJE)
@@ -263,6 +265,7 @@ export default function ExpenseForm({
       }
       onDone(EXPENSES_TEXT.expenseSaved)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && resolveOverride(EXPENSE_FORM_OVERRIDES, caught.code) === 'category-gone') {
@@ -417,6 +420,8 @@ export default function ExpenseForm({
           label={COMMON_TEXT.date}
           value={form.spent_on}
           today={me.today}
+          max={me.today}
+          required
           onChange={(spent_on) => setForm((previous) => ({ ...previous, spent_on }))}
         />
         <div className="campo">

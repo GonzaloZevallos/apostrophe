@@ -12,6 +12,7 @@ import { expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { fillSaleLine, payInFull, saleLineButton, saveSale } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
+import { pickGram } from './helpers/soldBy.js'
 import type { Page } from '@playwright/test'
 
 test.use({ viewport: { width: 390, height: 844 } })
@@ -20,6 +21,7 @@ async function addPricedVariety(page: Page, name: string): Promise<void> {
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill(name)
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: new RegExp(name) }).click()
   await page.getByRole('link', { name: 'New price' }).click()

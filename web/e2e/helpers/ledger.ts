@@ -2,7 +2,7 @@
  * `seedLedger`: a customer whose card carries `sales` sales left owing (GH-278, the card's pinned
  * footer needs a ledger long enough to scroll). It opens its own priced variety and the customer
  * through the built front, then seeds `sales` owing sales of that variety one after another through
- * the session's own requests (`seedSale`), of 1, 2, ... grams. It ends on the card. The caller
+ * the session's own requests (`seedSale`), of 1, 2, ... units. It ends on the card. The caller
  * signs a business up first and picks the customer's name with `uniqueTag`.
  */
 

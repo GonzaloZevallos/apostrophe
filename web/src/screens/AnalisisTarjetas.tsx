@@ -36,7 +36,7 @@ export function TarjetasSemanas({ weeks, noSales }: { weeks: AnalysisView['weeks
             card={weekCard(
               week,
               withNoSales(periodFigures(week, money), noSales),
-              index === weeks.length - 1,
+              index === 0,
               money,
             )}
             bar={<Bar value={week.sales} max={maxSales} decorative />}

@@ -35,6 +35,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useViewport } from '../shell/useViewport'
+import { assignRef } from './assignRef'
 import Boton from './Boton'
 import Icono from './Icono'
 import { matchesQuery } from './selectorSearch'
@@ -151,12 +152,6 @@ function rowClass(item: Item, active: boolean): string {
   return ['selector-lista__fila', item.detail !== undefined && 'selector-lista__fila--detalle', active && 'selector-lista__fila--activa']
     .filter(Boolean)
     .join(' ')
-}
-
-/** Hands `element` to a caller's ref, whether it is a callback or an object. */
-function assignRef<T>(ref: Ref<T> | undefined, element: T | null): void {
-  if (typeof ref === 'function') ref(element)
-  else if (ref) ref.current = element
 }
 
 /** `list` drawn in `host` when the screen gave one, in place otherwise. */

@@ -16,10 +16,19 @@ export function fieldIds(base: string): { label: string; help: string; error: st
 }
 
 /**
- * The aria props of one control: its own label span as the name and its help (and its error
- * while one is shown) as the description, or nothing when `own` is false.
+ * The aria props of one control: its own label span as the name and, as the description, its help
+ * (`undefined` when no help line is drawn) and its error while one is shown; no description when
+ * there is neither. Nothing at all when `own` is false.
  */
-export function ariaOf(own: boolean, ids: { label: string; help: string; error: string }, error: string | undefined): FieldAria {
+export function ariaOf(
+  own: boolean,
+  ids: { label: string; help: string | undefined; error: string },
+  error: string | undefined,
+): FieldAria {
   if (!own) return {}
-  return { 'aria-labelledby': ids.label, 'aria-describedby': error === undefined ? ids.help : `${ids.help} ${ids.error}` }
+  const described = [ids.help, error === undefined ? undefined : ids.error].filter((id) => id !== undefined)
+  return {
+    'aria-labelledby': ids.label,
+    ...(described.length > 0 && { 'aria-describedby': described.join(' ') }),
+  }
 }

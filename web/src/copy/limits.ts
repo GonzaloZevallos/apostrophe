@@ -35,6 +35,8 @@ export const SAMPLES = {
   quantityWithUnit: '999,99 kg',
   items: 'Name of twenty-four char × 999,99 kg +99 more',
   payment: 'Part-paid · $ 999.999 owed',
+  phone: '+54 9 11 1234-5678',
+  lastSale: 'last sale 28/09',
 } as const
 
 /** Code points after NFC: `á` is one whether composed or not, an emoji is one. */

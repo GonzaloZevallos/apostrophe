@@ -8,7 +8,7 @@
  * holds, never a copy of them. Nothing here spawns Playwright.
  */
 
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import * as path from 'node:path'
 import type { PlaywrightTestConfig } from '@playwright/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -71,8 +71,27 @@ function junitPathOf(cfg: PlaywrightTestConfig): unknown {
   return 'outputFile' in options ? options.outputFile : undefined
 }
 
+/** What keeps the run from being judged on its Content-Security-Policy violations. */
+function teardownProblems(cfg: PlaywrightTestConfig): string[] {
+  const registered = cfg.globalTeardown
+  if (registered === undefined) return ['no globalTeardown is registered']
+  if (registered !== './e2e/cspTeardown.ts') return [`globalTeardown is ${String(registered)}`]
+  return existsSync(path.join(process.cwd(), registered)) ? [] : [`${registered} does not exist`]
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
+})
+
+describe("the run's verdict on the Content-Security-Policy", () => {
+  it('registers a globalTeardown that exists', () => {
+    expect(teardownProblems(config)).toEqual([])
+  })
+
+  it('rejects a config that registers none, or another', () => {
+    expect(teardownProblems({})).toEqual(['no globalTeardown is registered'])
+    expect(teardownProblems({ globalTeardown: './e2e/other.ts' })).toEqual(['globalTeardown is ./e2e/other.ts'])
+  })
 })
 
 describe('the projects of the e2e run', () => {
@@ -83,7 +102,7 @@ describe('the projects of the e2e run', () => {
     // on purpose: Playwright queues projects in this order, and the eight phone cells are the
     // longest tests (about 4 min alone, 6 under load), so queued last they left workers idle
     // and the run crossed the gate's 1500 s with every test green.
-    expect(names).toEqual(['mobile-setup', 'mobile', 'secure-origin', 'phone-country-uy', 'insecure-origin'])
+    expect(names).toEqual(['mobile-setup', 'mobile', 'secure-origin', 'phone-country-uy', 'dates-en-us', 'insecure-origin'])
   })
 
   it('selects specs only with RegExp values taken from the config', () => {
@@ -119,6 +138,10 @@ describe('the projects of the e2e run', () => {
     expect(projectsRunning(config, 'soldFigureSplit.spec.ts')).toEqual(['mobile'])
   })
 
+  it('runs the layout rules spec in the mobile project only', () => {
+    expect(projectsRunning(config, 'layoutRules.spec.ts')).toEqual(['mobile'])
+  })
+
   it('rejects a config that keeps a spec out of every project, or in two', () => {
     const none = { projects: [{ name: 'a', testMatch: /^nothing$/ }] }
     const twice = { projects: [{ name: 'a' }, { name: 'b' }] }
@@ -134,12 +157,21 @@ describe('the projects of the e2e run', () => {
   it('pins the browser zone and locale once, in the top-level use', () => {
     expect(config.use?.timezoneId).toBe('America/Argentina/Buenos_Aires')
     expect(config.use?.locale).toBe('es-AR')
-    // The one non-default device is a project (GH-686, invariant: a spec never sets its own).
+    // A non-default device is a project (GH-686, invariant: a spec never sets its own).
     for (const project of config.projects ?? []) {
       if (project.name === 'phone-country-uy') continue
       expect(project.use?.timezoneId).toBeUndefined()
+      if (project.name === 'dates-en-us') continue
       expect(project.use?.locale).toBeUndefined()
     }
+  })
+
+  it('runs the en-US date spec only in its own project, in the Argentine zone', () => {
+    expect(projectsRunning(config, 'datesEnUs.spec.ts')).toEqual(['dates-en-us'])
+    const enUs = (config.projects ?? []).find((project) => project.name === 'dates-en-us')
+    expect(enUs?.use?.locale).toBe('en-US')
+    expect(enUs?.use?.timezoneId).toBeUndefined()
+    expect(enUs?.use?.viewport).toEqual({ width: 390, height: 844 })
   })
 
   it('runs the Phone country spec only in its own Uruguayan project', () => {

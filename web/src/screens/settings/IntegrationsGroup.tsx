@@ -11,6 +11,9 @@
  * refusal. Probarlo invalidates `keys.pinnedCatalog()`, which also reaches Inicio's notice
  * and the catalog screen's Publicar. Buscar mi chat only fills the own chat field from the
  * bot's messages and saves nothing, so the number it fills is a typed change like any other.
+ *
+ * The host of the form chooses `actions`: `pinned` puts Probarlo, its error and its notices in
+ * the row fixed to the bottom of a phone (`PinnedActions`); `inline` leaves them in the flow.
  */
 
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useState } from 'react'
@@ -30,6 +33,7 @@ import Loading from '../../components/Loading'
 import SettingsGroup, { type LeaveWording } from './SettingsGroup'
 import Boton from '../../components/Boton'
 import BotonLink from '../../components/BotonLink'
+import PinnedActions from '../../components/PinnedActions'
 import MasInfo from '../../components/MasInfo'
 import { CATALOG } from '../../routes'
 import {
@@ -41,6 +45,7 @@ import {
 import { COMMON_TEXT } from '../../copy/common'
 import { INTEGRATIONS_LINK_WORD } from '../../copy/pinnedCatalog'
 import { useTranslation } from 'react-i18next'
+import { useViewport } from '../../shell/useViewport'
 import { refusalText } from '../../i18n/refusalKeys'
 
 const TITLE = INTEGRATIONS_LINK_WORD
@@ -89,6 +94,8 @@ interface IntegrationsFormProps {
   onDirtyChange?: (dirty: boolean) => void
   /** The "Go to the catalog" link: the group shows it, an Onboarding step does not. */
   showCatalogLink: boolean
+  /** Settings pins Probarlo's row on a phone; an Onboarding step keeps it in the flow. */
+  actions: 'pinned' | 'inline'
 }
 
 export function IntegrationsForm({
@@ -96,6 +103,7 @@ export function IntegrationsForm({
   onSaved,
   onDirtyChange,
   showCatalogLink,
+  actions,
 }: IntegrationsFormProps) {
   const queryClient = useQueryClient()
   const fieldId = useId()
@@ -108,6 +116,9 @@ export function IntegrationsForm({
 
   const [toast, setToast] = useState<SuccessToast | null>(null)
   const { t } = useTranslation()
+  const viewport = useViewport()
+  // Only over the pinned row: `.aviso-flotante` is fixed at every width.
+  const floating = actions === 'pinned' && viewport === 'phone'
   const [testError, setTestError] = useState<string | null>(null)
   const [testOffline, setTestOffline] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -203,9 +214,34 @@ export function IntegrationsForm({
     if (!testing) void onProbarlo()
   }
 
+  const row = (
+    <>
+      {testError !== null && (
+        <span id={`${fieldId}-test-error`} className="campo__error" role="alert">
+          {testError}
+        </span>
+      )}
+      {testOffline && <SinConexion />}
+      {previousPinLeft && (
+        <div className="aviso-ambar" role="status">
+          <span className="aviso-ambar__detalle">{PREVIOUS_PIN_NOTICE}</span>
+        </div>
+      )}
+
+      <Boton icon="probar" disabled={testing} onClick={() => void onProbarlo()}>
+        {SETTINGS_TEXT.testIt}
+      </Boton>
+    </>
+  )
+
   return (
     <>
-      {toast !== null && <AvisoExito texto={toast} />}
+      {toast !== null && floating && (
+        <div className="aviso-flotante">
+          <AvisoExito texto={toast} />
+        </div>
+      )}
+      {toast !== null && !floating && <AvisoExito texto={toast} />}
 
       <form className="formulario" onSubmit={onFormSubmit} onKeyDown={onFormKeyDown}>
         {tokenFieldOpen ? (
@@ -292,21 +328,7 @@ export function IntegrationsForm({
           )}
         </div>
 
-        {testError !== null && (
-          <span id={`${fieldId}-test-error`} className="campo__error" role="alert">
-            {testError}
-          </span>
-        )}
-        {testOffline && <SinConexion />}
-        {previousPinLeft && (
-          <div className="aviso-ambar" role="status">
-            <span className="aviso-ambar__detalle">{PREVIOUS_PIN_NOTICE}</span>
-          </div>
-        )}
-
-        <Boton icon="probar" disabled={testing} onClick={() => void onProbarlo()}>
-          {SETTINGS_TEXT.testIt}
-        </Boton>
+        {actions === 'pinned' ? <PinnedActions>{row}</PinnedActions> : row}
       </form>
 
       {showCatalogLink && (
@@ -328,7 +350,7 @@ export default function IntegrationsGroup() {
   if (query.data !== undefined) {
     return (
       <SettingsGroup title={TITLE} dirty={dirty} leave={LEAVE}>
-        <IntegrationsForm initial={query.data} onDirtyChange={setDirty} showCatalogLink />
+        <IntegrationsForm initial={query.data} onDirtyChange={setDirty} showCatalogLink actions="pinned" />
       </SettingsGroup>
     )
   }

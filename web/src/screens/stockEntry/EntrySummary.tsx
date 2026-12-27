@@ -7,9 +7,8 @@
  * has no loading state: its caller passes no quantity while the stock or product read loads.
  */
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import DateRow from '../../components/DateRow'
-import FieldRefusal from '../../components/FieldRefusal'
 import { STOCK_TEXT } from '../../copy/stock'
 import type { Hundredths } from '../../domain/stockUnit'
 import { unitCost } from '../../domain/unitCost'
@@ -40,33 +39,23 @@ function NewSummary({ quantity, cost }: { quantity: Hundredths | null; cost: Min
 
 function EditDate({ date, today, onDate }: { date: string; today: string; onDate: (pick: DatePick) => void }) {
   const [refusedFor, setRefusedFor] = useState<string | null>(null)
-  const refusalId = useId()
-  const row = useRef<HTMLDivElement>(null)
   const refused = refusedFor === date
-  // `DateRow` takes no description prop (it gains only `onRefused`), so the row's own input is
-  // pointed at the refusal here, for as long as the refusal shows.
-  useEffect(() => {
-    const input = row.current?.querySelector('input')
-    if (!input) return
-    if (refused) input.setAttribute('aria-describedby', refusalId)
-    else input.removeAttribute('aria-describedby')
-  }, [refused, refusalId])
   return (
-    <div ref={row}>
-      <DateRow
-        value={date}
-        today={today}
-        label={STOCK_TEXT.dateRowLabel}
-        onChange={(picked) => {
-          setRefusedFor(null)
-          onDate({ kind: 'valid', date: picked })
-        }}
-        onRefused={() => {
-          setRefusedFor(date)
-          onDate({ kind: 'future' })
-        }}
-      />
-      {refused ? <FieldRefusal id={refusalId}>{STOCK_TEXT.errorDateFuture}</FieldRefusal> : null}
-    </div>
+    <DateRow
+      value={date}
+      today={today}
+      max={today}
+      required
+      label={STOCK_TEXT.dateRowLabel}
+      error={refused ? STOCK_TEXT.errorDateFuture : undefined}
+      onChange={(picked) => {
+        setRefusedFor(null)
+        onDate({ kind: 'valid', date: picked })
+      }}
+      onRefused={() => {
+        setRefusedFor(date)
+        onDate({ kind: 'future' })
+      }}
+    />
   )
 }

@@ -13,14 +13,13 @@ import type { Hundredths } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
 import { formatQuantity } from '../format/quantity'
 
-/** What sits between two amounts of a Sold text, after a screen's lead when something follows it, and before a
- * screen's tail when something precedes it; `SoldQuantity` is the only one that writes it. */
+/** What sits between two amounts of a Sold text; `SoldQuantity` is the only one that writes it. */
 export const SOLD_SEPARATOR = ' · '
 
 const NO_BREAK_SPACE = / /g
 
 /**
- * How an empty period is written. `'perUnit'` is Home's: one zero per Unit of `productUnits`. `'collapsed'` is
+ * How an empty period is written. `'perUnit'`: one zero per Unit of `productUnits`. `'collapsed'` is
  * for a cell that has room for a single amount: the zero of the one Unit when there is exactly one, and a bare
  * zero when there are none or several. A non-empty list reads the same in both.
  */

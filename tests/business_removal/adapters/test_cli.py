@@ -53,7 +53,7 @@ from tests.business_removal.adapters.seed import (
     set_env,
 )
 from tests.business_removal.english_words import baseline_text
-from tests.conftest import MovableClock
+from tests.conftest import FRONT_HEADERS, MovableClock
 
 BUSY_MESSAGE = baseline_text("operator.removal.busy")
 NO_PHONE_CUSTOMER_NAME = "Sin Numero"  # exported only in the export test; not counted
@@ -145,7 +145,7 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
     # `seed()` keeps its row counts, which other tests in this module pin at exactly
     # one customer. `leaving_before`, captured below, counts it dynamically.
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as extra_client:
+    with TestClient(app, headers=FRONT_HEADERS) as extra_client:
         extra_client.headers["Authorization"] = f"Bearer {token_a}"
         no_phone = extra_client.post("/customers", json={"name": NO_PHONE_CUSTOMER_NAME})
         assert no_phone.status_code == 201, no_phone.text
@@ -343,7 +343,7 @@ def test_the_other_business_still_reads_its_own_data_after_the_run(
     )
 
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.headers["Authorization"] = f"Bearer {token_b}"
         listed = client.get("/customers")
         assert listed.status_code == 200
@@ -637,7 +637,7 @@ def test_a_clean_slate_lets_the_same_email_open_a_new_business(
     assert brake_rows_after == 0  # the brake count is clean
 
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.headers["Authorization"] = f"Bearer {token_a}"
         rejected = client.get("/customers")
         assert rejected.status_code == 401
@@ -689,7 +689,7 @@ def test_an_nfd_typed_name_matches_through_main(
     export_dir = tmp_path / "exports"
     app, engine = build_app(db_path, clock)
     stored_name = "Café Central"
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         accept_invitation(client, engine, clock, stored_name, "cafe@example.com")
     engine.dispose()
     set_env(monkeypatch, db_path, export_dir)

@@ -16,6 +16,19 @@ describe('findForbiddenUsages', () => {
     expect(violations).toEqual([])
   })
 
+  test('allows fetch in the Front report sender, by its exact path only', () => {
+    const violations = findForbiddenUsages([
+      { path: 'src/errorReports/report.ts', content: 'fetch(path)' },
+      { path: 'src/errorReports/hooks.ts', content: 'fetch(path)' },
+      { path: 'src/screens/errorReports/report.ts', content: 'fetch(path)' },
+    ])
+
+    expect(violations).toEqual([
+      { path: 'src/errorReports/hooks.ts', rule: 'fetch' },
+      { path: 'src/screens/errorReports/report.ts', rule: 'fetch' },
+    ])
+  })
+
   test('flags console, every kind of browser storage and the Cache API', () => {
     const violations = findForbiddenUsages([
       { path: 'src/a.ts', content: 'console.log(1)' },

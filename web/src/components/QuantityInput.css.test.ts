@@ -1,7 +1,7 @@
 /**
- * `QuantityInput`'s row as `app.css` declares it, read as raw text (nothing mounts the field yet, so the
- * Mobile check cannot see it): the input may shrink, the suffix may not, every value is a token and the
- * suffix inside the row has no colour or size of its own.
+ * `QuantityInput`'s row as `app.css` declares it, read as raw text so that a lost rule fails here by name:
+ * the input may shrink, the suffix may not, every value is a token and the suffix inside the row has no
+ * colour or size of its own.
  */
 
 import { describe, expect, test } from 'vitest'

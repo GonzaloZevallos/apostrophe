@@ -18,12 +18,6 @@
     "issue": 47
   },
   {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
     "screen": "ClienteFicha",
     "rule": "touch-action",
     "target": "button:Delete payment",
@@ -108,21 +102,9 @@
     "issue": 60
   },
   {
-    "screen": "ConfiguracionIntegraciones",
-    "rule": "touch-action",
-    "target": "button:Test it",
-    "issue": 60
-  },
-  {
     "screen": "ConfiguracionMensaje",
     "rule": "touch-action",
     "target": "button:Close",
-    "issue": 60
-  },
-  {
-    "screen": "ConfiguracionMensaje",
-    "rule": "touch-action",
-    "target": "button:Save the message",
     "issue": 60
   },
   {
@@ -132,21 +114,9 @@
     "issue": 60
   },
   {
-    "screen": "ConfiguracionNegocio",
-    "rule": "touch-action",
-    "target": "button:Save",
-    "issue": 60
-  },
-  {
     "screen": "ConfiguracionPrecios",
     "rule": "touch-action",
     "target": "button:Close",
-    "issue": 60
-  },
-  {
-    "screen": "ConfiguracionPrecios",
-    "rule": "touch-action",
-    "target": "button:Save the prices",
     "issue": 60
   },
   {
@@ -951,24 +921,6 @@
     "screen": "TodasLasEntradasVariedad",
     "rule": "touch-action",
     "target": "button:Delete",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Edit name",
     "issue": 47
   },
   {

@@ -7,8 +7,9 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
 import { loadBundle } from '../scripts/i18n/loadBundle.ts'
+import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_FACTS_FILE, MOBILE_STATE_FILE, mobileLanguage } from './env.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { collect, GEOMETRY_COLLECTOR, type CellId } from './mobile/collect.js'

@@ -8,7 +8,7 @@
 
 import { HOME, SALES, SETTINGS, SETTINGS_ACCOUNT, SETTINGS_APPEARANCE, SETTINGS_BUSINESS, SETTINGS_CATALOG_MESSAGE, SETTINGS_INTEGRATIONS, SETTINGS_PAYMENTS, SETTINGS_PRICES, SETTINGS_USERS } from '../../routes'
 import { inAppState } from '../../components/inAppState'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -82,7 +82,7 @@ test('on a computer /settings shows the prompt beside the list, whose rows are t
   expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument()
 })
 
-test('shows the bar with its + (Vender) and no "+ New sale" link', async () => {
+test('shows the bar with its + (Vender), and "New sale" in the rail alone', async () => {
   stubComputer(false)
   const { container } = renderApp([SETTINGS])
 
@@ -90,7 +90,9 @@ test('shows the bar with its + (Vender) and no "+ New sale" link', async () => {
 
   expect(container.querySelector('.bar-inferior')).not.toBeNull()
   expect(screen.getByRole('link', { name: 'Vender' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+  // The rail is in the markup on a phone too (CSS hides it): it is the first navigation.
+  const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+  expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([within(rail as HTMLElement).getByRole('link', { name: 'New sale' })])
 })
 
 test('a group route shows no bar and no + (Vender)', async () => {

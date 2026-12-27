@@ -1,8 +1,9 @@
 /**
- * The only module that calls `fetch` (plan, invariants): every screen reaches the
- * backend through the functions here, never through `fetch` or `XMLHttpRequest`
- * directly. The front never reads a response's `detail` (plan, "Refusals"): only its
- * `code`, carried by `ApiError`.
+ * The one door to the backend (plan, invariants): every screen reaches it through the
+ * functions here, never through `fetch` or `XMLHttpRequest` directly. The one other caller of
+ * `fetch` is `errorReports/report.ts`, which sends a Front report and reads nothing back. The
+ * front never reads a response's `detail` (plan, "Refusals"): only its `code`, carried by
+ * `ApiError`.
  */
 
 export class ApiError extends Error {
@@ -18,19 +19,33 @@ export class ApiError extends Error {
   }
 }
 
-/** The network dropped, or the server never answered: never an `ApiError`, which
- * carries a rule the backend itself refused. */
+/** The network dropped, so the server never answered or its answer was cut off midway:
+ * never an `ApiError`, which carries a rule the backend itself refused. */
 export class NetworkError extends Error {
   constructor() {
     super('network error')
   }
 }
 
-/** A stock answer carried a quantity the front cannot read exactly. The message is a constant:
- * no part of the answer, and so no figure, goes into an error. */
+/** A stock answer carried a quantity the front cannot read exactly, or, as an
+ * `UnparseableAnswer`, any accepted body was not JSON. The message is a constant: no part of the
+ * answer, and so no figure, goes into an error. */
 export class UnreadableAnswer extends Error {
   constructor() {
     super('quantity.unreadable')
+  }
+}
+
+/** An accepted body that arrived whole but is not JSON. */
+export class UnparseableAnswer extends UnreadableAnswer {}
+
+/** The one reader of a JSON body. A body that is not JSON arrived whole, and is what
+ * `unparseable` makes of it; any other failure is the connection lost midway. */
+async function readJson(response: Response, unparseable: () => Error): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (caught) {
+    throw caught instanceof SyntaxError ? unparseable() : new NetworkError()
   }
 }
 
@@ -46,22 +61,38 @@ interface ErrorBody {
  * finding: a renamed sentinel would otherwise silently fall through unnoticed). */
 export const UNKNOWN_CODE = 'unknown'
 
-/** Calls `fetch` for every path here: a thrown `fetch` is a `NetworkError`, a response
- * that is not ok an `ApiError` built from its JSON `code`/`count`/`field`. */
-async function request(path: string, init: RequestInit): Promise<Response> {
+/** The front's own header, the same name and value as `app/front_header.py`: a request
+ * that carries it came from the app. */
+export const FRONT_HEADER = { 'X-Apostrophe-Front': '1' } as const
+
+/** The `ApiError` a refused answer's parsed body stands for. A body that is not an object
+ * (`null` included) carries no code. */
+function refusal(status: number, body: unknown): ApiError {
+  const parsed: ErrorBody = typeof body === 'object' && body !== null ? body : {}
+  const code = typeof parsed.code === 'string' ? parsed.code : UNKNOWN_CODE
+  return new ApiError(status, code, {
+    ...(typeof parsed.count === 'number' ? { count: parsed.count } : {}),
+    ...(typeof parsed.field === 'string' ? { field: parsed.field } : {}),
+  })
+}
+
+/** Calls `fetch` for every path here, adding `FRONT_HEADER` to anything but a GET: a thrown
+ * `fetch` is a `NetworkError`, a response that is not ok an `ApiError` built from its JSON
+ * `code`/`count`/`field`, or a `NetworkError` when that body is cut off. */
+async function request(
+  path: string,
+  init: RequestInit & { method: string; headers: Record<string, string> },
+): Promise<Response> {
+  const sent =
+    init.method === 'GET' ? init : { ...init, headers: { ...init.headers, ...FRONT_HEADER } }
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await fetch(path, sent)
   } catch {
     throw new NetworkError()
   }
   if (!response.ok) {
-    const parsed: ErrorBody = await response.json().catch(() => ({}) as ErrorBody)
-    const code = typeof parsed.code === 'string' ? parsed.code : UNKNOWN_CODE
-    throw new ApiError(response.status, code, {
-      ...(typeof parsed.count === 'number' ? { count: parsed.count } : {}),
-      ...(typeof parsed.field === 'string' ? { field: parsed.field } : {}),
-    })
+    throw refusal(response.status, await readJson(response, () => refusal(response.status, {})))
   }
   return response
 }
@@ -79,7 +110,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return (await readJson(response, () => new UnparseableAnswer())) as T
 }
 
 /** A binary read: the answer is an image, never JSON. `no-store` so a re-read after a
@@ -91,7 +122,11 @@ export async function getBlob(path: string): Promise<Blob> {
     cache: 'no-store',
     headers: { Accept: 'image/png, image/jpeg, application/json' },
   })
-  return response.blob()
+  try {
+    return await response.blob()
+  } catch {
+    throw new NetworkError()
+  }
 }
 
 /** A raw upload: `body` goes to `fetch` as it is, never stringified, with the caller's

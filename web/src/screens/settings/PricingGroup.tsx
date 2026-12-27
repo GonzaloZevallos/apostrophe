@@ -15,6 +15,9 @@
  *
  * This page has no link to the Customer types list: it opens from its own Settings row, which
  * shows while the saved switch is on. Save writes the pricing cache, so that row appears at once.
+ *
+ * On a phone "Save the prices" is pinned (`PinnedActions`), with the generic error and the
+ * offline notice above it; on a computer they stay where the form draws them.
  */
 
 import { type FormEvent, useState } from 'react'
@@ -34,6 +37,7 @@ import Boton from '../../components/Boton'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import Loading from '../../components/Loading'
 import OpcionInterruptor from '../../components/OpcionInterruptor'
+import PinnedActions from '../../components/PinnedActions'
 import SinConexion from '../../components/SinConexion'
 import { GENERIC_REFUSAL_MESSAGE, PRICES_SAVED, SETTINGS_TEXT } from '../../copy/settings'
 import SettingsGroup from './SettingsGroup'
@@ -141,15 +145,17 @@ function PricingForm({ initial }: { initial: PricingSettings }) {
           {t(hasVipType ? 'customerTypes:helpWithVip' : 'customerTypes:helpNoVip')}
         </span>
         <span className="campo__ayuda">{PAST_SALES_LINE}</span>
-        {genericError !== null && (
-          <span className="campo__error" role="alert">
-            {genericError}
-          </span>
-        )}
-        {offline && <SinConexion />}
-        <Boton textOnly="submit" type="submit" disabled={saving}>
-          {SETTINGS_TEXT.saveThePrices}
-        </Boton>
+        <PinnedActions>
+          {genericError !== null && (
+            <span className="campo__error" role="alert">
+              {genericError}
+            </span>
+          )}
+          {offline && <SinConexion />}
+          <Boton textOnly="submit" type="submit" disabled={saving}>
+            {SETTINGS_TEXT.saveThePrices}
+          </Boton>
+        </PinnedActions>
       </form>
     </SettingsGroup>
   )

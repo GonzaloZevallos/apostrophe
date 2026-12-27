@@ -14,7 +14,13 @@
  * A leaf the registry marks `backLabel: 'record'` (a variety's page, its prices, its entries)
  * names a word only the loaded record knows. It draws only an override its screen declared
  * through `useBackParent` for this very screen and route param, and nothing before: no "‹"
- * alone, no registry word standing in for the record.
+ * alone, no registry word standing in for the record. Any other screen that may declare a word
+ * (a Sale) draws the declared one when there is one, and its named parent otherwise.
+ *
+ * The plain look draws the "‹" and the word as two boxes, so a long word can break without
+ * leaving the "‹" alone on its line. Both are the one `common:backArrow` text: the space between
+ * them stays a text node of the button, which is what keeps it in the accessible name (the sheet
+ * draws its width after the "‹", since the flex box renders no lone space).
  *
  * `look="round"` is for a card that draws the back in its own title row (`backInTitleRow`, ADR
  * 20261125): the same button and the same name, in a round box; its narrow step hides the text
@@ -73,8 +79,8 @@ export default function BackArrow({ id, look }: { id: ScreenId; look?: 'round' }
   const entryScreen = declared === undefined && entry !== undefined ? screenOf(entry) : undefined
   const back = useBackOr(override?.path ?? entryScreen?.path ?? registryPath ?? HOME)
   const named = entryScreen ?? registryParent
-  const label: Label | undefined =
-    screenOf(id).backLabel === 'record' ? override?.title : named && { kind: 'key', key: named.titleKey }
+  const namedLabel: Label | undefined = named && { kind: 'key', key: named.titleKey }
+  const label: Label | undefined = screenOf(id).backLabel === 'record' ? override?.title : (override?.title ?? namedLabel)
   if (label === undefined) return null
   const word = resolve(label)
   const text = t('common:backArrow', { parent: word })
@@ -88,10 +94,17 @@ export default function BackArrow({ id, look }: { id: ScreenId; look?: 'round' }
       </div>
     )
   }
+  // Split at the first space; a text with none is all word.
+  const cut = text.indexOf(' ')
   return (
     <div className="flecha-atras">
       <Boton variant="back" onClick={back}>
-        {text}
+        {cut >= 0 && (
+          <>
+            <span className="flecha-atras__signo">{text.slice(0, cut)}</span>{' '}
+          </>
+        )}
+        <span className="flecha-atras__palabra">{text.slice(cut + 1)}</span>
       </Boton>
     </div>
   )

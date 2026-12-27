@@ -825,3 +825,11 @@ test('a refused line that is also suspect does not re-read the products', async 
   expect(listReads).toBe(readsAfterRefusal)
   expect(posts).toHaveLength(1)
 })
+
+test('each product of a withdrawal is a group named by its title', async () => {
+  renderNew([])
+  expect(await screen.findByRole('group', { name: 'Product and quantity' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Add another product' }))
+  expect(screen.getByRole('group', { name: 'Product 1' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Product 2' })).toBeInTheDocument()
+})

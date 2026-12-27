@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import { CHARTS_VENDOR_GROUP } from './scripts/bundleBudget.ts'
 import { checkWorkers } from './scripts/checkWorkers.ts'
+import { placeTables } from './scripts/placeTables.ts'
+import { resolveRelease } from './scripts/release.ts'
 
 // In development, every API path proxies to the backend (`uvicorn`, localhost:8000);
 // everything else is the front's own router, served by Vite itself. The list is the
@@ -17,6 +19,7 @@ const API_SEGMENTS = [
   'api',
   'expenses',
   'expense-categories',
+  'error-reports',
   'health',
   'docs',
   'redoc',
@@ -33,11 +36,15 @@ const CI_REPORTERS: ('default' | 'github-actions' | ['json', { outputFile: strin
 ]
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), placeTables()],
+  define: { __APP_RELEASE__: JSON.stringify(resolveRelease(import.meta.dirname)) },
   build: {
     // `scripts/bundle-budget.mjs` reads `dist/.vite/manifest.json`; the charts vendor code gets a
     // chunk of its own so the budget can tell it from the entry's graph.
     manifest: true,
+    // No asset becomes a `data:` address, which the Content-Security-Policy blocks: the small
+    // Geist subsets stay files.
+    assetsInlineLimit: 0,
     rolldownOptions: { output: { codeSplitting: { groups: [CHARTS_VENDOR_GROUP] } } },
   },
   server: {

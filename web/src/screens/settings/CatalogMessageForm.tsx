@@ -9,6 +9,9 @@
  * inline under its field and keeps what was typed; a dropped network shows "Sin conexión",
  * never the generic retry.
  *
+ * The host chooses `actions`: `pinned` puts the submit, the generic error and "Sin conexión" in
+ * the row fixed to the bottom of a phone (`PinnedActions`); `inline` leaves them in the flow.
+ *
  * `onDirtyChange` reports both fields against `accepted`: the pair the server last accepted,
  * taken once from the first read and reset from the PUT answer. It is never compared with the
  * query cache, which a save rewrites and a partner's edit can move under the form.
@@ -24,8 +27,10 @@ import { ApiError, NetworkError, UNKNOWN_CODE, put } from '../../api/client'
 import { kindOf, resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
+import PinnedActions from '../../components/PinnedActions'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import SinConexion from '../../components/SinConexion'
+import { useRevealRefusal } from '../../components/useRevealRefusal'
 import Loading from '../../components/Loading'
 import {
   CATALOG_SAVED,
@@ -53,9 +58,11 @@ export interface CatalogMessageFormProps {
   onDirtyChange: (dirty: boolean) => void
   /** The submit's word; the Onboarding's step 3 says "Guardar". */
   submitLabel?: string
+  /** Settings pins the submit's row on a phone; the Onboarding's step keeps it in the flow. */
+  actions: 'pinned' | 'inline'
 }
 
-export default function CatalogMessageForm({ onSaved, onDirtyChange, submitLabel }: CatalogMessageFormProps) {
+export default function CatalogMessageForm({ onSaved, onDirtyChange, submitLabel, actions }: CatalogMessageFormProps) {
   const { data, isPending, isError, error } = useQuery(catalogQueryOptions())
 
   if (isPending) return <Loading />
@@ -66,6 +73,7 @@ export default function CatalogMessageForm({ onSaved, onDirtyChange, submitLabel
       onSaved={onSaved}
       onDirtyChange={onDirtyChange}
       submitLabel={submitLabel}
+      actions={actions}
     />
   )
 }
@@ -74,7 +82,7 @@ interface MessageFormProps extends CatalogMessageFormProps {
   initial: HeaderFooter
 }
 
-function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LABEL }: MessageFormProps) {
+function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LABEL, actions }: MessageFormProps) {
   const queryClient = useQueryClient()
   const [accepted, setAccepted] = useState(initial)
   const [header, setHeader] = useState(initial.header)
@@ -84,6 +92,9 @@ function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LAB
   const [offline, setOffline] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+
+  // The object, not its message: a footer refusal after a header one is a new one.
+  const refusalRef = useRevealRefusal<HTMLSpanElement>(fieldError, actions === 'pinned')
 
   const dirty = header !== accepted.header || footer !== accepted.footer
   useEffect(() => {
@@ -133,6 +144,20 @@ function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LAB
     }
   }
 
+  const row = (
+    <>
+      {genericError !== null && (
+        <span className="campo__error" role="alert">
+          {genericError}
+        </span>
+      )}
+      {offline && <SinConexion />}
+      <Boton textOnly="submit" type="submit" disabled={saving}>
+        {submitLabel}
+      </Boton>
+    </>
+  )
+
   return (
     <>
       {saved && (
@@ -157,7 +182,7 @@ function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LAB
             }}
           />
           {fieldError?.field === 'header' && (
-            <span id="catalog-header-error" className="campo__error" role="alert">
+            <span ref={refusalRef} id="catalog-header-error" className="campo__error" role="alert">
               {fieldError.message}
             </span>
           )}
@@ -178,20 +203,12 @@ function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LAB
             }}
           />
           {fieldError?.field === 'footer' && (
-            <span id="catalog-footer-error" className="campo__error" role="alert">
+            <span ref={refusalRef} id="catalog-footer-error" className="campo__error" role="alert">
               {fieldError.message}
             </span>
           )}
         </div>
-        {genericError !== null && (
-          <span className="campo__error" role="alert">
-            {genericError}
-          </span>
-        )}
-        {offline && <SinConexion />}
-        <Boton textOnly="submit" type="submit" disabled={saving}>
-          {submitLabel}
-        </Boton>
+        {actions === 'pinned' ? <PinnedActions>{row}</PinnedActions> : row}
       </form>
     </>
   )

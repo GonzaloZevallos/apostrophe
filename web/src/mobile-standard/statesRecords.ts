@@ -444,13 +444,13 @@ export const RECORDS_STATES: readonly WalkState[] = [
     reads: [{ path: /^\/analysis$/, status: 200, body: ANALYSIS_MIXED_LONG }],
   },
   {
-    // Home's Week tab with sales in three Units. The gram figure (nine digits) is on the Week panel; the
-    // click is proved by the walker, which reports a tab it cannot reach as unreachable.
+    // Home's Week tab with sales in three Units: the line under the figure holds the count and the average
+    // only (GH-1817). Its text is the Week's own, so it proves the click reached the tab.
     screen: 'home/mixed-units-week',
     offendersAs: 'InicioHoy',
     route: HOME,
     steps: [{ click: common('common:week') }],
-    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    visible: '5 sales · average $ 8.400',
     reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
   },
   {
@@ -459,7 +459,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     offendersAs: 'InicioHoy',
     route: HOME,
     steps: [{ click: common('common:month') }],
-    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    visible: '3 sales · average $ 7.667',
     reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
   },
   {
@@ -563,6 +563,36 @@ export const RECORDS_STATES: readonly WalkState[] = [
       { path: /^\/customers\/\d+$/, status: 200, body: SAMPLE_TYPED_CUSTOMER },
       { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
     ],
+  },
+  {
+    // The account read alone held (the walk's held pass): the Account's loading state drawn beside the customer,
+    // who is answered with no phone and no balance, since any figure on screen then reads as data-while-loading.
+    // Released, the read is answered empty, so no row of the card's own listed offenders is drawn.
+    screen: 'customer/account-loading',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: CUSTOMERS_TEXT.accountHeading,
+    holds: /^\/customers\/\d+\/account$/,
+    reads: [
+      { path: /^\/customers\/\d+$/, status: 200, body: SAMPLE_TYPED_CUSTOMER },
+      { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
+    ],
+  },
+  // The account read alone fails, so the real back end answers the customer and the Balance is walked beside the
+  // notice. No `offendersAs`: ClienteFicha's listed cell is "Delete payment", not drawn without rows.
+  {
+    screen: 'customer/account-offline',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: common('common:offline'),
+    reads: [{ path: /^\/customers\/\d+\/account$/, status: 0, offline: true }],
+  },
+  {
+    screen: 'customer/account-error',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: common('common:genericError'),
+    reads: [{ path: /^\/customers\/\d+\/account$/, status: 500 }],
   },
   {
     // The first load held (aria-busy, the segment skeleton, no figure and no empty wording), then the search answered.
@@ -854,8 +884,9 @@ export const RECORDS_STATES: readonly WalkState[] = [
   {
     screen: 'VariedadRenombrar',
     route: LOW_VARIETY,
-    steps: [{ press: VARIETIES_TEXT.editarNombre }],
-    visible: common('common:saveTheName'),
+    steps: [{ press: products('products:edit.title') }],
+    // Its Product has stock, so the walk reads the locked form.
+    visible: products('products:edit.locked'),
   },
   { screen: 'VariedadUmbral', route: LOW_VARIETY, steps: [{ press: VARIETIES_TEXT.editarAviso }], visible: VARIETIES_TEXT.guardaElAviso },
 

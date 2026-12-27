@@ -19,7 +19,7 @@ import { toast } from '../../components/feedback'
 import { LIMITS, SAMPLES } from '../../copy/limits'
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { withPaymentMethods } from '../../test-payment-methods'
-import { expectIconAndTextRule } from '../../test/iconAndTextRule'
+import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import { stubViewport } from '../../test-viewport'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -35,6 +35,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { keys } from '../../api/keys'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import customerFixture from '../../api/fixtures/customer.json'
 import customerNoPhoneFixture from '../../api/fixtures/customer-no-phone.json'
@@ -241,7 +242,8 @@ test('a dropped network on the list shows Sin conexión, never the empty-list te
 })
 
 test('a server error on the list shows the generic retry, never the empty-list text', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
@@ -814,7 +816,7 @@ test('on a phone the header holds the title and a round "New customer" with no v
   renderClientes()
 
   const nuevo = await screen.findByRole('link', { name: 'New customer' })
-  const header = nuevo.closest('.clientes__encabezado')
+  const header = nuevo.closest('.phone-header-row')
   expect(header).not.toBeNull()
   expect(within(header as HTMLElement).getByText('Customers')).toBeInTheDocument()
   expect(nuevo).toHaveTextContent('')
@@ -1062,7 +1064,9 @@ test('a query that matches nobody says so with its own line, with the header, th
   expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
   expect(screen.getByLabelText('Search customer')).toHaveValue('Zzzzz')
   expect(screen.getByRole('link', { name: 'New customer' })).toBeInTheDocument()
-  expectIconAndTextRule(document.body, RULE)
+  // The shared field's × is icon-only by its own definition (shared-controls.md), which the
+  // rule's helper does not know: it is the one finding allowed here.
+  expect(iconAndTextProblems(document.body, RULE)).toEqual([expect.stringContaining('"Clear" has no visible text')])
 })
 
 test('no customers and no query keeps the empty wording, not the no-match line', async () => {
@@ -1182,6 +1186,71 @@ test('typing on Owed to you and clearing returns to Owed to you', async () => {
 
   expect(screen.getByRole('radio', { name: 'Owed to you' })).toBeChecked()
   expect(await screen.findByRole('region', { name: 'Owed to you' })).toBeInTheDocument()
+})
+
+test.each([
+  ['Owed to you', EMPTY_DEBTORS, () => screen.findByText('Nobody owes you')],
+  ['Owed to you', DEBTORS_FIXTURE, () => screen.findByRole('region', { name: 'Owed to you' })],
+  ['All', DEBTORS_FIXTURE, () => screen.findByText('Mica Solano')],
+])('Clear with %s chosen returns that view with focus in the field', async (chosen, debtors, viewContent) => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) => jsonResponse(200, query === 'lu' ? [LU_SETTLED] : [MICA, LU_SETTLED]),
+      () => jsonResponse(200, debtors),
+    ),
+  )
+  renderClientes()
+  await userEvent.click(await screen.findByRole('radio', { name: new RegExp(`^${chosen}`) }))
+  const input = screen.getByLabelText('Search customer')
+  await userEvent.type(input, 'lu')
+  await screen.findByText('Lu')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(input).toHaveValue('')
+  expect(input).toHaveFocus()
+  expect(screen.getByRole('radio', { name: new RegExp(`^${chosen}`) })).toBeChecked()
+  expect(await viewContent()).toBeInTheDocument()
+})
+
+test('Clear with the debtors read failed returns the flat full list, never the old matches', async () => {
+  const full = deferred()
+  let cleared = false
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) => (query === 'lu' ? jsonResponse(200, [LU_SETTLED]) : cleared ? full.promise : jsonResponse(200, [MICA])),
+      () => new Response('boom', { status: 500 }),
+    ),
+  )
+  const queryClient = renderClientes()
+  await screen.findByRole('button', { name: DEBTORS_NOTICE })
+  const input = screen.getByLabelText('Search customer')
+  await userEvent.type(input, 'lu')
+  await screen.findByText('Lu')
+  queryClient.removeQueries({ queryKey: keys.customers('') })
+  cleared = true
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(input).toHaveFocus()
+  expect(screen.queryByText('Lu')).not.toBeInTheDocument()
+  expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+  await act(async () => {
+    full.settle(jsonResponse(200, [MICA, LU_SETTLED]))
+  })
+  expect(await screen.findByText('Mica Solano')).toBeInTheDocument()
+  expect(screen.getByText('Lu')).toBeInTheDocument()
+})
+
+test('there is no Clear while the field is empty, and exactly one with text, spaces included', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [MICA])))
+  renderClientes()
+  const input = await screen.findByLabelText('Search customer')
+  expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+
+  await userEvent.type(input, '   ')
+
+  expect(screen.getAllByRole('button', { name: 'Clear' })).toHaveLength(1)
 })
 
 test('a fresh mount opens on Owed to you, whatever the last visit held', async () => {
@@ -1412,7 +1481,8 @@ test('a failed refresh after figures were shown drops to the flat list with the 
 })
 
 test('with both reads failing only the generic panel shows, and no node holds the notice sentence', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
@@ -1572,7 +1642,7 @@ test('after a save the return waits for the debtors refetch the save triggers: f
       withPaymentMethods((url: string, init?: RequestInit) => {
         if (init?.method === 'POST' && url === `/customers/${customerFixture.id}/payments`) {
           saved = true
-          return Promise.resolve(jsonResponse(201, paymentPreviewFixture))
+          return Promise.resolve(jsonResponse(201, paymentFixture))
         }
         if (saved && isDebtorsRead(url)) return held
         return fetchApp(url)

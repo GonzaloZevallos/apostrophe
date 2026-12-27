@@ -1,8 +1,12 @@
 /* The computer register's Customer typeahead: the popup sits over the form under the field, using the
    surface of the Selector dropdown (`.selector-desplegable`). Tokens only. */
 
+/* The label on its own line above the field: side by side, the field covered the end of the label. */
 .customer-typeahead {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
 }
 
 .customer-typeahead__popup {

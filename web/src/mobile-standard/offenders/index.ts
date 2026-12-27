@@ -1,9 +1,12 @@
 /**
  * The known offenders: one JSON file per rule (`offenders/<rule>.json`), each entry
- * `{screen, rule, target, issue, sizes?, themes?, reason?}`. The lists only shrink,
- * except by a trade or by the real cells of a row new to the screens registry (the
- * conditions are in `docs/product/gate.md`). Every entry names the open
- * area issue that removes it, a cell it lists must still fail, and a failure it does not
+ * `{screen, rule, target, issue, sizes?, themes?, reason?}`. An entry may give `screens`, a
+ * non-empty list of names, instead of `screen`, never both; it expands to one offender per
+ * screen, size and theme. No `sizes` means the four phone sizes, and only a layout rule or
+ * `unreachable` may list a computer size. The lists only shrink, except by three growths: a
+ * trade, the real cells of a row new to the screens registry, and the first judgement of a
+ * screen, size and rule (the conditions are in `docs/product/gate.md`). Every entry names the
+ * open area issue that removes it, a cell it lists must still fail, and a failure it does not
  * list fails the run (`diffOffenders`).
  *
  * `FILES` takes one static JSON import per rule, so a rule without a file is a `tsc`
@@ -16,7 +19,9 @@ import {
   isRule,
   isSize,
   isTheme,
+  COMPUTER_SIZE_RULES,
   RULE_KINDS,
+  COMPUTER_SIZES,
   SIZES,
   UNLISTED_RULES,
   THEMES,
@@ -45,6 +50,7 @@ import inputmode from './inputmode.json' with { type: 'json' }
 import nameOverflow from './name-overflow.json' with { type: 'json' }
 import overscroll from './overscroll.json' with { type: 'json' }
 import pendingState from './pending-state.json' with { type: 'json' }
+import rawControl from './raw-control.json' with { type: 'json' }
 import textSize from './text-size.json' with { type: 'json' }
 import touchAction from './touch-action.json' with { type: 'json' }
 import touchTarget from './touch-target.json' with { type: 'json' }
@@ -77,13 +83,15 @@ export const FILES: Record<Exclude<Rule, 'tabular-figures'>, unknown> = {
   'content-shift': contentShift,
   'pending-state': pendingState,
   'answer-covered': answerCovered,
+  'raw-control': rawControl,
 }
 
 /**
  * The only issue numbers an entry may carry. An existing entry keeps its area issue; a new
- * finding cites the open follow-up opened for it (#600 for the chrome rules by screen kind).
+ * finding cites the open follow-up opened for it (#600 for the chrome rules by screen kind,
+ * #1859 for the native browser controls of `raw-control`).
  */
-export const AREA_ISSUES: readonly number[] = [45, 46, 47, 48, 49, 59, 60, 78, 600]
+export const AREA_ISSUES: readonly number[] = [45, 46, 47, 48, 49, 59, 60, 78, 600, 1859]
 
 export interface Offender extends Violation {
   issue: number
@@ -91,7 +99,7 @@ export interface Offender extends Violation {
   reason?: string
 }
 
-const ENTRY_KEYS: readonly string[] = ['screen', 'rule', 'target', 'issue', 'sizes', 'themes', 'reason']
+const ENTRY_KEYS: readonly string[] = ['screen', 'screens', 'rule', 'target', 'issue', 'sizes', 'themes', 'reason']
 
 function asRecord(value: unknown, what: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -102,11 +110,11 @@ function asRecord(value: unknown, what: string): Record<string, unknown> {
 
 function subset<T>(
   value: unknown,
-  all: readonly T[],
+  fallback: readonly T[],
   guard: (item: unknown) => item is T,
   what: string,
 ): readonly T[] {
-  if (value === undefined) return all
+  if (value === undefined) return fallback
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${what} is not a non-empty list`)
   const items: T[] = []
   for (const item of value as unknown[]) {
@@ -116,15 +124,27 @@ function subset<T>(
   return items
 }
 
+/** The screens of an entry: its `screen`, or each name of its `screens`. Neither has a default. */
+function parseScreens(entry: Record<string, unknown>, where: string): readonly string[] {
+  const one = entry['screen']
+  const many = entry['screens']
+  if ((one === undefined) === (many === undefined)) {
+    throw new Error(`${where}: give exactly one of screen or screens`)
+  }
+  const names: unknown = many === undefined ? [one] : many
+  if (!Array.isArray(names) || names.length === 0) throw new Error(`${where}: screens is not a non-empty list`)
+  return (names as unknown[]).map((name) => {
+    if (typeof name !== 'string' || !SCREEN_NAMES.has(name)) throw new Error(`${where}: unknown screen`)
+    return name
+  })
+}
+
 function parseEntry(raw: unknown, file: Rule, where: string): Offender[] {
   const entry = asRecord(raw, where)
   for (const key of Object.keys(entry)) {
     if (!ENTRY_KEYS.includes(key)) throw new Error(`${where}: unknown key ${key}`)
   }
-  const screen = entry['screen']
-  if (typeof screen !== 'string' || !SCREEN_NAMES.has(screen)) {
-    throw new Error(`${where}: unknown screen`)
-  }
+  const screens = parseScreens(entry, where)
   const rule = entry['rule']
   if (typeof rule !== 'string' || !isRule(rule)) throw new Error(`${where}: unknown rule`)
   if (UNLISTED_RULES.includes(rule)) {
@@ -143,21 +163,27 @@ function parseEntry(raw: unknown, file: Rule, where: string): Offender[] {
   }
   if (!AREA_ISSUES.includes(issue)) throw new Error(`${where}: issue #${issue} is not in the area map`)
   const sizes = subset<Size>(entry['sizes'], SIZES, isSize, `${where}: sizes`)
+  // No walk judges any other rule at a computer size, so that cell could never be removed.
+  if (!COMPUTER_SIZE_RULES.some((r) => r === rule) && sizes.some((size) => COMPUTER_SIZES.some((c) => c === size))) {
+    throw new Error(`${where}: ${rule} takes no computer size: only a layout rule or unreachable may list one`)
+  }
   const themes = subset<Theme>(entry['themes'], THEMES, isTheme, `${where}: themes`)
   const reason = entry['reason']
   if (reason !== undefined && (typeof reason !== 'string' || reason.trim() === '')) {
     throw new Error(`${where}: reason is not a non-empty string`)
   }
-  return sizes.flatMap((size) =>
-    themes.map((theme) => ({
-      screen,
-      size,
-      theme,
-      rule,
-      target,
-      issue,
-      ...(reason === undefined ? {} : { reason }),
-    })),
+  return screens.flatMap((screen) =>
+    sizes.flatMap((size) =>
+      themes.map((theme) => ({
+        screen,
+        size,
+        theme,
+        rule,
+        target,
+        issue,
+        ...(reason === undefined ? {} : { reason }),
+      })),
+    ),
   )
 }
 

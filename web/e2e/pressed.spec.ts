@@ -10,6 +10,10 @@
  * tabs, Análisis, Gastos, Configuración's list, Tu cuenta, Apariencia, the
  * computer sidebar with its Settings gear, and Entrar signed out. List rows (sales, expenses,
  * customers, varieties) are covered by the static scan and by eye.
+ *
+ * The sweep never sees the search field's Clear, since a field is empty at rest: its own case
+ * below types in Products search on the phone and holds it down. Its cue is a disc on its
+ * `::before`, with the button's own fill unchanged.
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -28,13 +32,16 @@ import {
   VARIETIES,
 } from '../src/routes.js'
 import { EXEMPT } from '../src/architecture/pressedExempt.js'
-import { composite, contrastRatio, parseColour } from '../src/test/contrast.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
+import { effectiveRatio, ink } from './helpers/ink.js'
 import type { Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine, payInFull, saveSale } from './helpers/sale.js'
+import { saleRow } from './helpers/accountRow.js'
+import { installPageClock, STEP_MS } from './helpers/clock.js'
+import { pausedSave } from './helpers/pausedSave.js'
+import { expectSaleReadyToSend, fillSaleLine, payInFull, saveSale } from './helpers/sale.js'
 import { railSettingsLink } from './helpers/chrome.js'
 import { whilePressed, type Look } from './helpers/pressed.js'
 import { uniqueTag } from './helpers/unique.js'
@@ -62,9 +69,6 @@ async function expectGearBoxClear(page: Page): Promise<void> {
   const row = await gear.locator('xpath=./*[1]').boundingBox()
   expect(row?.height).toBe(42)
 }
-/** The instant the page's fake clock starts at: a literal, so the spec reads no real clock. */
-const PAGE_CLOCK_START = new Date('2030-01-01T12:00:00Z')
-
 function expectFillChanged(name: string, found: { resting: Look; pressed: Look }): void {
   const fillChanged =
     found.pressed.boxShadow !== found.resting.boxShadow || found.pressed.fill !== found.resting.fill
@@ -178,6 +182,37 @@ test.describe('on a phone', () => {
       expect(inactive.pressed.boxShadow).toBe(inactive.resting.boxShadow)
       expect(inactive.pressed.fill).toBe(inactive.resting.fill)
 
+      expect(messages).toEqual([])
+    })
+  }
+})
+
+test.describe("the search field's Clear on a phone", () => {
+  test.use({ viewport: PHONE })
+
+  for (const theme of THEMES) {
+    test(`shows a press as a disc behind the × and clears nothing (${theme})`, async ({ page }) => {
+      const messages: string[] = []
+      watchConsole(page, messages)
+      await signUpNewBusiness(page, {
+        businessName: `Flores de la Cruz ${theme} ${uniqueTag()}`,
+        email: `duena-cruz-${theme}-${uniqueTag()}@example.com`,
+      })
+      await openIn(page, VARIETIES, theme)
+      const search = page.getByRole('searchbox', { name: 'Search products' })
+      await search.fill('rosa')
+
+      const found = await whilePressed(page, page.getByRole('button', { name: 'Clear', exact: true }))
+      expect(found.resting.transform, 'Clear rests unscaled').toBe('none')
+      expect(found.pressed.transform, 'Clear shrinks while pressed').toBe('matrix(0.98, 0, 0, 0.98, 0, 0)')
+      expect(found.pressed.fill, 'the button paints no fill of its own').toBe(found.resting.fill)
+      const behind = await search.evaluate((input) => getComputedStyle(input).backgroundColor)
+      expect(found.resting.before, 'no disc at rest').toBe('rgba(0, 0, 0, 0)')
+      expect(found.pressed.before, 'the disc shows while pressed').not.toBe('rgba(0, 0, 0, 0)')
+      expect(found.pressed.before, "the disc differs from the input's fill").not.toBe(behind)
+
+      await expect(search).toHaveValue('rosa')
+      await expect(search).toBeFocused()
       expect(messages).toEqual([])
     })
   }
@@ -393,28 +428,6 @@ test.describe('signed out', () => {
   }
 })
 
-/** What the eye gets from a control: its fill and its ink, both shown at its `opacity`. */
-interface Ink {
-  backgroundColor: string
-  color: string
-  opacity: string
-}
-
-async function ink(page: Page, selector: string): Promise<Ink> {
-  return page.locator(selector).first().evaluate((element) => {
-    const { backgroundColor, color, opacity } = getComputedStyle(element)
-    return { backgroundColor, color, opacity }
-  })
-}
-
-/** The ratio the eye gets from a control that rests on `backdrop` (an opaque background). */
-function effectiveRatio(look: Ink, backdrop: string): number {
-  const opacity = Number(look.opacity)
-  const fill = composite(parseColour(look.backgroundColor), opacity, parseColour(backdrop))
-  const text = composite(parseColour(look.color), opacity, fill)
-  return contrastRatio(text, fill)
-}
-
 test.describe('Undo', () => {
   test.use({ viewport: PHONE })
 
@@ -437,17 +450,24 @@ test.describe('Undo', () => {
       await page.evaluate((value) => {
         if (value === 'oscuro') document.documentElement.setAttribute('data-tema', value)
       }, theme)
-      // The notice lasts 5 s (`UNDO_WINDOW_MS`): time runs for the save, then stops once the
-      // notice is up, so it cannot go while the button is read.
-      await page.clock.install({ time: PAGE_CLOCK_START })
+      // The notice lasts 5 s (`UNDO_WINDOW_MS`): the clock stops before the tap that saves and is
+      // stepped only until the notice is up, so it cannot go while the button is read.
+      const clock = await installPageClock(page)
       await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
       await payInFull(page, 'Cash')
-      await saveSale(page)
+      await expectSaleReadyToSend(page)
+      await clock.pause()
+      await pausedSave(page, clock, saleRow.isSave, () => saveSale(page))
+      await expect
+        .poll(
+          async () => {
+            await clock.step(STEP_MS)
+            return page.getByText('Sale to No customer saved').isVisible()
+          },
+          { intervals: [STEP_MS] },
+        )
+        .toBe(true)
       await expect(page.getByText('Sale to No customer saved')).toBeVisible()
-      // `performance.now()` counts the fake milliseconds since the install, so the page's
-      // clock is read from the start instant the spec chose, never from the real one.
-      const sinceInstall = await page.evaluate(() => performance.now())
-      await page.clock.pauseAt(new Date(PAGE_CLOCK_START.getTime() + sinceInstall + 50))
 
       const deshacer = '.aviso-exito__deshacer'
       // The fill behind Undo is its row's.

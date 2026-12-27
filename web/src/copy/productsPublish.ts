@@ -1,6 +1,6 @@
 /**
- * The Publish catalog lines of the `products` namespace, registered by key so
- * `copyLimits.test.ts` measures them. The plain-text modules (`varieties.ts`, `catalog.ts`,
+ * The Publish catalog lines and the Edit product and price form help lines of the `products` namespace,
+ * registered by key so `copyLimits.test.ts` measures them. The plain-text modules (`varieties.ts`, `catalog.ts`,
  * `pinnedCatalog.ts`) cannot hold keyed entries: their `LIMITED_COPY` is read as plain texts.
  */
 
@@ -16,5 +16,9 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'help', key: 'products:publish.nothingToOffer' },
   { kind: 'help', key: 'products:publish.notReady.noBot' },
   { kind: 'help', key: 'products:publish.notReady.noChannel' },
+  { kind: 'help', key: 'products:edit.savedPrices' },
+  { kind: 'help', key: 'products:edit.locked' },
+  { kind: 'help', key: 'products:priceForm.listPriceHelp' },
+  { kind: 'help', key: 'products:priceForm.bulkMinimumHelp' },
 ]
 export const LONG_REFUSALS: readonly string[] = []

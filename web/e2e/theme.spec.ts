@@ -11,6 +11,7 @@
  * every `goto` and the sink asserted empty at the end, as every e2e spec does.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import { LOGIN, SETTINGS_APPEARANCE } from '../src/routes.js'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
@@ -185,7 +186,7 @@ async function signUpAndSettleInOnboarding(page: Page): Promise<string> {
 async function logOut(page: Page): Promise<void> {
   // The seam under test is the theme, not the logout control (Tu cuenta has its own run):
   // the cookie lives in the page's context, so this signs the same device out.
-  const response = await page.context().request.post('/auth/logout')
+  const response = await page.context().request.post('/auth/logout', { headers: FRONT_HEADER })
   expect(response.status()).toBe(204)
 }
 

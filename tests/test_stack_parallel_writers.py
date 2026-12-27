@@ -59,7 +59,8 @@ WRITES: dict[str, Entry] = {
         frozenset(),
         frozenset({VENV, "uv.lock"}),
         "stack.yaml checks.tests-fast",
-        reason="`-p no:cacheprovider` leaves .pytest_cache to `tests`; the tests use tmp_path",
+        reason="`-p no:cacheprovider` leaves .pytest_cache to `tests`; the tests write only under "
+        "tmp_path and read the committed docs and `web/`",
     ),
     # stack.yaml `checks.lint`: ruff writes its cache.
     "lint": Entry(frozenset({RUFF_CACHE}), frozenset({VENV}), "stack.yaml checks.lint"),

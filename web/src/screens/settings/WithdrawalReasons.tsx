@@ -315,7 +315,7 @@ function ReasonSheet({
       onClose={onClose}
       computerFrameRole="presentation"
     >
-      <div className="ajustes-grupo__encabezado">
+      <div className="encabezado-fila">
         <span className="ajustes-grupo__titulo">{title}</span>
         <Boton variant="icon" action="close" ariaLabel={COMMON_TEXT.close} onClick={onClose} />
       </div>

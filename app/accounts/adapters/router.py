@@ -10,6 +10,7 @@ from app.accounts.adapters.deps import (
     ClientAddressDep,
     CurrentBusinessId,
     CurrentSession,
+    SecureCookieDep,
     get_accounts,
     get_business_opening,
     get_hasher,
@@ -145,20 +146,19 @@ class _CookieAttributes(TypedDict):
     path: str
 
 
-def _cookie_attributes(settings: Settings) -> _CookieAttributes:
-    # `secure` comes only from `Settings.secure_cookie` (derived from `public_url`),
-    # never guessed from the request (docs/adr/0002, plan invariant). The one builder
+def _cookie_attributes(secure: bool) -> _CookieAttributes:
+    # `secure` is `secure_cookie`'s answer for this request (deps.py). The one builder
     # serves both `set_cookie` (`_open`) and `delete_cookie` (`logout`), so they can
     # never drift apart.
-    return {"httponly": True, "samesite": "lax", "secure": settings.secure_cookie, "path": "/"}
+    return {"httponly": True, "samesite": "lax", "secure": secure, "path": "/"}
 
 
-def _open(response: Response, token: str, settings: Settings) -> SessionOut:
+def _open(response: Response, token: str, secure: bool) -> SessionOut:
     response.set_cookie(
         SESSION_COOKIE,
         token,
         max_age=int(SESSION_LIFETIME.total_seconds()),
-        **_cookie_attributes(settings),
+        **_cookie_attributes(secure),
     )
     return SessionOut(token=token)
 
@@ -172,8 +172,8 @@ def login(
     hasher: HasherDep,
     signer: SignerDep,
     clock: ClockDep,
-    settings: SettingsDep,
     address: ClientAddressDep,
+    secure: SecureCookieDep,
 ) -> SessionOut:
     with as_http:
         token = log_in(
@@ -181,12 +181,12 @@ def login(
         )
     if token is None:
         raise_unauthenticated()
-    return _open(response, token, settings)
+    return _open(response, token, secure)
 
 
 @public_router.post("/auth/logout", status_code=204)
-def logout(response: Response, settings: SettingsDep) -> None:
-    response.delete_cookie(SESSION_COOKIE, **_cookie_attributes(settings))
+def logout(response: Response, secure: SecureCookieDep) -> None:
+    response.delete_cookie(SESSION_COOKIE, **_cookie_attributes(secure))
 
 
 @public_router.get("/invitations/{token}")
@@ -209,6 +209,7 @@ def accept_invitation(
     signer: SignerDep,
     clock: ClockDep,
     settings: SettingsDep,
+    secure: SecureCookieDep,
     opening: Annotated[BusinessOpening, Depends(get_business_opening)],
     accept_language: Annotated[str | None, Header()] = None,
 ) -> SessionOut:
@@ -232,7 +233,7 @@ def accept_invitation(
             opening=opening,
             language=language,
         )
-    return _open(response, session_token, settings)
+    return _open(response, session_token, secure)
 
 
 def _business_out(profile: manage_business.BusinessProfile, settings: Settings) -> BusinessOut:
@@ -305,8 +306,8 @@ def change_password_route(
     hasher: HasherDep,
     signer: SignerDep,
     clock: ClockDep,
-    settings: SettingsDep,
     address: ClientAddressDep,
+    secure: SecureCookieDep,
 ) -> SessionOut:
     """Only a missing or invalid session answers 401 here (docs/adr/0019): a wrong
     current password is a 422, never a 401."""
@@ -322,7 +323,7 @@ def change_password_route(
             address,
             clock(),
         )
-    return _open(response, token, settings)
+    return _open(response, token, secure)
 
 
 @public_router.get("/reset-links/{token}", status_code=204)
@@ -341,10 +342,10 @@ def submit_reset_link(
     hasher: HasherDep,
     signer: SignerDep,
     clock: ClockDep,
-    settings: SettingsDep,
+    secure: SecureCookieDep,
 ) -> SessionOut:
     with as_http:
         token_out = reset_password.reset_password(
             accounts, session, hasher, signer, token, body.new_password, clock()
         )
-    return _open(response, token_out, settings)
+    return _open(response, token_out, secure)
