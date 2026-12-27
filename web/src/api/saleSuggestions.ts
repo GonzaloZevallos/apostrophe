@@ -52,8 +52,9 @@ export async function fetchSaleSuggestions(on: string): Promise<SaleSuggestions>
 }
 
 /** A lost session (401) is rethrown so `QueryCache.onError` sends the seller to sign in; every other
- * failure (another status, a dropped network, a malformed body) is no suggestions. Those never reach
- * the cache, so they are reported here. */
+ * failure (another status, a dropped network, a malformed body) is no suggestions. None of them
+ * reaches the cache, so what was thrown goes to `reportUnexpected` here: it sends a bug and drops an
+ * `ApiError` or a `NetworkError` (the client reports the answers it cannot handle). */
 async function suggestionsOrEmpty(on: string): Promise<SaleSuggestions> {
   try {
     return await fetchSaleSuggestions(on)
