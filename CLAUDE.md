@@ -5,6 +5,8 @@ installation, and they never mix. Read `CONTEXT.md` before touching anything: it
 vocabulary is mandatory in code, tests and issues. `CODING_STANDARDS.md` section 9
 (business isolation and privacy) outranks everything else.
 
+A task that changes a screen reads `DESIGN_STANDARDS.md`, "Visual bar", first.
+
 ## Agent skills
 
 ### Issue tracker
