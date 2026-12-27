@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest'
 import { testT } from '../../i18n/testing'
-import { priceWithUnit, returnNotice, savedCost } from './priceWithUnit'
+import { listPriceLabel, priceWithUnit, returnNotice, savedCost } from './priceWithUnit'
 
 test.each([
   ['unit', '$ 1.000 x u'],
@@ -18,6 +18,22 @@ test.each([
 
 test.each([undefined, null, 'furlong'])('the Unit %s leaves the amount alone, never per gram', (unit) => {
   expect(priceWithUnit('$ 1.000', unit, testT)).toBe('$ 1.000')
+})
+
+test.each([
+  ['unit', 'Price per unit'],
+  ['gram', 'Price per gram'],
+  ['kilogram', 'Price per kilo'],
+  ['liter', 'Price per liter'],
+  ['milliliter', 'Price per milliliter'],
+  ['meter', 'Price per meter'],
+  ['centimeter', 'Price per centimeter'],
+])('the List price label of a Product sold by %s reads %s', (unit, label) => {
+  expect(listPriceLabel(unit, testT)).toBe(label)
+})
+
+test.each([undefined, null, 'furlong'])('the List price label with the Unit %s names none, never gram', (unit) => {
+  expect(listPriceLabel(unit, testT)).toBe('Price')
 })
 
 test.each([

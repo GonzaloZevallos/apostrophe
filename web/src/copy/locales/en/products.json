@@ -27,7 +27,8 @@
   },
   "todayPrices": {
     "title": "Today's prices",
-    "listLabel": "Price per gram"
+    "listLabel": "Price per {{name}}",
+    "listLabelNoUnit": "Price"
   },
   "row": {
     "hidden": "Hidden",

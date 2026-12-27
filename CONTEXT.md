@@ -44,8 +44,7 @@ _In the app_: Current price
 _Avoid_: today's price, active price
 
 **List price**:
-El precio por gramo de un Product cuando no se aplica ninguna otra regla.
-_In the app_: Price per gram
+El precio de un Product por cada una de su propia Unit (una unidad, un kilo, un gramo) cuando no se aplica ninguna otra regla. Si la Unit falta o es desconocida, se muestra sin nombrar ninguna y nunca se supone `gram` (docs/product/product-unit.md). _In the app_: Price per {Unit} ("Price per unit", "Price per kilo", "Price per gram"), o Price si la Unit falta o es desconocida.
 _Avoid_: base price, regular price
 
 **Bulk price**:

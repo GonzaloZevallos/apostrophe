@@ -27,7 +27,8 @@
   },
   "todayPrices": {
     "title": "⟦Ťöđåý'š ṗřìçèš·~·~·⟧",
-    "listLabel": "⟦Ṗřìçè ṗèř ĝřåṁ·~·~·⟧"
+    "listLabel": "⟦Ṗřìçè ṗèř {{name}}·~·~⟧",
+    "listLabelNoUnit": "⟦Ṗřìçè·~⟧"
   },
   "row": {
     "hidden": "⟦Ĥìđđèň·~·⟧",
