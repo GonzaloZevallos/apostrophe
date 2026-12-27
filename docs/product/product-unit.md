@@ -160,6 +160,7 @@ En el costo de una Stock entry de "Stock and entries":
 
 - La Unit es la del propio movimiento, la misma de su cantidad.
 - Vale también en la página de un Archived product. Una Stock entry sin costo no muestra esa línea.
+- Una respuesta de stock o de movimientos con una Unit desconocida se rechaza antes de dibujar la sección, y la página muestra su error genérico (`varieties.md`). Por eso quien vende nunca ve ahí un costo sin Unit: el monto solo es la regla de `savedCost`, para que nunca se suponga `gram`.
 
 Los tres textos los escribe solo `web/src/copy/readers/priceWithUnit.ts`, que recibe los montos y las fechas ya escritos y no importa nada de `api/*` ni de `screens/*`:
 
@@ -204,9 +205,9 @@ Criterios de éxito, que se comprueban con las pruebas:
 15. La lista nunca dice una Unit que el Product no tiene: con `undefined`, `null` o un texto desconocido se ve el monto solo, nunca "x g".
 16. En la lista, un Product en `gram` se lee igual que antes, carácter por carácter ("$ 1.000 x g").
 17. El nombre accesible de la fila de la lista dice el mismo precio y la misma Unit que se ven.
-18. En las siete Units, el aviso antes de eliminar un precio nombra la Unit del Product con su abreviatura, y el costo de una Stock entry en "Stock and entries" nombra la de su movimiento con su palabra; "g" o "gram" aparece solo en `gram`. Las pruebas de `returnNotice` y `savedCost` cubren las siete, y las de `deleteNotice` y `VarietyStockSection` cubren `unit`, `gram` y una Unit desconocida.
+18. En las siete Units, el aviso antes de eliminar un precio nombra la Unit del Product con su abreviatura, y el costo de una Stock entry en "Stock and entries" nombra la de su movimiento con su palabra; "g" o "gram" aparece solo en `gram`. Las pruebas de `returnNotice` y `savedCost` cubren las siete y una Unit desconocida, las de `deleteNotice` cubren `unit`, `gram` y una Unit desconocida, y las de `VarietyStockSection` cubren `unit` y `gram`.
 19. En un Product en `gram`, esos dos textos se leen igual que antes, carácter por carácter ("Back to $ 1.000 x g from 12/09" y "$ 5.000 per gram").
-20. Con una Unit que falta o es desconocida, esos dos textos muestran el monto sin Unit ("Back to $ 1.000 from 12/09" y "$ 5.000"), nunca gramos.
+20. Con una Unit que falta o es desconocida, `returnNotice`, `deleteNotice` y `savedCost` dan el monto sin Unit ("Back to $ 1.000 from 12/09" y "$ 5.000"), nunca gramos. Se comprueba en las pruebas de esas funciones, no en `VarietyStockSection`, que nunca se dibuja con una Unit desconocida.
 
 ## Límites conocidos
 
