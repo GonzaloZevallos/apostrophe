@@ -76,7 +76,7 @@ Vale solo con una Session y dentro del límite de reportes. Un código "conocido
 
 - Un rechazo cuyo cuerpo no se puede interpretar se juzga por su estado, como una respuesta sin código. Nunca se registra como `SyntaxError` ni como `UnreadableAnswer`.
 - Una repetición posterior es otra falla y puede dejar otro registro.
-- Las fallas de funciones distintas de la API se distinguen por su lugar en el código, que es el de la función que hizo el pedido.
+- Las fallas de funciones distintas de la API se distinguen por su lugar en el código, que es el de la función que hizo el pedido, siempre que el navegador conserve esa función en el stack. En un iPhone puede no conservarla (ver "Límites conocidos").
 - Las respuestas las juzga el cliente de la API (`web/src/api/client.ts`, con `reportAnswer`); los errores lanzados dentro de una consulta o de un guardado los reportan las dos cachés (`web/src/queryClient.ts`, con `reportUnexpected`). Los dos usan el mismo camino de envío, en `web/src/errorReports/report.ts`.
 - Quien vende no nota nada: cada pantalla muestra lo mismo que sin el reporte, también cuando reportar falla.
 
@@ -188,6 +188,7 @@ Que no haya registros no quiere decir que no haya habido errores:
 - No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
 - Los errores del front del mismo tipo que quedan `unmapped` (ver "El endpoint de los errores del front") comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente (`list_errors` en `app/error_records/application/list_errors.py`).
 - Si el frame donde ocurrió el error no se resuelve y otro sí, el registro nombra ese otro, que puede ser el de quien lo llamó (`FrontReports` en `app/error_records/application/front_reports.py`).
+- En un iPhone, el registro de una respuesta que el front no sabe manejar puede no decir qué función de la API hizo el pedido. Hasta donde se sabe (no está verificado en un dispositivo), el motor de su navegador saca del stack a una función que solo devuelve otra llamada, y así están escritas muchas de las funciones de la API. Esos registros pueden quedar con el lugar `src/api/client.ts#send`, y entonces los del mismo tipo comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente. La falla se registra igual, con su tipo, su ruta y su release. Un error lanzado dentro de una consulta o de un guardado conserva su propio stack, así que no lo alcanza de la misma manera.
 - Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - Tampoco deja registro un error que ocurre antes de que la app sepa que hay una Session (la primera respuesta de `/auth/me`).
 - Un guardado que no usa una mutation se registra igual cuando el front no sabe manejar su respuesta, porque la juzga el cliente de la API. Un bug lanzado en el código propio de ese guardado no deja registro si la pantalla lo atrapa.
@@ -215,7 +216,8 @@ Que no haya registros no quiere decir que no haya habido errores:
 7. **Una falla que el front atrapa queda registrada una sola vez, sin que el User lo note.** Lo prueban los tests:
    - Con una Session, cada situación que se registra según la tabla de "Las fallas que el front atrapa" manda un solo reporte, y cada una marcada "Ninguno" no manda nada. Sin Session no se manda nada.
    - La misma falla que llega al cliente de la API y a una caché manda un solo reporte.
-   - Las fallas de funciones distintas de la API llevan frames distintos, y ningún reporte lleva texto del error, valores del pedido, ids reales, el Business ni el User.
+   - Las fallas de funciones distintas de la API llevan frames distintos cuando el navegador conserva en el stack la función que hizo el pedido; en un iPhone no se promete (ver "Límites conocidos").
+   - Ningún reporte lleva texto del error, valores del pedido, ids reales, el Business ni el User.
    - Quien llama al cliente de la API recibe lo mismo aunque reportar falle, y un reporte que falla no causa otro.
 
 ## Fuera de alcance
