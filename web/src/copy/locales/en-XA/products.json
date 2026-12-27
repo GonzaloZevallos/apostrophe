@@ -108,6 +108,9 @@
   },
   "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
   "priceWithUnit": "⟦{{amount}} ẋ {{unitAbbr}}·~⟧",
+  "returnsTo": "⟦ßåçķ ťö {{amount}} ẋ {{unitAbbr}} ḟřöṁ {{date}}·~·~·~⟧",
+  "returnsToNoUnit": "⟦ßåçķ ťö {{amount}} ḟřöṁ {{date}}·~·~·⟧",
+  "costPerUnit": "⟦{{amount}} ṗèř {{name}}·~⟧",
   "priceForm": {
     "listPriceHelp": "⟦Ṗèř {{name}}, ìň ŵĥöłè ṗèšöš·~·~·~·⟧",
     "bulkMinimumLabel": "⟦Ṁìňìṁûṁ ìň {{name}}·~·~⟧",
