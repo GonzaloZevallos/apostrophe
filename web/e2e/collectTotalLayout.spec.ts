@@ -140,7 +140,7 @@ const SAVE_FAILURES = {
   },
   alreadySaved: {
     role: 'alert',
-    words: 'This sale was already saved. Check Sales before saving it again.',
+    words: 'This sale was already saved. Check it in Sales.',
     answer: (save: Route) => save.fulfill({ status: 409, json: { code: 'sale.key_already_used' } }),
   },
 } as const
