@@ -424,7 +424,7 @@ Desde la parte 9 de GH-390 (decisión 2 del humano: solo el backend y los tipos 
 
 ## La Unit en All entries
 
-Desde GH-1466 (parte de #1376), con las reglas del dueño del 2026-12-13. Cubre "All entries" (`web/src/screens/EntriesList.tsx`, `/varieties/entries`) y los movimientos de un Product que se abren con "See all". `EntryRows`, que también dibuja `screens/varieties/EntriesBehind.tsx`, sigue la misma regla, y ninguna de las dos pantallas importa un formateador de cantidad de `format/money`. `formatGrams` y `COMMON_TEXT.perGram` siguen solo para las otras pantallas. `quantityText.ts` ya no está en `web/scripts/docs/front-exclude.json` (D-62e6dc23).
+Desde GH-1466 (parte de #1376), con las reglas del dueño del 2026-12-13. Cubre "All entries" (`web/src/screens/EntriesList.tsx`, `/varieties/entries`) y los movimientos de un Product que se abren con "See all". `EntryRows`, que también dibuja `screens/varieties/EntriesBehind.tsx`, sigue la misma regla, y ninguna de las dos pantallas importa un formateador de cantidad de `format/money`. `formatGrams` sigue solo para las otras pantallas. `quantityText.ts` ya no está en `web/scripts/docs/front-exclude.json` (D-62e6dc23).
 
 ![All entries en el teléfono](../assets/screens/TodasLasEntradas.webp)
 
@@ -477,7 +477,7 @@ Es de solo lectura: muestra la Unit que cada Product ya tiene; nadie la elige ni
 - **Archived products**: su página de solo lectura ya muestra la Unit desde la parte 3 de GH-1378; sus líneas de retiro pasadas en el detalle de un retiro la muestran con #1376. Su página no muestra línea de agotado. La línea del umbral de su página de solo lectura ya la muestra en la Unit del Product desde la parte 2 de GH-1377.
 - **Days left**: cuenta días, no cantidad, así que no cambia.
 - **Un Business en `gram`** (todos los que existen hoy) lee exactamente el mismo texto que antes, salvo el espacio no separable entre la cifra y "g", que no se ve, y, en "All entries", la etiqueta de costo con barra ("$ 5.000/g", GH-1476). Los localizadores de e2e que dependían de un texto de cantidad cambiado se migran en la misma tarea y ningún elemento se vuelve a poner, visible u oculto, para satisfacerlos (D-69509906).
-- **Antes de construir**: el detalle de un retiro con líneas de dos Units, la confirmación de eliminación de un retiro y el texto neutro de las demás líneas no tienen dibujo aprobado; cada uno pasa por el dueño antes de construirse (regla de dirección de diseño del 2026-12-03). La redacción de precio y costo por gramo ("x g") es de precios y la toma otra parte de GH-390; la del costo por unidad de una Stock entry ya la entregó GH-1466.
+- **Antes de construir**: el detalle de un retiro con líneas de dos Units, la confirmación de eliminación de un retiro y el texto neutro de las demás líneas no tienen dibujo aprobado; cada uno pasa por el dueño antes de construirse (regla de dirección de diseño del 2026-12-03). Donde un precio nombra una Unit, es la de su Product (`product-unit.md`, "Cómo se escribe un precio con su Unit"); la redacción del costo por unidad de una Stock entry ya la entregó GH-1466.
 
 ## La Unit en las Sale lines leídas
 
