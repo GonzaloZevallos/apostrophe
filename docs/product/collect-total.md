@@ -37,7 +37,7 @@ Antes, Collect parecía disponible sin total y un toque no hacía nada ni explic
 ### Qué hace un toque
 
 - Un toque o Enter sin total no manda nada, ni en ese momento ni cuando llega el total.
-- Tampoco mueve el foco ni la pantalla, no agrega ningún mensaje y conserva todo lo tipeado. Si Collect tenía el foco, lo conserva.
+- Tampoco mueve el foco ni la pantalla, no agrega ningún mensaje y conserva todo lo tipeado. Si Collect tenía el foco, lo conserva, salvo el caso de los Payment methods que está en "Límites conocidos".
 - El mensaje de que falta elegir cómo pagan aparece solo con un toque hecho con total. La línea de "Owes it" sin Customer sigue como la define [owes-it.md](owes-it.md).
 - Mientras se guarda, el botón dice "Saving…" y nunca lleva `aria-disabled`.
 
@@ -57,6 +57,7 @@ Decidido, todavía no construido:
 
 - Una lectura fallida sin nada para corregir sigue mostrando "Getting total…"; nada dice que falló.
 - Una línea rechazada, como la de un Product que ya no está, se explica con la misma oración que una línea sin precio en la fecha.
+- Si el total llega antes que la lista de Payment methods, Collect queda deshabilitado (`disabled`) hasta que la lista llegue, y el navegador puede sacarle el foco. No se pierde nada de lo tipeado ni se manda nada.
 - Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea.
 
 ## Fuera de esta capacidad
