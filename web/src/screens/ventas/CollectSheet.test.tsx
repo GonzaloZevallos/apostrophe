@@ -10,6 +10,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
+import { SALES_TEXT } from '../../copy/sales'
 import { queryClient } from '../../queryClient'
 import type { PricedSale } from '../../sales/pricing'
 import type { DraftChoice } from '../../sales/saleDraft'
@@ -46,6 +47,7 @@ interface HostProps {
   onSaved?: (sale: unknown) => void
   onSavingChange?: (saving: boolean) => void
   onChooseCustomer?: () => void
+  computer?: boolean
 }
 
 /** The harness's draft, which a test drives where the Sheet has no control for it. */
@@ -554,6 +556,98 @@ test('picking another method clears the not-saved text', async () => {
   await screen.findByText(NOT_SAVED)
   await pickMethod(user, 'Transfer')
   expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument()
+})
+
+const ALREADY_SAVED = SALES_TEXT.saleKeyAlreadyUsed
+const submit = () => collect(/^(Collect|Saving)/)
+const usedKey = () => json(409, { code: 'sale.key_already_used' })
+
+describe('on a computer, a save failure shows in the place above Collect', () => {
+  /** The place is what sits right before the button, which on a computer is the form's own child. */
+  const place = () => submit().previousElementSibling as HTMLElement
+  const sizedWords = () => [...place().querySelectorAll<HTMLElement>('[data-sizer]')].map((leaf) => leaf.dataset.sizer)
+  const ALL_WORDS = [OFFLINE, OFFLINE_DETAIL, NOT_SAVED, ALREADY_SAVED]
+
+  async function mountComputer(): Promise<ReturnType<typeof userEvent.setup>> {
+    const user = userEvent.setup()
+    mount({ priced: pricedOf(3000), proposal: 1, computer: true })
+    await ready()
+    expect(submit().parentElement?.tagName).toBe('FORM')
+    return user
+  }
+
+  test('before any failure it holds the three messages as sizers and shows none', async () => {
+    await mountComputer()
+    expect(sizedWords()).toEqual(ALL_WORDS)
+    expect(place()).toHaveTextContent(/^$/)
+    expect(within(place()).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(place()).queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  test.each<[string, Reply, 'status' | 'alert', string]>([
+    ['a network failure', 'rejected', 'status', `${OFFLINE}${OFFLINE_DETAIL}`],
+    ['a server error', () => json(500, {}), 'alert', NOT_SAVED],
+    ['an already saved sale', usedKey, 'alert', ALREADY_SAVED],
+  ])('%s shows its message there alone', async (_name, reply, role, words) => {
+    stubFetch({ reply })
+    const user = await mountComputer()
+    await user.click(submit())
+    await waitFor(() => expect(place().textContent).toBe(words))
+    expect(within(place()).getByRole(role)).toHaveTextContent(words)
+    expect([...within(place()).queryAllByRole('alert'), ...within(place()).queryAllByRole('status')]).toHaveLength(1)
+    expect(sizedWords()).toEqual(ALL_WORDS)
+  })
+
+  test('a new Collect empties it while it saves', async () => {
+    stubFetch({ replies: ['rejected', 'held'] })
+    const user = await mountComputer()
+    await user.click(submit())
+    await screen.findByText(OFFLINE)
+    await user.click(submit())
+    await screen.findByRole('button', { name: 'Saving…' })
+    expect(place()).toHaveTextContent(/^$/)
+    expect(sizedWords()).toEqual(ALL_WORDS)
+    await act(async () => answerSave?.(json(201, { id: 55 })))
+  })
+
+  test('a change of how they pay empties it', async () => {
+    stubFetch({ reply: () => json(500, {}) })
+    const user = await mountComputer()
+    await user.click(submit())
+    await screen.findByText(NOT_SAVED)
+    await pickMethod(user, 'Transfer')
+    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument()
+    expect(place()).toHaveTextContent(/^$/)
+  })
+
+  test("'no longer available' shows under How they pay and leaves it empty", async () => {
+    stubFetch({ reply: () => json(404, { code: 'payment_method.unavailable' }) })
+    const user = await mountComputer()
+    await user.click(submit())
+    expect(await screen.findByText('no longer available')).toBeInTheDocument()
+    expect(place()).toHaveTextContent(/^$/)
+    expect(sizedWords()).toEqual(ALL_WORDS)
+  })
+})
+
+test.each<[string, Reply, 'status' | 'alert', string]>([
+  ['a network failure', 'rejected', 'status', OFFLINE],
+  ['a server error', () => json(500, {}), 'alert', NOT_SAVED],
+  ['an already saved sale', usedKey, 'alert', ALREADY_SAVED],
+])('on a phone, %s shows its message right above the pinned actions, with no place kept', async (_name, reply, role, words) => {
+  stubFetch({ reply })
+  const user = userEvent.setup()
+  mount({ priced: pricedOf(3000), proposal: 1 })
+  await ready()
+  await user.click(collect())
+  await screen.findByText(words)
+  // The button's parent is the pinned actions row, not the form.
+  const actions = submit().parentElement as HTMLElement
+  expect(actions.parentElement?.tagName).toBe('FORM')
+  const message = actions.previousElementSibling as HTMLElement
+  expect(message).toHaveAttribute('role', role)
+  expect(message).toHaveTextContent(words)
+  expect(document.querySelector(`[data-sizer="${NOT_SAVED}"]`)).toBeNull()
 })
 
 test('the method-archived refusal marks the method, reads the list again and sends nothing more above $0', async () => {
