@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, NetworkError, del } from '../../api/client'
 import { invalidateResource } from '../../api/keys'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
+import { reportUnexpected } from '../../errorReports/report'
 import { isGone } from '../../api/refusals'
 import Boton from '../../components/Boton'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -71,6 +72,7 @@ export default function PriceRows({ varietyId, history, currentPriceId, unit, li
       setDeleting(null)
       flash.showNow(VARIETIES_TEXT.precioEliminado)
     } catch (caught) {
+      reportUnexpected(caught)
       setDeleting(null)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'varieties')
