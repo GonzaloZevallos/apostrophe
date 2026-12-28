@@ -197,10 +197,15 @@ En Settings → Your account, un "Sign out" que falla nunca queda en silencio, s
 | Un rechazo o un error del servidor, o una respuesta que el cliente de la API no puede interpretar | "Something went wrong. Try again." (`common:genericError`) debajo de los botones | Ninguno: vale la tabla de "Las fallas que el front atrapa" |
 | Cualquier otro error, inesperado | El mismo mensaje, en el mismo lugar | Uno |
 
+- El mensaje es la caja de aviso ámbar con el Attention icon que la app ya usa para los errores del servidor (`ErrorGenerico`), debajo de "Sign out", en el mismo lugar que el Offline notice (decisión del dueño, Design 1 de GH-1998). Los botones no se mueven cuando aparece.
 - "Sign out" se puede volver a tocar en todos los casos.
 - El aviso se borra al volver a tocar "Sign out" y se descarta al salir de la pantalla. No tiene temporizador ni botón para cerrarlo.
 - Se ve solo el aviso del último intento, nunca el Offline notice y el mensaje genérico juntos.
 - Un cierre de sesión que sale bien funciona como siempre ([accounts.md](accounts.md)).
+
+La pantalla sin ningún aviso:
+
+![Your account en el teléfono](../assets/screens/ConfiguracionCuenta.webp)
 
 ## Límites conocidos
 
