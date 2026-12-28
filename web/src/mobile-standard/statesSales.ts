@@ -300,6 +300,18 @@ const TYPE_NEW_CUSTOMER: readonly WalkStep[] = [
 ]
 const NEW_CUSTOMER_BUTTON = SALES_TEXT.customerSearch.createName(NEW_CUSTOMER_NAME)
 
+/** Collect with its date row open, over a sale with a Product in it: where both date-change states start. */
+const OPEN_COLLECT_DETAILS: readonly WalkStep[] = [
+  ...ADD_GOLDEN_COOKIES,
+  { click: SALES_TEXT.collectShort },
+  { click: SALES_TEXT.dateShippingNoteTitle },
+]
+/** The date change that reads the Products again, with that read held. */
+const DATE_CHANGE: NonNullable<WalkState['refetch']> = {
+  holds: /^\/api\/products$/,
+  steps: [{ fill: { label: common('common:date'), value: DAY_BEFORE_PIN } }],
+}
+
 export const SALES_STATES: readonly WalkState[] = [
   {
     screen: 'NuevaVentaConLinea',
@@ -365,12 +377,18 @@ export const SALES_STATES: readonly WalkState[] = [
     // Collect's Date changed: the Products are read again for it and the row keeps its room while they load.
     screen: 'new-sale/date-change-refetching',
     route: SALE_NEW,
-    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { click: SALES_TEXT.dateShippingNoteTitle }],
+    steps: OPEN_COLLECT_DETAILS,
     visible: SALES_TEXT.dateShippingNoteTitle,
-    refetch: {
-      holds: /^\/api\/products$/,
-      steps: [{ fill: { label: common('common:date'), value: DAY_BEFORE_PIN } }],
-    },
+    refetch: DATE_CHANGE,
+    offendersAs: 'NuevaVenta',
+  },
+  {
+    // The same date change, judged while the read is still held too: Collect waits, reading "Getting total…".
+    screen: 'new-sale/collect-getting-total',
+    route: SALE_NEW,
+    steps: OPEN_COLLECT_DETAILS,
+    visible: SALES_TEXT.dateShippingNoteTitle,
+    refetch: { ...DATE_CHANGE, heldVisible: SALES_TEXT.collectGettingTotal },
     offendersAs: 'NuevaVenta',
   },
   {

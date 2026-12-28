@@ -33,6 +33,7 @@ import Loading from '../../components/Loading'
 import PaymentMethodGlyph from '../../components/PaymentMethodGlyph'
 import Sheet from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { SETTINGS_PAYMENT_METHODS_ARCHIVED } from '../../routes'
 import { useViewport } from '../../shell/useViewport'
 import PaymentMethodForm from './PaymentMethodForm'
@@ -94,8 +95,10 @@ export default function PaymentMethods() {
     else if (caught instanceof ApiError && isGone(caught.code)) {
       refresh()
       setGone(true)
-    } else if (caught instanceof ApiError && caught.code === 'payment_method.in_use') refresh()
-    else setFailure(t('common:genericError'))
+    } else if (caught instanceof ApiError && caught.code === 'payment_method.in_use') {
+      refresh()
+      setFailure(t('common:genericError'))
+    } else setFailure(t('common:genericError'))
   }
 
   async function move(method: PaymentMethodItem, direction: MoveDirection): Promise<void> {
@@ -105,6 +108,7 @@ export default function PaymentMethods() {
       queryClient.setQueryData(paymentMethodsQueryOptions().queryKey, await movePaymentMethod(method.id, direction))
       refresh()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) fail(caught)
       else setFailure(t('paymentMethods:list.moveFailed'))
     } finally {
@@ -121,6 +125,7 @@ export default function PaymentMethods() {
       else await archivePaymentMethod(action.method.id)
       refresh()
     } catch (caught) {
+      reportUnexpected(caught)
       fail(caught)
     } finally {
       setBusy(false)

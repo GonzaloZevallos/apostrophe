@@ -3,7 +3,8 @@
  * footer needs a ledger long enough to scroll). It opens its own priced variety and the customer
  * through the built front, then seeds `sales` owing sales of that variety one after another through
  * the session's own requests (`seedSale`), of 1, 2, ... units. It ends on the card. The caller
- * signs a business up first and picks the customer's name with `uniqueTag`.
+ * signs a business up first and picks the customer's name with `uniqueTag`. It returns the name of
+ * the variety it priced, for a spec that sells it again.
  */
 
 import { VARIETY_NAME_LABEL } from './labels.js'
@@ -16,7 +17,7 @@ import { OWING } from './paymentMethod.js'
 import { seedSale } from './seed.js'
 import { uniqueTag } from './unique.js'
 
-export async function seedLedger(page: Page, customerName: string, sales: number): Promise<void> {
+export async function seedLedger(page: Page, customerName: string, sales: number): Promise<string> {
   const variety = `Rosa ${uniqueTag()}`
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
@@ -46,4 +47,5 @@ export async function seedLedger(page: Page, customerName: string, sales: number
   await page.goto(CUSTOMERS)
   await page.goto(pathTo(CUSTOMER, { id }))
   await expect(page.locator('.cuenta-cliente__fila')).toHaveCount(sales)
+  return variety
 }

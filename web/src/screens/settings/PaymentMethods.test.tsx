@@ -10,6 +10,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
+import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import type { PaymentMethodItem } from '../../api/paymentMethods'
 import { inAppState } from '../../components/inAppState'
@@ -20,6 +21,7 @@ import {
   SETTINGS_PAYMENT_METHODS_ARCHIVED,
 } from '../../routes'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { queryClient } from '../../queryClient'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import PaymentMethods from './PaymentMethods'
 import PaymentMethodsArchived from './PaymentMethodsArchived'
@@ -42,8 +44,12 @@ function json(status: number, body: unknown): Response {
   })
 }
 
+const stackTraceLimit = Error.stackTraceLimit
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  queryClient.clear()
+  Error.stackTraceLimit = stackTraceLimit
 })
 
 interface Server {
@@ -276,6 +282,23 @@ test('a method that vanished meanwhile shows the gone notice and refreshes', asy
   await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
   expect(await screen.findByRole('status')).toBeInTheDocument()
+})
+
+test('a delete refused because the method came into use says it failed and offers Archive', async () => {
+  // With a Session and frames that are not foreign, a report could be sent.
+  queryClient.setQueryData(keys.me(), ME)
+  Error.stackTraceLimit = 0
+  const server = fresh()
+  renderAt(SETTINGS_PAYMENT_METHODS, server)
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete Transfer' }))
+  server.offered[1] = method(2, 'Transfer', 'bank', true)
+  server.refuse = '409:payment_method.in_use'
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
+  expect(await screen.findByRole('button', { name: 'Archive Transfer' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Delete Transfer' })).not.toBeInTheDocument()
+  expect(server.calls).not.toContain('POST /error-reports')
 })
 
 test('the Archived screen restores a method by name', async () => {

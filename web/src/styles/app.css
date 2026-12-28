@@ -6134,6 +6134,14 @@ a.boton--enlace {
     z-index: 30;
   }
 
+  /* A screen with its own button fixed at its foot (the Customer's card): the notices stand above
+   * it too, over the bar, the footer's two paddings and the notice's own gap. Keyed on the card's
+   * marker, not the footer, so a notice does not jump when the Customer loads. An open sheet has
+   * already added its own height, so the rule is off under one. */
+  html:has(.pantalla--pinned-footer):not(:has(.sheet)) .aviso-flotante {
+    bottom: calc(var(--bottom-chrome-height) + var(--alto-boton) + 3 * var(--espacio-md));
+  }
+
   /* A form's main button outside a sheet (`PinnedActions`): fixed, not sticky, which would let go
    * where the form ends. The inset is here, outside the measured row, so the token counts it once. */
   .pinned-actions {

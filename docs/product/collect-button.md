@@ -6,7 +6,7 @@
 
 ## Qué es
 
-La regla sobre qué puede mover el botón Collect, y los campos que están arriba de él, en la **Collect Sheet** de New sale. Qué muestra cada fila, qué dice la etiqueta y cuándo Collect manda la venta lo define `sale-in-progress.md`; este archivo define solo el lugar que ocupan.
+La regla sobre qué puede mover el botón Collect, y los campos que están arriba de él, en la **Collect Sheet** de New sale. Qué muestra cada fila lo define `sale-in-progress.md`; qué dice la etiqueta y cuándo Collect está disponible, `collect-total.md`; este archivo define solo el lugar que ocupan.
 
 El teléfono es el caso principal. La computadora recibe la misma estabilidad y nada más (Phone first). El lugar de los mensajes de un guardado que falla llega primero a la computadora solo por el orden de las partes de GH-2252; las siguientes se ocupan del teléfono.
 
@@ -22,7 +22,7 @@ Todo lo que está arriba de Collect y aparece o desaparece solo porque el total 
 
 ### Fila por fila
 
-- **Total:** tiene un solo alto con la marca de carga (mientras los precios cargan o si su lectura falló), con la cifra y sin ninguna de las dos (una línea sin precio o un envío rechazado). No lleva una reserva propia: el alto lo da la línea de su etiqueta, que está siempre.
+- **Total:** tiene un solo alto con la marca de carga (mientras los precios cargan o si su lectura falló, solo cuando no hay nada que corregir), con la cifra y sin ninguna de las dos (una línea sin precio o un envío rechazado). No lleva una reserva propia: el alto lo da la línea de su etiqueta, que está siempre.
 - **Change:** con algo tipeado en Received y una elección que no es "Owes it", la fila ocupa una línea aunque no haya ninguna cifra de Change. La reserva sale de lo tipeado, nunca de si hay cifra. Con Received en blanco (solo espacios cuenta como en blanco) o con "Owes it" no ocupa lugar. Con la cifra a la vista, "Change" va en el borde izquierdo y la cifra en el derecho.
 - **"Prices updated for {dd/mm}":** su lugar se reserva mientras la fila Date, shipping and note está abierta, o mientras la fecha es distinta de la que tenía la venta al abrir Collect. Alcanza también cuando la oración ocupa más de una línea, y puede quedar vacío, por ejemplo con la fila abierta en la fecha de apertura. Cerrar la fila en la fecha de apertura lo libera. No es la Re-pricing note del glosario.
 - **Marca de carga de la fila Date, shipping and note:** la Collect Sheet no la muestra; la carga se ve en la fila Total. El New sale register conserva la suya y no reserva el lugar del aviso.
@@ -53,7 +53,7 @@ El alto de una línea se pide con la unidad `1lh`, que necesita Safari 16.4 o po
 ## Fuera de esta capacidad (por ahora)
 
 - El lugar de los mensajes de un guardado que falla en el teléfono (partes siguientes de GH-2252).
-- La etiqueta de Collect y cuándo está disponible, que son de `sale-in-progress.md`.
+- La etiqueta de Collect y cuándo está disponible, que son de `collect-total.md`.
 - El aviso global de sin conexión, que es de `offline-notice.md`.
 - Evitar una venta duplicada, que es de `save-key.md`.
 - Un texto o un reintento para una lectura de precios fallida.

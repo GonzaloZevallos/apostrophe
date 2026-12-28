@@ -17,8 +17,8 @@ import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { SALE_NEW, SALES, VARIETIES } from '../src/routes.js'
 import { expect, test, withToastRecorder, type WorkerServer } from './fixtures.js'
-import { expectToast } from './helpers/toast.js'
-import type { Browser, BrowserContext, Page } from '@playwright/test'
+import { expectToast, floatingBoxOf } from './helpers/toast.js'
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { chooseCustomer, chosenCustomerName, closeNewSale, collectButton, confirmDiscard, createCustomerInSale, customerSearchSheet, discardQuestion, fillSaleLine, payInFull, saleBarStatus, saveSale } from './helpers/sale.js'
@@ -102,6 +102,81 @@ test('a sale is recorded from a phone: existing customer, new customer, none', a
   }
 })
 
+/** How many lines the text of `element` takes: its boxes, those that share a height counted once. */
+async function linesOf(element: Locator): Promise<number> {
+  return element.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const boxes = [...range.getClientRects()].filter((box) => box.width > 0).sort((a, b) => a.top - b.top)
+    let lines = 0
+    let lineEnd = -Infinity
+    for (const box of boxes) {
+      if ((box.top + box.bottom) / 2 > lineEnd) lines += 1
+      lineEnd = Math.max(lineEnd, box.bottom)
+    }
+    return lines
+  })
+}
+
+/** What is wrong with how a floating notice stands over the Sheet's Collect, one line each. */
+async function overCollect(page: Page, told: Locator): Promise<string[]> {
+  const notice = await floatingBoxOf(told)
+  const button = await collectButton(page).boundingBox()
+  if (button === null) return ['Collect has no box']
+  const bottom = notice.y + notice.height
+  return bottom > button.y ? [`the notice ends at ${bottom}, below Collect's top at ${button.y}`] : []
+}
+
+test('the offline banner stays off Collect in the New sale Sheet, with the total on one line or wrapped', async ({ page }) => {
+  test.setTimeout(240_000)
+  await signUpWithAVariety(page)
+  const banner = page.getByRole('status').filter({ hasText: "You're offline" })
+  // At $ 500 a gram: a total of four digits and one of nine.
+  const cases = [
+    { width: 320, grams: '10', total: '$ 5.000', lines: 1 },
+    { width: 320, grams: '200000', total: '$ 100.000.000' },
+    { width: 246, grams: '10', total: '$ 5.000' },
+    { width: 246, grams: '200000', total: '$ 100.000.000', lines: 2 },
+  ] as const
+
+  for (const { width, grams, total, ...expected } of cases) {
+    const where = `${total} at ${width} px`
+    await page.setViewportSize({ width, height: HEIGHT_AT[width] })
+    await page.goto(SALE_NEW)
+    await fillSaleLine(page, 1, { variety: 'Jazmín', grams })
+    const status = saleBarStatus(page)
+    await expect(status).toContainText(total)
+    await page.context().setOffline(true)
+    await expect(banner).toBeVisible()
+
+    expect(await overCollect(page, banner), where).toEqual([])
+    // By the text itself: Collect alone makes the bar 56 px, so two lines do not change its height.
+    if ('lines' in expected) {
+      const lines = await linesOf(status)
+      if (expected.lines === 1) expect(lines, where).toBe(1)
+      else expect(lines, where).toBeGreaterThan(1)
+    }
+
+    await page.context().setOffline(false)
+    await expect(banner).toHaveCount(0)
+    // A touched sale asks before the page is left.
+    await closeNewSale(page)
+    await confirmDiscard(page)
+  }
+
+  // The measurement rejects a notice moved onto Collect.
+  await page.goto(SALE_NEW)
+  await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
+  await page.context().setOffline(true)
+  await expect(banner).toBeVisible()
+  await banner.evaluate((element) => {
+    let layer: HTMLElement | null = element as HTMLElement
+    while (layer !== null && getComputedStyle(layer).position !== 'fixed') layer = layer.parentElement
+    if (layer !== null) layer.style.bottom = '0px'
+  })
+  expect(await overCollect(page, banner)).toEqual([expect.stringMatching(/^the notice ends at [\d.]+, below Collect's top at [\d.]+$/)])
+  await page.context().setOffline(false)
+})
 
 /** The screen's real content is up, and nothing on it is loading any more. */
 async function settled(page: Page): Promise<void> {
