@@ -45,16 +45,6 @@ const PENDING_CUSTOMERS_AND_SHARED = {
   '/src/api/businessLogo.ts': 2,
 }
 
-const PENDING_SETTINGS_ACCESS_AND_BUSINESS = {
-  '/src/screens/settings/AccountGroup.tsx': 1,
-  '/src/screens/settings/BusinessGroup.tsx': 3,
-  '/src/screens/settings/CatalogMessageForm.tsx': 1,
-  '/src/screens/settings/CurrencyAndDecimals.tsx': 1,
-  '/src/screens/settings/IntegrationsGroup.tsx': 2,
-  '/src/screens/settings/InvitePartner.tsx': 1,
-  '/src/screens/settings/PricingGroup.tsx': 1,
-}
-
 const PENDING_SETTINGS_LISTS = {
   '/src/screens/settings/CustomerTypeForm.tsx': 1,
   '/src/screens/settings/CustomerTypes.tsx': 1,
@@ -104,7 +94,6 @@ const LISTS: CatchLists = {
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
     PENDING_CUSTOMERS_AND_SHARED,
-    PENDING_SETTINGS_ACCESS_AND_BUSINESS,
     PENDING_SETTINGS_LISTS,
     PENDING_PRODUCTS,
     PENDING_STOCK,

@@ -14,11 +14,21 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
-import { SETTINGS_TEXT } from '../../copy/settings'
+import { STEP_SECOND_USER } from '../../copy/inicio'
+import { GENERIC_REFUSAL_MESSAGE, SETTINGS_TEXT } from '../../copy/settings'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { queryClient } from '../../queryClient'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import AccountGroup from './AccountGroup'
+import BusinessGroup from './BusinessGroup'
+import CatalogMessageForm from './CatalogMessageForm'
+import CurrencyAndDecimals from './CurrencyAndDecimals'
+import IntegrationsGroup from './IntegrationsGroup'
+import InvitePartner from './InvitePartner'
+import PricingGroup from './PricingGroup'
+
+// A second shipped language, so the language control is drawn (`BusinessGroup.offList.test.tsx`).
+vi.mock('../../copy/readers/shippedLanguages', () => ({ SHIPPED_LANGUAGE_TAGS: ['en', 'de'] }))
 
 const GENERIC_ERROR = 'Something went wrong. Try again.'
 
@@ -60,6 +70,22 @@ type Write = () => Promise<Response>
 const answersNothing: Write = () => Promise.resolve(undefined as unknown as Response)
 const offline: Write = () => Promise.reject(new TypeError('Failed to fetch'))
 
+/** What each screen reads before the person can act. */
+const READS: Record<string, unknown> = {
+  '/business': { name: 'La Huerta', language: 'en', selectable_languages: ['en', 'de'] },
+  '/pinned-catalog': {
+    token_saved_on: '2026-08-12',
+    own_chat: '123456789',
+    channel_chat: '@mi_canal',
+    can_publish: true,
+    publish_blocked_by: null,
+    status: null,
+  },
+  '/catalog': { text: null, header: 'Catalog', footer: '', products: [] },
+  '/pricing-settings': { is_bulk_pricing: true, is_vip_customers: false },
+  '/api/customer-types': [],
+}
+
 /** Renders `screenUnderTest`; every write gets `write`, the failure under test. */
 function renderScreen(screenUnderTest: ReactElement, write: Write): void {
   vi.stubGlobal(
@@ -67,7 +93,7 @@ function renderScreen(screenUnderTest: ReactElement, write: Write): void {
     vi.fn((url: string, init?: RequestInit) => {
       if (url === '/error-reports') return Promise.resolve(new Response(null, { status: 204 }))
       if ((init?.method ?? 'GET') !== 'GET') return write()
-      return Promise.resolve(jsonResponse(200, {}))
+      return Promise.resolve(jsonResponse(200, READS[url] ?? {}))
     }),
   )
   render(
@@ -102,6 +128,74 @@ test('a Sign out that fails unexpectedly shows the generic error, sends one repo
   expect(button).toBeEnabled()
   await waitFor(() => expect(reportedKinds()).toEqual(['TypeError']))
 })
+
+async function tap(name: string, role: 'button' | 'radio' = 'button'): Promise<void> {
+  await userEvent.click(await screen.findByRole(role, { name }))
+}
+
+/** One action per catch of the other six files; the rename goes through two of them. */
+const actions: { action: string; screenUnderTest: ReactElement; act: () => Promise<void>; message: string }[] = [
+  {
+    action: 'renaming the business',
+    screenUnderTest: <BusinessGroup />,
+    act: () => tap(COMMON_TEXT.save),
+    message: GENERIC_ERROR,
+  },
+  {
+    action: 'choosing a language',
+    screenUnderTest: <BusinessGroup />,
+    act: () => tap('Deutsch', 'radio'),
+    message: GENERIC_ERROR,
+  },
+  {
+    action: 'finding the own chat',
+    screenUnderTest: <IntegrationsGroup />,
+    act: () => tap(SETTINGS_TEXT.findMyChat),
+    message: GENERIC_REFUSAL_MESSAGE,
+  },
+  {
+    action: 'testing the integration',
+    screenUnderTest: <IntegrationsGroup />,
+    act: () => tap(SETTINGS_TEXT.testIt),
+    message: GENERIC_REFUSAL_MESSAGE,
+  },
+  {
+    action: 'saving the catalog message',
+    screenUnderTest: <CatalogMessageForm onDirtyChange={() => undefined} actions="inline" />,
+    act: () => tap(SETTINGS_TEXT.saveTheMessage),
+    message: GENERIC_ERROR,
+  },
+  {
+    action: 'saving the currency',
+    screenUnderTest: <CurrencyAndDecimals />,
+    act: () => tap(COMMON_TEXT.save),
+    message: GENERIC_ERROR,
+  },
+  {
+    action: 'creating an invitation link',
+    screenUnderTest: <InvitePartner onLinkCreated={() => undefined} />,
+    act: () => tap(STEP_SECOND_USER),
+    message: GENERIC_ERROR,
+  },
+  {
+    action: 'saving the prices',
+    screenUnderTest: <PricingGroup />,
+    act: () => tap(SETTINGS_TEXT.saveThePrices),
+    message: GENERIC_ERROR,
+  },
+]
+
+test.each(actions)(
+  '$action, failing unexpectedly, sends one report and shows what the screen shows for a failure',
+  async ({ screenUnderTest, act, message }) => {
+    renderScreen(screenUnderTest, answersNothing)
+
+    await act()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(reportedKinds()).toEqual(['TypeError'])
+  },
+)
 
 const logoutAnswers: { answer: string; write: Write; reports: string[] }[] = [
   {
