@@ -39,6 +39,7 @@ import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGen
 import GoneNotice from '../../components/GoneNotice'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
+import { reportUnexpected } from '../../errorReports/report'
 import { CATEGORIES_SAVE_AT_ONCE, GENERIC_REFUSAL_MESSAGE, SETTINGS_TEXT } from '../../copy/settings'
 import { COMMON_TEXT } from '../../copy/common'
 
@@ -180,6 +181,7 @@ function Categories({
       setAdding(false)
       flash(SETTINGS_TEXT.categorySaved)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (isRefusal(caught)) setError(GENERIC_REFUSAL_MESSAGE)
       else setError(ERROR_GENERICO_MENSAJE)
@@ -283,6 +285,7 @@ function CategoryRow({
     try {
       onRenamed(await renameCategory(category.id, draft ?? category.name))
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && isGone(caught.code)) {
@@ -303,6 +306,7 @@ function CategoryRow({
       await removeCategory(category.id)
       onRemoved()
     } catch (caught) {
+      reportUnexpected(caught)
       setConfirming(false)
       if (caught instanceof ApiError && resolveOverride(REMOVE_OVERRIDES, caught.code) === 'in-use') {
         setError(CANNOT_REMOVE)
