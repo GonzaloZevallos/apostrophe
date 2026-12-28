@@ -689,7 +689,7 @@ const serverError = (): Promise<Response> => Promise.resolve(jsonResponse(500, {
 const offline = (): Promise<Response> => Promise.reject(new TypeError('Failed to fetch'))
 
 /** The sale in the shell, with the Customer card's two reads already in the cache. */
-function renderInShell(state: unknown, answer: () => Promise<Response>) {
+function renderInShell(state: unknown, answer: () => Promise<Response>, under: string[] = []) {
   const read = vi.fn(answer)
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
@@ -708,13 +708,14 @@ function renderInShell(state: unknown, answer: () => Promise<Response>) {
               children: [
                 { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe /> },
                 { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
+                { path: CUSTOMER, handle: { screen: 'customer' }, element: <span>customer card</span> },
               ],
             },
           ],
         },
       ]),
     ],
-    { initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state }] },
+    { initialEntries: [...under, { pathname: pathTo(SALE_ROUTE, { id: 10 }), state }] },
   )
   render(
     <QueryClientProvider client={client}>
@@ -954,20 +955,16 @@ test('Copy does not drop the pending question', async () => {
   expect(question()).toBeInTheDocument()
 })
 
-test('a read finding the sale gone, opened from the Account, replaces the page with Sales and removes both queries', async () => {
-  const { saved, router } = renderInShell(ACCOUNT, vi.fn(goneAnswer).mockImplementationOnce(loaded))
+test('a read finding the sale gone, opened from the Account, steps back to the card and removes both queries', async () => {
+  const { saved, router } = renderInShell(ACCOUNT, vi.fn(goneAnswer).mockImplementationOnce(loaded), [SALES, CARD])
   await saleTitle()
 
   await tap('Void')
 
   expect(await screen.findByText('That is gone. The list is up to date.')).toBeInTheDocument()
-  expect(screen.getByText('lista de ventas')).toBeInTheDocument()
+  expect(screen.getByText('customer card')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe(CARD)
   expect(saved()).toEqual([false, false])
-
-  // Back does not return to the gone Sale's page.
-  await act(() => router.navigate(-1))
-  expect(screen.getByText('lista de ventas')).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: `Sale #${SALE.number}` })).not.toBeInTheDocument()
 })
 
 /** Goes to Sale 11 and waits for its loaded heading, so that nothing below is absent only because

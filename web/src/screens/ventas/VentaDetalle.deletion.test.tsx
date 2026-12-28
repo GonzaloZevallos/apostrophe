@@ -55,17 +55,20 @@ interface Harness {
   inShell?: boolean
   /** Holds every navigation to Sales, so the Sale's page stays mounted until it resolves. */
   salesLoader?: () => Promise<null>
+  /** A Customer card's path, as the history entry under the Sale. */
+  card?: string
 }
 
-async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader }: Harness = {}) {
+async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader, card }: Harness = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const pages = [
     { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe />, loader: salesLoader },
     { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
+    { path: CUSTOMER, handle: { screen: 'customer' }, element: <span>customer card</span> },
   ]
   const router = createMemoryRouter(
     [flashLayoutRoute(inShell ? [{ element: <Outlet context={ME} />, children: [{ element: <Shell />, children: pages }] }] : pages)],
-    { initialEntries: [{ pathname: SALE_10, state }] },
+    { initialEntries: [...(card === undefined ? [] : [card]), { pathname: SALE_10, state }] },
   )
   render(
     <StrictMode>
@@ -177,14 +180,17 @@ test.each<[string, Ending, string]>([
 })
 
 test('gone on the page that started it, opened from the Account: the gone notice, and the Customer card is forgotten', async () => {
-  const app = await openSale({ ...FROM_ACCOUNT, from: pathTo(CUSTOMER, { id: 7 }) })
+  const card = pathTo(CUSTOMER, { id: 7 })
+  const app = await openSale({ ...FROM_ACCOUNT, from: card }, { card })
   const cached = [keys.customer('7'), keys.customerAccount('7')]
   cached.forEach((key) => app.queryClient.setQueryData(key, {}))
   const end = await startDeletion('Void')
 
   await end(gone)
 
-  await expectSales(GONE_WORDS, app)
+  expect(await screen.findByText('customer card')).toBeInTheDocument()
+  expect(screen.getByText(GONE_WORDS)).toBeInTheDocument()
+  expect(app.router.state.historyAction).toBe('POP')
   expect(cached.map((key) => app.queryClient.getQueryData(key))).toEqual([undefined, undefined])
 })
 
@@ -358,14 +364,11 @@ test.each<[string, Ending]>([
 
   await end(ending)
 
-  if (ending === deleted) {
-    await expectSales('Sale deleted', app)
-    expect(goneScreenDrawn()).toBe(false)
-  } else {
-    expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
-    expect(arrows()).toEqual(['‹ Sales'])
-    expect(saved()).toEqual([false, false])
-  }
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+  expect(arrows()).toEqual(['‹ Sales'])
+  expect(saved()).toEqual([false, false])
+  if (ending === deleted) expect(screen.getAllByText('Sale deleted')).toHaveLength(1)
 })
 
 test.each<[string, Ending, string]>([
