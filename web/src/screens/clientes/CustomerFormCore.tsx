@@ -25,6 +25,7 @@ import {
 import { invalidateResource } from '../../api/keys'
 import { useIsVipCustomers, usePricingSettingsPending } from '../../api/pricingSettings'
 import { isGone, resolveOverride, type RefusalCode } from '../../api/refusals'
+import { reportUnexpected } from '../../errorReports/report'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import Boton from '../../components/Boton'
 import { LoadingWhile } from '../../components/Loading'
@@ -121,6 +122,7 @@ export default function CustomerFormCore({
       invalidateResource(queryClient, 'customers')
       onSaved(saved)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && caught.status === 401) {
         // The session boundary already cleared the cache and is navigating
         // to Entrar (queryClient.ts's MutationCache.onError); nothing left
