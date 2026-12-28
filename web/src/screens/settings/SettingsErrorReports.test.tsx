@@ -13,11 +13,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
-import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { STEP_SECOND_USER } from '../../copy/inicio'
 import { GENERIC_REFUSAL_MESSAGE, SETTINGS_TEXT } from '../../copy/settings'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { queryClient } from '../../queryClient'
+import { HOME } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import AccountGroup from './AccountGroup'
 import BusinessGroup from './BusinessGroup'
@@ -31,6 +31,7 @@ import PricingGroup from './PricingGroup'
 vi.mock('../../copy/readers/shippedLanguages', () => ({ SHIPPED_LANGUAGE_TAGS: ['en', 'de'] }))
 
 const GENERIC_ERROR = 'Something went wrong. Try again.'
+const OFFLINE_TITLE = "You're offline"
 
 const ME: Me = {
   email: 'vos@lahuerta.com',
@@ -71,19 +72,22 @@ const answersNothing: Write = () => Promise.resolve(undefined as unknown as Resp
 const offline: Write = () => Promise.reject(new TypeError('Failed to fetch'))
 
 /** What each screen reads before the person can act. */
-const READS: Record<string, unknown> = {
-  '/business': { name: 'La Huerta', language: 'en', selectable_languages: ['en', 'de'] },
-  '/pinned-catalog': {
-    token_saved_on: '2026-08-12',
-    own_chat: '123456789',
-    channel_chat: '@mi_canal',
-    can_publish: true,
-    publish_blocked_by: null,
-    status: null,
-  },
-  '/catalog': { text: null, header: 'Catalog', footer: '', products: [] },
-  '/pricing-settings': { is_bulk_pricing: true, is_vip_customers: false },
-  '/api/customer-types': [],
+function readAnswer(url: string): unknown {
+  if (url === '/business') return { name: 'La Huerta', language: 'en', selectable_languages: ['en', 'de'] }
+  if (url === '/pinned-catalog') {
+    return {
+      token_saved_on: '2026-08-12',
+      own_chat: '123456789',
+      channel_chat: '@mi_canal',
+      can_publish: true,
+      publish_blocked_by: null,
+      status: null,
+    }
+  }
+  if (url === '/catalog') return { text: null, header: 'Catalog', footer: '', products: [] }
+  if (url === '/pricing-settings') return { is_bulk_pricing: true, is_vip_customers: false }
+  if (url === '/api/customer-types') return []
+  return {}
 }
 
 /** Renders `screenUnderTest`; every write gets `write`, the failure under test. */
@@ -93,13 +97,13 @@ function renderScreen(screenUnderTest: ReactElement, write: Write): void {
     vi.fn((url: string, init?: RequestInit) => {
       if (url === '/error-reports') return Promise.resolve(new Response(null, { status: 204 }))
       if ((init?.method ?? 'GET') !== 'GET') return write()
-      return Promise.resolve(jsonResponse(200, READS[url] ?? {}))
+      return Promise.resolve(jsonResponse(200, readAnswer(url)))
     }),
   )
   render(
     <QueryClientProvider client={queryClient}>
       <MoneyFormatProvider format={ME.money}>
-        <RouterProvider router={createMemoryRouter([{ path: '/', element: screenUnderTest }])} />
+        <RouterProvider router={createMemoryRouter([{ path: HOME, element: screenUnderTest }])} />
       </MoneyFormatProvider>
     </QueryClientProvider>,
   )
@@ -138,7 +142,7 @@ const actions: { action: string; screenUnderTest: ReactElement; act: () => Promi
   {
     action: 'renaming the business',
     screenUnderTest: <BusinessGroup />,
-    act: () => tap(COMMON_TEXT.save),
+    act: () => tap('Save'),
     message: GENERIC_ERROR,
   },
   {
@@ -168,7 +172,7 @@ const actions: { action: string; screenUnderTest: ReactElement; act: () => Promi
   {
     action: 'saving the currency',
     screenUnderTest: <CurrencyAndDecimals />,
-    act: () => tap(COMMON_TEXT.save),
+    act: () => tap('Save'),
     message: GENERIC_ERROR,
   },
   {
@@ -233,7 +237,7 @@ test('a Sign out with no connection shows the offline notice alone and sends no 
 
   const button = await signOut()
 
-  expect(await screen.findByRole('status')).toHaveTextContent(SIN_CONEXION_MENSAJE)
+  expect(await screen.findByRole('status')).toHaveTextContent(OFFLINE_TITLE)
   expect(screen.queryByText(GENERIC_ERROR)).not.toBeInTheDocument()
   expect(button).toBeEnabled()
   expect(reportedKinds()).toEqual([])
@@ -247,7 +251,7 @@ test('a Sign out answered 401 shows nothing, stays in Settings and sends no repo
   await waitFor(() => expect(button).toBeEnabled())
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  expect(screen.getByText(COMMON_TEXT.yourAccount)).toBeInTheDocument()
+  expect(screen.getByText('Your account')).toBeInTheDocument()
   expect(reportedKinds()).toEqual([])
 })
 
@@ -266,6 +270,6 @@ test('tapping Sign out again clears the earlier notice and shows only the latest
 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   drop(new TypeError('Failed to fetch'))
-  expect(await screen.findByRole('status')).toHaveTextContent(SIN_CONEXION_MENSAJE)
+  expect(await screen.findByRole('status')).toHaveTextContent(OFFLINE_TITLE)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
