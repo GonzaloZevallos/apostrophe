@@ -33,8 +33,14 @@ function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** How `never` and `failed` name a read: a Products read by its date, any other by the end of its path. */
+function readNameOf(url: URL): string {
+  if (url.pathname === '/api/products') return url.searchParams.get('on') ?? ''
+  return url.pathname.split('/').at(-1) ?? ''
+}
+
 /** Answers every read; the Products of `heldDate` wait for `release`, and `answers` says what each date lists.
- * A read named in `never` (a path, or a Products date) never answers; one named in `failed` answers 500. */
+ * A read named in `never` never answers; one named in `failed` answers 500. */
 function fakeFetch(
   answers: Record<string, Variety[]>,
   heldDate: string | null,
@@ -45,7 +51,7 @@ function fakeFetch(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost')
-      const read = url.pathname === '/api/products' ? (url.searchParams.get('on') ?? '') : url.pathname
+      const read = readNameOf(url)
       if (never.includes(read)) return new Promise<Response>(() => undefined)
       if (failed.includes(read)) return Promise.resolve(new Response('{}', { status: 500 }))
       if (url.pathname === '/api/products') {
@@ -255,9 +261,9 @@ describe('lineProblems', () => {
   }
 
   test.each<[string, { never?: string[]; failed?: string[] }, CustomerView]>([
-    ['settings failed', { failed: ['/pricing-settings'] }, NONE],
-    ['Stock held', { never: ['/stock'] }, NONE],
-    ['suggestions held', { never: ['/sales/suggestions'] }, NONE],
+    ['settings failed', { failed: ['pricing-settings'] }, NONE],
+    ['Stock held', { never: ['stock'] }, NONE],
+    ['suggestions held', { never: ['suggestions'] }, NONE],
     ['the Customer type pending', {}, { kind: 'typePending', name: 'Ana' }],
   ])("a missing price is a problem once the date's Products are in, with %s", async (_name, gates, customer) => {
     fakeFetch({ [TODAY]: OFFERED }, null, gates)
