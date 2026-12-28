@@ -639,10 +639,13 @@ test.describe('a Sale opened from its Account row, on a phone', () => {
     await expectToast(page, 'Sale deleted', async () => {
       await question.getByRole('button', { name: 'Yes, void' }).click()
       await expect
-        .poll(async () => {
-          await clock.step(STEP_MS)
-          return (await layer.count()) + (await newSale.count())
-        })
+        .poll(
+          async () => {
+            await clock.step(STEP_MS)
+            return (await layer.count()) + (await newSale.count())
+          },
+          { intervals: [STEP_MS] },
+        )
         .toBe(2)
     })
     const toastBox = await floatingBoxOf(layer)

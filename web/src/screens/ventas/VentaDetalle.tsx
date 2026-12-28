@@ -314,7 +314,7 @@ function VentaDetalleScreen() {
     const { caught } = failed
     if (goneAnswer) {
       // The sale, or the customer just chosen, is gone (a partner deleted
-      // either meanwhile): on the entry, the same gone path a deletion takes above.
+      // either meanwhile): on the entry, it goes to Sales, from an Account too: this is no Void.
       // `refetchType: 'none'`: on the entry, this screen's own Sale query is still
       // mounted for one more tick and would otherwise refetch into a 404 the
       // browser logs on its own (keys.ts). Off it, the list is only left stale.

@@ -139,7 +139,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Whether `words` are drawn at any moment from now on, however briefly. */
+/** Whether a node holding `words` is added from now on, even one removed again. A text changed in
+ * place is not seen. */
 function watchFor(words: string): () => boolean {
   const records: MutationRecord[] = []
   const observer = new MutationObserver((batch) => records.push(...batch))
@@ -189,6 +190,7 @@ test('gone on the page that started it, opened from the Account: the gone notice
   const app = await openSale({ ...FROM_ACCOUNT, from: card }, { card })
   const cached = [keys.customer('7'), keys.customerAccount('7')]
   cached.forEach((key) => app.queryClient.setQueryData(key, {}))
+  const navigate = vi.spyOn(app.router, 'navigate')
   const end = await startDeletion('Void')
 
   await end(gone)
@@ -196,6 +198,7 @@ test('gone on the page that started it, opened from the Account: the gone notice
   expect(await screen.findByText('customer card')).toBeInTheDocument()
   expect(screen.getByText(GONE_WORDS)).toBeInTheDocument()
   expect(app.router.state.historyAction).toBe('POP')
+  expect(navigate.mock.calls.map(([to]) => to)).toEqual([-1])
   expect(cached.map((key) => app.queryClient.getQueryData(key))).toEqual([undefined, undefined])
 })
 

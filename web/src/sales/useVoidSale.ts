@@ -7,12 +7,13 @@
  *
  * The deletion ("El borrado compartido"): one keyed mutation, so it ends even if the seller
  * leaves, and every page of that Sale reads from the mutation cache whether it is running or done:
- * any page of a Sale deleted this way leaves, and only one that saw it running announces it.
- * While it runs, the page holds back a gone answer of its own read.
+ * only a page that saw it running announces it. While it runs, the page holds back a gone answer
+ * of its own read.
  *
- * A page opened from a Customer's Account ("Anular una Sale abierta desde la cuenta") is told to
- * leave only if it sent the deletion and its send record is still open. Any other page of that
- * Sale ends on the gone screen, once its own read is done.
+ * Once it succeeds, a page not opened from a Customer's Account leaves. One opened from an Account
+ * ("Anular una Sale abierta desde la cuenta") is told to leave only if it sent the deletion and its
+ * send record is still open. Any other Account page of that Sale ends on the gone screen, once its
+ * own read is done.
  *
  * Its options do cache work and send the deletion's unexpected error to the error records; what
  * the screen hears goes through the page that is still there.
@@ -139,7 +140,7 @@ export function useVoidSale(
   // The record this instance saw running, with the entry it saw it on, and what it last left for.
   const [seen, setSeen] = useState<{ record: object; entry: string } | null>(null)
   const leftFor = useRef<{ record: object; entry: string } | null>(null)
-  // The record whose gone answer this instance took to Sales itself. State: rendering reads it.
+  // The record whose gone answer this instance acted on itself. State: rendering reads it.
   const [handled, setHandled] = useState<object | null>(null)
   // The record this instance has already read the Sale again for.
   const rereadFor = useRef<object | null>(null)
@@ -230,8 +231,8 @@ export function useVoidSale(
     onDeleted(fromAccount ? { reason, announce, outcome } : { reason, announce })
   })
 
-  // A deletion seen running that found the Sale already gone, and that this instance did not take
-  // to Sales: someone else deleted it first, so the page reads it again to find out.
+  // A deletion seen running that found the Sale already gone, and that this instance did not act
+  // on: someone else deleted it first, so the page reads it again to find out.
   useEffect(() => {
     const ended = mine.find((record) => record.mutation === seen?.record)
     if (ended === undefined || !isGoneAnswer(ended.error)) return

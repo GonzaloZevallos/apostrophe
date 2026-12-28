@@ -25,7 +25,7 @@ function isFollowedRedirect(historyState: unknown): boolean {
   )
 }
 
-/** How long a toast stays when its caller does not say. */
+/** How long a toast stays when its caller does not say, unless it is a failed deletion's. */
 export const DEFAULT_TOAST_MS = 2500
 /** How long the sale-saved toast stays: long enough to reach its Undo. */
 export const SALE_SAVED_TOAST_MS = 5000
