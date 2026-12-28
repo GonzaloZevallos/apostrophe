@@ -7,7 +7,8 @@
  * - opens it and keeps it mounted while it saves; it owns Escape, the system back and any cache work after
  *   a success: this Sheet adds no Escape or popstate listener, and its own Close does nothing while a save
  *   is in flight;
- * - hands it its one `pricing` (the host's single `useNewSalePricing` result) and `nameOf`, and `opened`,
+ * - hands it its one `pricing`, `lineProblems` and `nameOf` (the host's single `useNewSalePricing`
+ *   result), and `opened`,
  *   the `{date, total}` of the moment it opened (`total` is the goods total). The Sheet keeps `opened` as
  *   its snapshot and never prices anything: it calls `collectStateOf`, `collectViewOf` and
  *   `shippingRefusalOf` once per render, and every figure, warning, note, Change and the shipping refusal
@@ -15,7 +16,7 @@
  *
  * The date, the shipping and the note are editable here. A date change re-prices the Sale in progress from
  * that day's prices (the host's pricing reads them), so the Total row, the Collect label and Change show
- * `totals.total` (with shipping) only for a total figure. The warnings (one per unpriced Product, under
+ * `totals.total` (with shipping) only for a total figure. The warnings (one per line problem, under
  * Total and outside the inert block, in an always-mounted status container) and the note come from the same
  * view; the shipping refusal is drawn in the row. A blank shipping is $0.
  *
@@ -106,7 +107,7 @@ import {
   usePaymentMethodOptions,
 } from '../../sales/paymentMethods'
 import { changeFor, paymentChoiceOf, payStateOfEffective, validateSale } from '../../sales/pricing'
-import { collectStateOf, collectViewOf, type NewSalePricing } from '../../sales/newSalePricing'
+import { collectStateOf, collectViewOf, type LineProblem, type NewSalePricing } from '../../sales/newSalePricing'
 import { bodyLinesOf, type SaleBody, saleBodyOf } from '../../sales/saleBody'
 import { effectiveChoice } from '../../sales/saleDraft'
 import { isKeyAlreadyUsed, isMethodUnavailable } from '../../sales/saleRefusal'
@@ -123,6 +124,8 @@ export interface CollectSheetProps {
   draft: SaleDraftApi
   /** The host's single price result: read through `collectStateOf`, never priced here. */
   pricing: NewSalePricing
+  /** The host's known problems of the lines (`useNewSalePricing`), handed to `collectStateOf` as they are. */
+  lineProblems: readonly LineProblem[]
   /** The last-known name of a product, for the warnings. */
   nameOf: (id: number) => string
   /** The date and the goods total (`sale.totals.goods`) of the moment Collect opened: kept as the snapshot. */
@@ -143,6 +146,7 @@ export interface CollectSheetProps {
 export default function CollectSheet({
   draft,
   pricing,
+  lineProblems,
   nameOf,
   opened,
   customerName,
@@ -220,7 +224,7 @@ export default function CollectSheet({
   const { state } = draft
   // The snapshot is the opening's, kept for the Sheet's whole life.
   const [snapshot] = useState(() => opened)
-  const collectState = collectStateOf({ pricing, shipping: state.shipping, format: money.format, nameOf })
+  const collectState = collectStateOf({ pricing, lineProblems, shipping: state.shipping, format: money.format, nameOf })
   const view = collectViewOf({ collectState, snapshot, date: state.date })
   const shippingRefusal = shippingRefusalOf(state.shipping, money.format)
   const total = view.figure.kind === 'total' ? view.figure.total : null
@@ -438,8 +442,10 @@ export default function CollectSheet({
         {/* Always mounted, outside the inert block: a warning stays visible and announced with the row collapsed. */}
         <div role="status" className="cobro__avisos">
           {view.warnings.map((warning) => (
-            <AvisoAmbar key={warning.id} attention className="cobro__aviso">
-              {SALES_TEXT.noPriceOnDate(warning.name, formatDateShort(state.date))}
+            <AvisoAmbar key={`${warning.productId}-${warning.cause}`} attention className="cobro__aviso">
+              {warning.cause === 'quantity'
+                ? SALES_TEXT.lineQuantityRefused(warning.name, warning.refusal)
+                : SALES_TEXT.noPriceOnDate(warning.name, formatDateShort(state.date))}
             </AvisoAmbar>
           ))}
         </div>
