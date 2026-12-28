@@ -22,6 +22,7 @@ import Icono from '../../components/Icono'
 import Loading from '../../components/Loading'
 import Sheet from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import { useViewport } from '../../shell/useViewport'
 import CustomerTypeForm, { type CustomerTypeTarget } from './CustomerTypeForm'
@@ -59,6 +60,7 @@ export default function CustomerTypes() {
       await deleteCustomerType(type.id)
       invalidateResource(queryClient, 'customerTypes')
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (caught instanceof ApiError && caught.code === 'customer_type.in_use') {
         const count = caught.fields['count']
