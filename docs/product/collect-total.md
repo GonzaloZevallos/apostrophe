@@ -18,6 +18,8 @@ Antes, Collect parecía disponible sin total y un toque no hacía nada ni explic
 | fix | la vendedora tiene que corregir algo | se ve no disponible (`aria-disabled`), sin anunciarse ocupado; dice "Collect" | los avisos debajo de Total, o el rechazo del envío en su fila; sin marca de carga en la fila Total ni en el lugar del aviso de precios actualizados |
 | ready | hay un total | como siempre | el total |
 
+El estado lo decide un solo lugar, `collectStateOf` (`web/src/sales/newSalePricing.ts`): primero fix, después ready y, si no, waiting. De ese único resultado salen la etiqueta, la disponibilidad, los avisos, la marca de carga y si la venta se puede mandar, así que lo que se ve y lo que se manda no pueden discrepar.
+
 ## Reglas
 
 ### Qué estado corresponde
@@ -39,11 +41,11 @@ Antes, Collect parecía disponible sin total y un toque no hacía nada ni explic
 - Un toque o Enter sin total no manda nada, ni en ese momento ni cuando llega el total.
 - Tampoco mueve el foco ni la pantalla, no agrega ningún mensaje y conserva todo lo tipeado. Si Collect tenía el foco, lo conserva, salvo el caso de los Payment methods que está en "Límites conocidos".
 - El mensaje de que falta elegir cómo pagan aparece solo con un toque hecho con total. La línea de "Owes it" sin Customer sigue como la define [owes-it.md](owes-it.md).
-- Mientras se guarda, el botón dice "Saving…" y nunca lleva `aria-disabled`.
+- Mientras se guarda, el botón dice "Saving…", anuncia que está ocupado y nunca lleva `aria-disabled`, aunque en ese momento la venta deje de estar en ready.
 
 ### Cómo se ve
 
-- El aspecto de no disponible sale solo del estilo compartido del botón; Collect no tiene ninguno propio.
+- El aspecto de no disponible sale solo del estilo compartido del botón; Collect no tiene ninguno propio. En waiting su contraste es de al menos 4,5 en claro y en oscuro.
 - El botón conserva su ancho, su alto y su lugar dentro de las acciones de la Sheet en los tres estados. En el teléfono conserva además su posición en la pantalla.
 
 ## Pendiente
@@ -55,7 +57,9 @@ Decidido, todavía no construido:
 
 ## Límites conocidos
 
-- Una lectura fallida sin nada para corregir sigue mostrando "Getting total…"; nada dice que falló.
+- Una lectura fallida sin nada para corregir sigue mostrando "Getting total…", quizá sin fin; nada dice que falló. Dentro de Collect se sale eligiendo otra fecha, o volviendo a la que falló, que se lee de nuevo.
+- En el teléfono, Close no destraba una lectura fallida: la fecha se cambia solo dentro de Collect, y la barra de New sale vuelve a ofrecer Collect solo si una nueva lectura sale bien. En la computadora, el New sale register tiene su propia fila Date, shipping and note, y la fecha se puede cambiar ahí.
+- En el teléfono, cerrar Collect con un Shipping charged rechazado deja la venta sin campo de envío y sin Collect, y solo se puede descartar. Hay que corregir el envío antes de Close. En la computadora se corrige en el New sale register.
 - Una línea rechazada, como la de un Product que ya no está, se explica con la misma oración que una línea sin precio en la fecha.
 - Si el total llega antes que la lista de Payment methods, Collect queda deshabilitado (`disabled`) hasta que la lista llegue, y el navegador puede sacarle el foco. No se pierde nada de lo tipeado ni se manda nada.
 - Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea.
@@ -74,3 +78,5 @@ Se comprueban con los tests del Gate; no hay medición de uso en la app. La vara
 1. Veces que Collect parece disponible sin un total: 0.
 2. Estados fix sin una explicación a la vista, también con la fila Date, shipping and note cerrada: 0.
 3. `POST /sales` por un toque o Enter sin total, en ese momento o después: 0. Con un total y un pago válido: exactamente 1.
+
+Los tests de componente comprueban los estados, los toques, el foco y los pedidos. `web/e2e/collectStates.spec.ts` mide en un navegador, a 390 y a 1280 px de ancho, el tamaño del botón y su lugar en las acciones en los tres estados y el contraste de waiting en los dos temas. La posición en la pantalla la compara solo en el teléfono, de ready a waiting y de vuelta a ready; en fix la mide el test de [collect-button.md](collect-button.md).
