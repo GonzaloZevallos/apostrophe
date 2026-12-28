@@ -49,6 +49,17 @@ test.each([
   expect(revealTarget(ENTRY)).toEqual({ row: { top: 500, bottom: 550 }, band: { top, bottom } })
 })
 
+test('a notice raised over a tall footer narrows the bottom of the band, though it sits above the viewport\'s middle', () => {
+  // A phone on its side (667x375): the footer and the bar leave 0 to 209, and the toast floats at 145.
+  vi.stubGlobal('innerHeight', 375)
+  document.body.innerHTML =
+    CARD +
+    '<p class="ficha-cliente__pie" data-box="209 289"></p><p class="bar-inferior" data-box="289 375"></p>' +
+    notice('145 197')
+
+  expect(revealTarget(ENTRY)?.band).toEqual({ top: 0, bottom: 145 })
+})
+
 test.each([
   ['an inert copy', `<div inert>${CARD.replace('500 550', '0 50')}</div>${CARD}`],
   ['a hidden copy', `<div aria-hidden="true">${CARD.replace('500 550', '0 50')}</div>${CARD}`],
