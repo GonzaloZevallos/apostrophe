@@ -170,6 +170,7 @@ describe('with every read already cached', () => {
         const source = useNewSalePricing({ state, customer: NONE })
         const collect = collectStateOf({
           pricing: source.pricing,
+          lineProblems: source.lineProblems,
           shipping: state.shipping,
           format: { symbol: '$', decimals: 0 },
           nameOf: source.nameOf,
