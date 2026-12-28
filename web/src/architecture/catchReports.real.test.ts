@@ -59,12 +59,8 @@ const PENDING_PRODUCTS = {
   '/src/screens/varieties/PriceForm.tsx': 1,
   '/src/screens/varieties/CatalogAttributesForm.tsx': 1,
   '/src/screens/varieties/ThresholdForm.tsx': 1,
-  '/src/screens/varieties/useRestore.tsx': 1,
   '/src/screens/varieties/VarietyThresholdSection.tsx': 1,
   '/src/screens/varieties/PriceRows.tsx': 1,
-  '/src/screens/varieties/VarietyNameForm.tsx': 1,
-  '/src/screens/varieties/RenameForm.tsx': 1,
-  '/src/screens/varieties/VarietyRemoval.tsx': 1,
 }
 
 const PENDING_STOCK = {
