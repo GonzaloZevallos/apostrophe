@@ -8,6 +8,7 @@
 - Cuando abro la página de un Product en el celular para ver a cuánto lo vendo hoy, quiero que el List price diga qué compra ese monto (una unidad, un kilo, un gramo), para pasar o confirmar el precio sin tener que deducir la Unit ni leer una equivocada.
 - Cuando reviso cuánto me costó una Stock entry de un Product, o estoy por eliminar uno de sus precios, quiero que el monto nombre la Unit en la que vendo ese Product, para confiar en la cifra y decidir si elimino sin traducirla de gramos en la cabeza.
 - Cuando miro el precio de un Product mientras configuro mi Business o registro una Sale, quiero que nunca nombre una Unit en la que ese Product no se vende, para confiar en la cifra y cobrarla sin dudar.
+- Cuando leo un precio en la app, venda lo que venda y lo mida como lo mida, quiero que su Unit sea la propia de ese Product, para confiar en el precio y no leer nunca "per gram" ni "x g" al lado de algo que se vende por unidad, por litro o de cualquier otra forma. (Las pantallas ya lo cumplen; lo sostiene en el tiempo la prueba de "La prueba que lo cuida".)
 
 # Unit de un Product
 
@@ -129,7 +130,7 @@ El formulario "New price" de un Product existente lee el Bulk minimum en la Unit
 
 ## Cómo se escribe un precio con su Unit
 
-Un precio se escribe con la Unit propia de su Product. Los montos son ejemplos: cada uno sigue el Money format del Business.
+Un precio se escribe con la Unit propia de su Product, nunca con una fija. Los montos son ejemplos: cada uno sigue el Money format del Business.
 
 | Lugar | `gram` | `unit` | Unit que falta o es desconocida |
 |---|---|---|---|
@@ -202,6 +203,19 @@ Las funciones comparten un único chequeo de la Unit (`isUnit`). Ningún otro ar
 
 ![Products en el teléfono](../assets/screens/Productos.webp)
 
+### La prueba que lo cuida
+
+La regla está escrita en `DESIGN_STANDARDS.md`, "Visual bar", y la comprueba en el **Gate** `web/src/architecture/fixedPriceUnit.test.ts`. Los textos viejos que fijaban el gramo (`perGram`, `pricePerGram` y `returnsTo` de `COMMON_TEXT`, y `elGramo` de `VARIETIES_TEXT`) ya no existen en el código de producción; quedan solo en el registro de textos originales (`en.baseline.json`) y en su mapeo (`baselineKeys/products.json`).
+
+La prueba falla cuando:
+
+- un texto en inglés del Copy module fija una Unit en un precio, sin importar mayúsculas: " x " seguido de una de las siete abreviaturas como palabra entera, o "per " seguido del nombre de una de las siete Units ("per kilogram" incluido);
+- un archivo de producción que no es `priceWithUnit.ts` lee una de las seis claves de la tabla de arriba;
+- `priceWithUnit.ts` deja de leer una de las seis claves;
+- su única excepción, `PRICE_PER_GRAM_HELP` (la ayuda "Per gram, in whole pesos" del formulario de precio en `gram`), ya no coincide con nada.
+
+Un texto que toma la Unit de un marcador pasa, como `{{amount}} x {{unitAbbr}}` o `Price per {{name}}`. La prueba lee los valores de `web/src/copy/locales/en/*.json` y los textos literales de los archivos de `web/src/copy/` que no son pruebas. No lee comentarios, `en.baseline.json`, los mapeos de `baselineKeys` ni `en-XA`.
+
 ## Página del Product
 
 Debajo del nombre y arriba del bloque de estado se lee "Sold by: {unitName}", como texto que no se toca. También se ve en un Product archivado, que no tiene lápiz ni formulario. Si la Unit falta o no es una de las siete, la línea no se dibuja.
@@ -236,7 +250,7 @@ Criterios de éxito, que se comprueban con las pruebas:
 16. En la lista, un Product en `gram` se lee igual que antes, carácter por carácter ("$ 1.000 x g").
 17. El nombre accesible de la fila de la lista dice el mismo precio y la misma Unit que se ven.
 18. En el Onboarding, la línea del precio guardado se lee en la Unit del Product: "$ 1.000 x u" en `unit`, "$ 1.000 x g" en `gram`, igual que antes, y "$ 1.000" con una Unit que falta o es desconocida. La prueba del paso 1 (`VarietyStep.test.tsx`) cubre los cuatro casos con el texto exacto.
-19. New sale muestra el monto solo para todo Product, y ningún archivo de producción lee `COMMON_TEXT.perGram`.
+19. New sale muestra el monto solo para todo Product, y el texto fijo `COMMON_TEXT.perGram` ya no existe en el código de producción.
 20. `catalogRow` sigue la misma regla en la línea de precio y en el nombre accesible, con y sin Bulk price; su prueba cubre `unit`, `gram`, una Unit desconocida y una que falta.
 21. Escribir la Unit de un precio no cambia ningún monto, total, redondeo ni Pricing rule.
 22. En las siete Units, el aviso antes de eliminar un precio nombra la Unit del Product con su abreviatura, y el costo de una Stock entry en "Stock and entries" nombra la de su movimiento con su palabra; "g" o "gram" aparece solo en `gram`. Las pruebas de `returnNotice` y `savedCost` cubren las siete y una Unit desconocida, las de `deleteNotice` cubren `unit`, `gram` y una Unit desconocida, las de `VarietyStockSection` cubren `unit` y `gram`, y la de `PriceHistory` lee el aviso con "x u" en la confirmación.
@@ -249,6 +263,8 @@ Criterios de éxito, que se comprueban con las pruebas:
 29. En la página de un Product, activo o archivado, el precio del bloque de estado dice la Unit del Product aunque la fila de Stock traiga otra, y la cifra de Stock conserva la de su fila.
 30. En el bloque de estado, un Product en `gram` se lee "$ 1.000 x g", como antes, y con una Unit que falta o es desconocida se ve el monto solo, nunca "x g".
 31. En el bloque de estado, el precio y su Unit quedan en una misma línea.
+32. Un texto en inglés del Copy module que fija la Unit de un precio, en cualquiera de las siete, no pasa el Gate. `fixedPriceUnit.test.ts` pasa sobre los archivos reales y falla sobre sus muestras malas; su única excepción es `PRICE_PER_GRAM_HELP`, y falla si esa excepción deja de coincidir con algo.
+33. Sacar los textos viejos que fijaban el gramo no cambia ningún texto que ve quien vende, nombres accesibles incluidos, ni ninguna fila de `en.baseline.json`.
 
 ## Límites conocidos
 
@@ -264,3 +280,4 @@ Criterios de éxito, que se comprueban con las pruebas:
 - El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio, el costo de una Stock entry y la etiqueta "Price per kilo" de Today's prices.
 - El rechazo por un Bulk minimum guardado no dice qué precio lo causa, y con Bulk price desactivado ese mínimo no se ve en la lista de precios.
 - En "Edit product", el Mobile check recorre solo el formulario con la Unit bloqueada. El área táctil de las siete opciones la mide el e2e del teléfono en los dos formularios.
+- La prueba de la Unit fija cubre solo los textos en inglés del Copy module y quién lee las seis claves de precio con Unit. No revisa la forma con barra ("$ 5.000/g"), las cantidades ni textos de otras fuentes.

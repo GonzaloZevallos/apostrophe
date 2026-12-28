@@ -2,7 +2,8 @@
  * The keyed baseline check. When a copy text moves to a locale key, its entry of
  * `src/copy/en.baseline.json` stays and a mapping in `src/copy/baselineKeys/<ns>.json` says
  * where it went: `{ "<baseline source>": { "key": "ns:path", "params"?: ["name", …], "fill"?: {"name": "text"} } }`.
- * `fill` is for a fragment (a baseline entry with no args) whose key holds placeholders.
+ * `fill` names placeholders of the key that no argument gives: those of a fragment (a baseline
+ * entry with no args), or, on an entry with args, those `params` does not hold.
  *
  * - Every `(source, args)` row of a mapped source renders `args[i]` into `params[i]` and must
  *   equal its baseline `text` in `en` (`mappingProblems`).
@@ -24,8 +25,9 @@ import { collectEntries, renderEntry, type Entry, type Modules } from './baselin
 export interface Mapping {
   key: string
   params?: string[]
-  /** The placeholders of a fragment (a baseline text with no args): name to the text it is
-   * filled with, so `Back to ` is proved equal to `Back to {{parent}}` filled with an empty text. */
+  /** Placeholders no argument gives: name to the text it is filled with, so `Back to ` is proved
+   * equal to `Back to {{parent}}` filled with an empty text. It may accompany `params` and never
+   * repeats one of them; a row with empty args takes it without `params`. */
   fill?: Record<string, string>
 }
 
@@ -108,21 +110,23 @@ export function mappedRows(files: readonly MappingFile[], committed: readonly En
         else if (unknown.length === 0) entries.forEach((entry, index) => rows.push({ source, index, key, args: fill ?? {}, text: entry.text }))
         continue
       }
-      if (fill !== undefined) {
-        problems.push(`${source}: fill on a key with args`)
-        continue
-      }
       const names = params ?? []
-      const unknown = names.filter((name) => PLACEHOLDERS[name] === undefined)
-      for (const name of unknown) problems.push(`${source}: the param ${name} is not in PLACEHOLDERS`)
-      if (unknown.length > 0) continue
+      const found = problems.length
+      for (const name of names) {
+        if (PLACEHOLDERS[name] === undefined) problems.push(`${source}: the param ${name} is not in PLACEHOLDERS`)
+      }
+      for (const name of Object.keys(fill ?? {})) {
+        if (PLACEHOLDERS[name] === undefined) problems.push(`${source}: the fill ${name} is not in PLACEHOLDERS`)
+        if (names.includes(name)) problems.push(`${source}: the fill ${name} is also a param`)
+      }
+      if (problems.length > found) continue
       entries.forEach((entry, index) => {
         const values = entry.args ?? []
         if (values.length !== names.length) {
           problems.push(`${source} row ${index}: ${values.length} args against ${names.length} params`)
           return
         }
-        const args: Record<string, string | number> = {}
+        const args: Record<string, string | number> = { ...fill }
         for (const [position, value] of values.entries()) {
           const name = names[position] ?? ''
           if (typeof value !== 'string' && typeof value !== 'number') {

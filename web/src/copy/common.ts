@@ -43,14 +43,12 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
 ]
 export const LONG_REFUSALS: readonly string[] = []
 
-const { money: M, date: D } = FIXTURE
+const { date: D } = FIXTURE
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
 export const BASELINE_ARGS = baselineArgs<typeof Self>()({
-  'COMMON_TEXT.pricePerGram': [[M]],
   'COMMON_TEXT.collectFrom': [['Ana']],
   'COMMON_TEXT.todayWith': [[D]],
-  'COMMON_TEXT.returnsTo': [[M, D]],
   'COMMON_TEXT.noPriceBefore': [[D]],
   'COMMON_TEXT.backArrow': [['Customers']],
   soldZero: [[]],
@@ -58,9 +56,9 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
 
 /**
  * Every text a person reads in this area that is not a named message above, by key.
- * Each entry is `@deprecated`: read the `common:` key of the same name instead (`backTo`,
- * `soldSuffix` and `perGram` are fragments: `common:backTo`, `common:gramsSold` and
- * `common:pricePerGram` take the part the caller used to concatenate).
+ * Each entry is `@deprecated`: read the `common:` key of the same name instead (`backTo` and
+ * `soldSuffix` are fragments: `common:backTo` and `common:gramsSold` take the part the caller
+ * used to concatenate).
  */
 export const COMMON_TEXT = {
   /** @deprecated read `common:flowerPurchases` */
@@ -147,8 +145,6 @@ export const COMMON_TEXT = {
   noKeepEntering: 'No, keep entering',
   /** @deprecated read `common:allEntries` */
   allEntries: 'All entries',
-  /** @deprecated read `common:pricePerGram` with `{ amount }` */
-  perGram: ' x g',
   /** @deprecated read `common:edit` */
   edit: 'Edit',
   /** @deprecated read `common:yesDelete` */
@@ -167,8 +163,6 @@ export const COMMON_TEXT = {
   note: 'Note',
   /** @deprecated read `common:takeFromStock` */
   takeFromStock: 'Take from stock',
-  /** @deprecated read `common:pricePerGram` */
-  pricePerGram: (amount: string | number) => `${amount} x g`,
   /** @deprecated read `common:customers` */
   customers: 'Customers',
   /** @deprecated read `common:recordPayment` */
@@ -269,8 +263,6 @@ export const COMMON_TEXT = {
   week: 'Week',
   /** @deprecated read `common:month` */
   month: 'Month',
-  /** @deprecated read `common:returnsTo` */
-  returnsTo: (amount: string | number, date: string | number) => `Back to ${amount} x g from ${date}`,
   /** @deprecated read `common:noPriceBefore` */
   noPriceBefore: (date: string | number) => `There will be no price before ${date}`,
   /** @deprecated read `common:cancel` */
