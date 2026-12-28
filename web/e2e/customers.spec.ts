@@ -24,9 +24,6 @@ import { expectToast, floatingBoxOf } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { chosenCustomerName, createCustomerInSale, customerNewSaleLink, expectNewSaleOpen, expectSaleReadyToSend, fillSaleLine, leaveOwing, openNewSale, saveSale, saveSaleButton } from './helpers/sale.js'
-import { rowProblems, saleRow } from './helpers/accountRow.js'
-import { installPageClock, STEP_MS } from './helpers/clock.js'
-import { pausedSave } from './helpers/pausedSave.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
@@ -559,6 +556,9 @@ test('at 320 with large text the message stays on one line and ends in an ellips
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
+import { rowProblems, saleRow } from './helpers/accountRow.js'
+import { installPageClock, STEP_MS } from './helpers/clock.js'
+import { pausedSave } from './helpers/pausedSave.js'
 
 /** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
  * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
