@@ -80,3 +80,5 @@ Se comprueban con los tests del Gate; no hay medición de uso en la app. La vara
 3. `POST /sales` por un toque o Enter sin total, en ese momento o después: 0. Con un total y un pago válido: exactamente 1.
 
 Los tests de componente comprueban los estados, los toques, el foco y los pedidos. `web/e2e/collectStates.spec.ts` mide en un navegador, a 390 y a 1280 px de ancho, el tamaño del botón y su lugar en las acciones en los tres estados y el contraste de waiting en los dos temas. La posición en la pantalla la compara solo en el teléfono, de ready a waiting y de vuelta a ready; en fix la mide el test de [collect-button.md](collect-button.md).
+
+`web/e2e/collectGettingTotal.spec.ts` retiene la lectura de los Products de la fecha nueva y comprueba, en los dos temas y a 246, 320, 390 y 1280 px de ancho, que "Getting total…" entra en una sola línea sin cortarse, con `aria-disabled` y `aria-busy`, y que al llegar la lectura el botón dice el total. Sus capturas están en `docs/evidence/GH-2179/`. El Mobile check recorre el estado `new-sale/collect-getting-total` y lo juzga con la lectura todavía retenida y otra vez al soltarla.
