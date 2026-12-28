@@ -26,6 +26,7 @@ import { GRAMS_HELP } from '../../copy/sales'
 import { LIMITS, SAMPLES } from '../../copy/limits'
 import { saleJustSaved } from '../../components/feedback'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import { CUSTOMERS, pathTo, SALE, SALE_NEW, SALES } from '../../routes'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import NuevaVenta from './NuevaVenta'
@@ -102,7 +103,7 @@ test.each(VIEWPORTS)("Ventas: a list of sales passes the rule with its rows kept
 })
 
 function renderDetalle(state?: unknown) {
-  const router = createMemoryRouter([{ path: SALE, element: <VentaDetalle /> }], {
+  const router = createMemoryRouter([flashLayoutRoute([{ path: SALE, element: <VentaDetalle /> }])], {
     initialEntries: [{ pathname: pathTo(SALE, { id: 10 }), state }],
   })
   return render(

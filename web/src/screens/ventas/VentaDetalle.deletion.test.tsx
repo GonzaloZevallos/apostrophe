@@ -12,6 +12,7 @@ import type { Me } from '../../api/me'
 import { readFeedback, saleJustSaved } from '../../components/feedback'
 import Notice from '../../components/Notice'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { keys } from '../../api/keys'
@@ -63,7 +64,7 @@ async function openSale(state: unknown = saleJustSaved(), { inShell = false, sal
     { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
   ]
   const router = createMemoryRouter(
-    inShell ? [{ element: <Outlet context={ME} />, children: [{ element: <Shell />, children: pages }] }] : pages,
+    [flashLayoutRoute(inShell ? [{ element: <Outlet context={ME} />, children: [{ element: <Shell />, children: pages }] }] : pages)],
     { initialEntries: [{ pathname: SALE_10, state }] },
   )
   render(

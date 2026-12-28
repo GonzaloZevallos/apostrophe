@@ -25,6 +25,7 @@ import type { Me } from '../../api/me'
 import Notice from '../../components/Notice'
 import { readFeedback, saleJustSaved } from '../../components/feedback'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import VentaDetalle from './VentaDetalle'
 import { formatWeekdayDay } from '../../format/dates'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -63,8 +64,10 @@ function renderDetalle(initialState?: unknown) {
   // history entry (ADR-0027) and its depth is read from the router's own state.
   const router = createMemoryRouter(
     [
-      { path: SALES, element: <VentasProbe /> },
-      { path: SALE_ROUTE, element: <VentaDetalle /> },
+      flashLayoutRoute([
+        { path: SALES, element: <VentasProbe /> },
+        { path: SALE_ROUTE, element: <VentaDetalle /> },
+      ]),
     ],
     { initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state: initialState }] },
   )
@@ -696,18 +699,20 @@ function renderInShell(state: unknown, answer: () => Promise<Response>) {
   for (const key of CARD_KEYS) client.setQueryData(key, { saved: true })
   const router = createMemoryRouter(
     [
-      {
-        element: <Outlet context={ME} />,
-        children: [
-          {
-            element: <Shell />,
-            children: [
-              { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe /> },
-              { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
-            ],
-          },
-        ],
-      },
+      flashLayoutRoute([
+        {
+          element: <Outlet context={ME} />,
+          children: [
+            {
+              element: <Shell />,
+              children: [
+                { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe /> },
+                { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
+              ],
+            },
+          ],
+        },
+      ]),
     ],
     { initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state }] },
   )
