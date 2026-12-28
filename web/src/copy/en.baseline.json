@@ -636,6 +636,7 @@
   {"source":"sales.ts:SALES_TEXT.assignCustomer","args":null,"text":"Assign customer"},
   {"source":"sales.ts:SALES_TEXT.cannotRecover","args":null,"text":"You won't be able to get back what you entered."},
   {"source":"sales.ts:SALES_TEXT.changeLabel","args":null,"text":"Change"},
+  {"source":"sales.ts:SALES_TEXT.collectGettingTotal","args":null,"text":"Getting total…"},
   {"source":"sales.ts:SALES_TEXT.createCustomer","args":null,"text":"Create customer"},
   {"source":"sales.ts:SALES_TEXT.customerAssigned","args":null,"text":"Customer assigned"},
   {"source":"sales.ts:SALES_TEXT.customerSearch.close","args":null,"text":"Close"},
