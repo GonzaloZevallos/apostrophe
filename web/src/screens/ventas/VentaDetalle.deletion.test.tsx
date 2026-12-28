@@ -1,11 +1,11 @@
 /** The Sale page's shared deletion (`sale-detail.md`, "El borrado compartido"), at the screen seam:
  * Testing Library, `fetch` faked, the responses whose order matters held until the test ends them. */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode } from 'react'
-import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router'
+import { StrictMode, type ReactElement } from 'react'
+import { createMemoryRouter, Outlet, RouterProvider, useLocation, useParams } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SALE from '../../api/fixtures/sale-detail.json'
 import type { Me } from '../../api/me'
@@ -57,14 +57,16 @@ interface Harness {
   salesLoader?: () => Promise<null>
   /** A Customer card's path, as the history entry under the Sale. */
   card?: string
+  /** What the Customer route draws. */
+  cardPage?: ReactElement
 }
 
-async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader, card }: Harness = {}) {
+async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader, card, cardPage = <span>customer card</span> }: Harness = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const pages = [
     { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe />, loader: salesLoader },
     { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
-    { path: CUSTOMER, handle: { screen: 'customer' }, element: <span>customer card</span> },
+    { path: CUSTOMER, handle: { screen: 'customer' }, element: cardPage },
   ]
   const router = createMemoryRouter(
     [flashLayoutRoute(inShell ? [{ element: <Outlet context={ME} />, children: [{ element: <Shell />, children: pages }] }] : pages)],
@@ -137,16 +139,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Whether the gone screen is drawn at any moment from now on, however briefly. */
-function watchForGoneScreen(): () => boolean {
+/** Whether `words` are drawn at any moment from now on, however briefly. */
+function watchFor(words: string): () => boolean {
   const records: MutationRecord[] = []
   const observer = new MutationObserver((batch) => records.push(...batch))
   observer.observe(document.body, { childList: true, subtree: true })
   return () =>
     [...records, ...observer.takeRecords()].some((record) =>
-      [...record.addedNodes].some((node) => node.textContent?.includes('Back to Sales')),
+      [...record.addedNodes].some((node) => node.textContent?.includes(words)),
     )
 }
+
+/** Whether the gone screen is drawn at any moment from now on, however briefly. */
+const watchForGoneScreen = () => watchFor('Back to Sales')
 
 async function expectSales(words: string, { router }: App): Promise<void> {
   expect(await screen.findByText('sales list')).toBeInTheDocument()
@@ -526,4 +531,216 @@ test.each<[string, Ending]>([
   await expectSales('Sale deleted · its stock goes back', app)
   expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
   expect(saleReads()).toBe(before)
+})
+
+const CARD = pathTo(CUSTOMER, { id: 7 })
+const ACCOUNT = { ...FROM_ACCOUNT, from: CARD }
+const CARD_QUERIES = [keys.customer('7'), keys.customerAccount('7')]
+const OFFLINE_WORDS = "You're offline"
+const FAILED_WORDS = 'Something went wrong. Try again.'
+
+function seedCard({ queryClient }: App): () => boolean[] {
+  CARD_QUERIES.forEach((key) => queryClient.setQueryData(key, {}))
+  return () => CARD_QUERIES.map((key) => queryClient.getQueryData(key) !== undefined)
+}
+
+/** Sale 10 over its Customer's card, both of the card's queries cached. */
+async function openFromCard() {
+  const app = await openSale(ACCOUNT, { card: CARD })
+  const saved = seedCard(app)
+  const navigate = vi.spyOn(app.router, 'navigate')
+  const stepsBack = () => navigate.mock.calls.filter(([to]) => Object.is(to, -1)).length
+  return { app, saved, navigate, stepsBack }
+}
+
+/** The cache tells its readers a tick after an answer: an absence means nothing before. */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+function expectNoNotice(): void {
+  expect(screen.queryByText('Sale deleted')).not.toBeInTheDocument()
+  expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
+  expect(screen.queryByText(OFFLINE_WORDS)).not.toBeInTheDocument()
+  expect(screen.queryByText(FAILED_WORDS)).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+}
+
+test.each([false, true])(
+  'from the Account, the page that sent the deletion steps back once with "Sale deleted", its own read broken: %s',
+  async (broken) => {
+    const { app, saved, stepsBack } = await openFromCard()
+    const end = await startDeletion('Void')
+    if (broken) {
+      const endRead = await readAgain(app)
+      await endRead(failed)
+      await readFailed(app)
+    }
+
+    await end(deleted)
+
+    expect(await screen.findByText('customer card')).toBeInTheDocument()
+    expect(await screen.findAllByText('Sale deleted')).toHaveLength(1)
+    expect(stepsBack()).toBe(1)
+    expect(saved()).toEqual([false, false])
+  },
+)
+
+test('from the Account, two confirms in one tick send one DELETE and step back once', async () => {
+  const { stepsBack } = await openFromCard()
+  await tap('Void')
+  await screen.findByRole('alertdialog')
+  const end = holdNext()
+  const yes = button('Yes, void')
+
+  act(() => {
+    fireEvent.click(yes)
+    fireEvent.click(yes)
+  })
+  await end(deleted)
+
+  expect(await screen.findByText('customer card')).toBeInTheDocument()
+  expect(await screen.findAllByText('Sale deleted')).toHaveLength(1)
+  expect(deletions()).toHaveLength(1)
+  expect(stepsBack()).toBe(1)
+})
+
+test.each<[string, Ending]>([
+  ['gone', gone],
+  ['with another Sale number', () => json(200, { ...NO_CUSTOMER, number: 9 })],
+])('from the Account, the read before the question answering %s steps back once with the gone notice', async (_case, ending) => {
+  const { saved, stepsBack } = await openFromCard()
+  const endRead = holdNext()
+  await tap('Void')
+
+  await endRead(ending)
+
+  expect(await screen.findByText('customer card')).toBeInTheDocument()
+  expect(await screen.findByText(GONE_WORDS)).toBeInTheDocument()
+  expect(stepsBack()).toBe(1)
+  expect(saved()).toEqual([false, false])
+  expect(deletions()).toHaveLength(0)
+})
+
+test.each<[string, string, Ending, string]>([
+  ['Void read', 'is offline', offline, OFFLINE_WORDS],
+  ['Void read', 'fails', failed, FAILED_WORDS],
+  ['deletion', 'is offline', offline, OFFLINE_WORDS],
+  ['deletion', 'fails', failed, FAILED_WORDS],
+])('from the Account, a %s that %s keeps the page and the card, and Void works again', async (step, _case, ending, words) => {
+  const { app, saved, stepsBack } = await openFromCard()
+  let end: (ending: Ending) => Promise<void>
+  if (step === 'deletion') {
+    end = await startDeletion('Void')
+  } else {
+    end = holdNext()
+    await tap('Void')
+  }
+
+  await end(ending)
+
+  expect(await screen.findByText(words)).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+  expect(stepsBack()).toBe(0)
+  expect(saved()).toEqual([true, true])
+  await tap('Void')
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+})
+
+test('from the Account, going forward to a deleted Sale draws the gone screen, with no notice and no navigation', async () => {
+  const { app, navigate } = await openFromCard()
+  const end = await startDeletion('Void')
+  await end(deleted)
+  await screen.findByText('customer card')
+  vi.mocked(fetch).mockImplementation(async () => gone())
+
+  await act(() => app.router.navigate(1))
+  navigate.mockClear()
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+  await readFailed(app)
+  expectNoNotice()
+  expect(navigate).not.toHaveBeenCalled()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+})
+
+test.each(['reopened while it deletes', 'reached after it succeeded'])(
+  'from the Account, a page %s whose own read fails keeps that error and forgets the card',
+  async (when) => {
+    const { app, navigate } = await openFromCard()
+    const end = await startDeletion('Void')
+    if (when === 'reached after it succeeded') {
+      await end(deleted)
+      await screen.findByText('customer card')
+    }
+    const saved = seedCard(app)
+    const endRead = holdNext()
+    if (when === 'reached after it succeeded') await act(() => app.router.navigate(1))
+    else await reopen(app, ACCOUNT)
+    navigate.mockClear()
+
+    await endRead(failed)
+    await readFailed(app)
+    if (when === 'reopened while it deletes') await end(deleted)
+
+    await waitFor(() => expect(saved()).toEqual([false, false]))
+    expect(screen.getByText(FAILED_WORDS)).toBeInTheDocument()
+    expect(screen.queryByText('Sale deleted')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', GONE_LINK)).not.toBeInTheDocument()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(app.router.state.location.pathname).toBe(SALE_10)
+  },
+)
+
+test.each<[string, Ending]>([
+  ['succeeds', deleted],
+  ['finds the Sale gone', gone],
+  ['fails', failed],
+  ['is offline', offline],
+])('from the Account, a deletion that %s after the seller left moves nothing and says nothing', async (_case, ending) => {
+  const { app, navigate } = await openFromCard()
+  const end = await startDeletion('Void')
+  await act(() => app.router.navigate(-1))
+  navigate.mockClear()
+
+  await end(ending)
+  await settle()
+
+  expect(screen.getByText('customer card')).toBeInTheDocument()
+  expect(navigate).not.toHaveBeenCalled()
+  expectNoNotice()
+})
+
+/** The Customer card as far as its queries go: it draws what the cache holds for them. */
+function CardReads() {
+  const { id = '' } = useParams()
+  const never = () => new Promise<string>(() => undefined)
+  const customer = useQuery({ queryKey: keys.customer(id), queryFn: never })
+  const account = useQuery({ queryKey: keys.customerAccount(id), queryFn: never })
+  return (
+    <span>
+      customer card {customer.data} {account.data}
+    </span>
+  )
+}
+
+test('from the Account, back from a reopened page still loading after the success never draws the old card', async () => {
+  const app = await openSale(ACCOUNT, { card: CARD, cardPage: <CardReads /> })
+  app.queryClient.setQueryData(keys.customer('7'), 'old balance')
+  app.queryClient.setQueryData(keys.customerAccount('7'), 'old row')
+  const end = await startDeletion('Void')
+  await act(() => app.router.navigate(-1))
+  expect(screen.getByText('customer card old balance old row')).toBeInTheDocument()
+  holdNext()
+  await act(() => app.router.navigate(SALE_10, { state: ACCOUNT }))
+  await end(deleted)
+  // The reopened page has heard the success: it is leaving, its own read still held.
+  expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+  const oldBalanceDrawn = watchFor('old balance')
+  const oldRowDrawn = watchFor('old row')
+
+  await act(() => app.router.navigate(-1))
+
+  expect(screen.getByText('customer card')).toBeInTheDocument()
+  expect(oldBalanceDrawn()).toBe(false)
+  expect(oldRowDrawn()).toBe(false)
+  expectNoNotice()
 })

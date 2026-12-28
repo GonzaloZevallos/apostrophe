@@ -613,4 +613,47 @@ test.describe('a Sale opened from its Account row, on a phone', () => {
       )
       .toBeLessThanOrEqual(SUBPIXEL)
   })
+
+  test('voiding it steps back to the same card without the row, the toast clear of New sale', async ({ page }) => {
+    const clock = await installPageClock(page)
+    await signUpNewBusiness(page)
+    const name = uniqueTag()
+    await seedLedger(page, name, 9)
+    const card = new URL(page.url()).pathname
+
+    const rows = page.getByRole('region', { name: /^Account/ }).getByRole('link')
+    const voided = rows.filter({ has: page.getByText('Sale #5', { exact: true }) })
+    await voided.click()
+    await expectPath(page, SALE)
+    await page.getByRole('button', { name: 'Void', exact: true }).click()
+    const question = page.getByRole('alertdialog')
+    const announced = await question.getByText(/ will owe you /).textContent()
+    const balance = /will owe you (.+)\.$/.exec(announced ?? '')?.[1]
+    if (balance === undefined) throw new Error(`no Balance announced in ${announced}`)
+
+    // The bare layer: a locator holding the toast's words is the toast rule's to refuse.
+    const layer = page.locator('.aviso-flotante')
+    const newSale = customerNewSaleLink(page, name)
+    // Paused, so the toast is still there to measure.
+    await clock.pause()
+    await expectToast(page, 'Sale deleted', async () => {
+      await question.getByRole('button', { name: 'Yes, void' }).click()
+      await expect
+        .poll(async () => {
+          await clock.step(STEP_MS)
+          return (await layer.count()) + (await newSale.count())
+        })
+        .toBe(2)
+    })
+    const toastBox = await floatingBoxOf(layer)
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual((await rectOf(newSale)).y)
+    await clock.resume()
+
+    expect(new URL(page.url()).pathname).toBe(card)
+    await expect(voided).toHaveCount(0)
+    await expect(rows).toHaveCount(8)
+    await expect(page.getByText('Owes you', { exact: true }).locator('..')).toContainText(balance)
+    const newest = rows.filter({ has: page.getByText('Sale #9', { exact: true }) })
+    await expect(newest.getByText(/^balance /)).toHaveText(`balance ${balance}`)
+  })
 })
