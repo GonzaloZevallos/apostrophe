@@ -110,6 +110,9 @@ for (const viewport of VIEWPORTS) {
         expect(label.lines, `lines of the label, ${theme.tema}`).toBe(1)
         expect(label.scrollWidth, `the label is not cut, ${theme.tema}`).toBeLessThanOrEqual(label.clientWidth)
         if (viewport.capture !== null) {
+          // On the computer the place kept for a failed save can leave Collect below the fold with the date row
+          // open, which `docs/product/collect-button.md` accepts: the seller scrolls once. A phone never scrolls.
+          if (viewport.capture === 'computer') await button.scrollIntoViewIfNeeded()
           await expect(button).toBeInViewport({ ratio: 1 })
           await capture(page, testInfo, `collect-getting-total-${viewport.capture}-${theme.capture}`)
         }
