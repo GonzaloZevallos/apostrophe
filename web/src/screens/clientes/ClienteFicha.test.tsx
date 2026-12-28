@@ -2142,3 +2142,49 @@ test('the card behind Edit customer says nothing when its reads fail', async () 
   expect(screen.getByText(CUSTOMERS_TEXT.accountHeading)).toBeInTheDocument()
   expect(screen.getByText('Left owing')).toBeInTheDocument()
 })
+
+// The marker the phone's stylesheet raises the floating notices by (`app.css`): jsdom has no layout,
+// so what is checked here is which states carry it. The overlap itself is measured in a browser.
+const PINNED_FOOTER_MARKER = 'pantalla--pinned-footer'
+
+test.each([
+  ['while loading', () => new Promise<Response>(() => undefined), () => screen.findByRole('progressbar')],
+  ['offline', () => Promise.reject(new TypeError('Failed to fetch')), () => screen.findByText(SIN_CONEXION_MENSAJE)],
+  ['on a generic error', () => jsonResponse(500, {}), () => screen.findByText(ERROR_GENERICO_MENSAJE)],
+  ['once loaded', () => jsonResponse(200, SETTLED_CUSTOMER), () => screen.findByRole('link', { name: 'New sale to Fer' })],
+])('the card says it has a pinned footer %s', async (_, customer, drawn) => {
+  api.mockImplementation(
+    dispatchFetch({ 'GET /customers/3': customer, 'GET /customers/3/account': () => jsonResponse(200, EMPTY_ACCOUNT) }),
+  )
+  renderFicha('3')
+
+  await drawn()
+  expect(screen.getByRole('main')).toHaveClass(PINNED_FOOTER_MARKER)
+})
+
+test('the gone screen does not say it has a pinned footer: it draws none', async () => {
+  api.mockResolvedValue(jsonResponse(404, { detail: 'no such customer', code: 'customer.not_found' }))
+  renderFicha('999')
+
+  await screen.findByText('That is gone.')
+  expect(screen.getByRole('main')).not.toHaveClass(PINNED_FOOTER_MARKER)
+})
+
+test('the card behind a sheet does not say it has a pinned footer: it draws none', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/3': () => jsonResponse(200, SETTLED_CUSTOMER),
+      'GET /customers/3/account': () => jsonResponse(200, EMPTY_ACCOUNT),
+    }),
+  )
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MoneyFormatProvider format={ME.money}>
+        <CustomerCardBehind customerId="3" />
+      </MoneyFormatProvider>
+    </QueryClientProvider>,
+  )
+
+  await screen.findByText('Fer')
+  expect(container.firstElementChild).not.toHaveClass(PINNED_FOOTER_MARKER)
+})

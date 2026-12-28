@@ -8,26 +8,39 @@ import type { JustRecorded } from '../justRecorded'
 import { accountRowKey } from '../screens/clientes/accountRows'
 import type { Span } from './revealPlan'
 
-/** What floats over the page: the card's pinned footer, the bottom bar and the notices. */
-const PINNED = '.ficha-cliente__pie, .bar-inferior, .aviso-flotante'
+/** What is fixed to the page's edges: the card's pinned footer and the bottom bar. */
+const PINNED = '.ficha-cliente__pie, .bar-inferior'
+/** What floats over what those leave: the notices. */
+const NOTICES = '.aviso-flotante'
 
 /** Not part of an inert or hidden copy of the page. */
 function isLive(element: Element): boolean {
   return element.closest('[inert], [aria-hidden="true"]') === null
 }
 
-/** The viewport less the pinned boxes: each takes from the half its centre is in. */
-function clearBand(): Span {
+/** `band` less the boxes of `selector`: each takes from the side of `middle` its centre is on. */
+function narrow(band: Span, selector: string, middle: number): Span {
   const viewport = window.innerHeight
-  const band = { top: 0, bottom: viewport }
-  for (const element of Array.from(document.querySelectorAll(PINNED))) {
+  const narrowed = { ...band }
+  for (const element of Array.from(document.querySelectorAll(selector))) {
     if (!isLive(element)) continue
     const { top, bottom, width, height } = element.getBoundingClientRect()
     if (width === 0 || height === 0 || bottom <= 0 || top >= viewport) continue
-    if ((top + bottom) / 2 < viewport / 2) band.top = Math.max(band.top, bottom)
-    else band.bottom = Math.min(band.bottom, top)
+    if ((top + bottom) / 2 < middle) narrowed.top = Math.max(narrowed.top, bottom)
+    else narrowed.bottom = Math.min(narrowed.bottom, top)
   }
-  return band
+  return narrowed
+}
+
+/**
+ * The viewport less the pinned boxes, each taking from the half of the viewport its centre is in,
+ * and then less the notices, each taking from the half of what those left: a notice raised over the
+ * footer can have its centre above the viewport's middle and still be a bottom obstruction.
+ */
+function clearBand(): Span {
+  const viewport = window.innerHeight
+  const pinned = narrow({ top: 0, bottom: viewport }, PINNED, viewport / 2)
+  return narrow(pinned, NOTICES, (pinned.top + pinned.bottom) / 2)
 }
 
 /** The row of `entry` and the clear band, or null while no settled card shows that row. */
