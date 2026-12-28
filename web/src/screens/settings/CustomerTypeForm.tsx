@@ -25,6 +25,7 @@ import { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
 import { GENERIC_REFUSAL_MESSAGE } from '../../copy/settings'
 import { CUSTOMER_TYPE_ICON_SET } from '../../components/fixedSets'
+import { reportUnexpected } from '../../errorReports/report'
 import { CUSTOMER_TYPE_ICONS, DEFAULT_CUSTOMER_TYPE_ICON } from './customerTypeIcons'
 
 export type CustomerTypeTarget = 'new' | CustomerType
@@ -82,6 +83,7 @@ export default function CustomerTypeForm({
           : await editCustomerType(target.id, { name, icon })
       onDone(saved)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && NAME_ERRORS[caught.code] !== undefined) {
