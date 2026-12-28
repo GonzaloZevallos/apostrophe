@@ -162,10 +162,11 @@ describe('coverage problems', () => {
   })
 })
 
-describe('fill: the placeholders of a fragment, which has no args', () => {
+describe('fill: the placeholders a baseline entry has no argument for', () => {
   const fragment: Entry = { source: 'a.ts:backTo', args: null, text: 'Back to ' }
   const withArgs: Entry = { source: 'a.ts:f', args: ['Ana'], text: 'Hi Ana' }
-  const bundle = { x: { back: 'Back to {{parent}}', hi: 'Hi {{name}}' } }
+  const price: Entry = { source: 'a.ts:price', args: ['3'], text: '3 x g' }
+  const bundle = { x: { back: 'Back to {{parent}}', hi: 'Hi {{name}}', price: '{{amount}} x {{unitAbbr}}' } }
   const file = (mappings: MappingFile['mappings']): MappingFile[] => [{ file: 'x.json', mappings }]
 
   test('is parsed with the mapping', () => {
@@ -208,6 +209,40 @@ describe('fill: the placeholders of a fragment, which has no args', () => {
   test('a fill on an entry that has args', () => {
     const files = file({ 'a.ts:f': { key: 'x:hi', params: ['name'], fill: { name: 'Ana' } } })
 
-    expect(mappingProblems(files, [withArgs], bundle)).toEqual(['a.ts:f: fill on a key with args'])
+    expect(mappingProblems(files, [withArgs], bundle)).toEqual(['a.ts:f: the fill name is also a param'])
+    expect(mappedRows(files, [withArgs]).rows).toEqual([])
+  })
+
+  test('on an entry that has args, fills what params does not name', () => {
+    const files = file({ 'a.ts:price': { key: 'x:price', params: ['amount'], fill: { unitAbbr: 'g' } } })
+
+    expect(mappedRows(files, [price]).rows.map((row) => row.args)).toEqual([{ amount: '3', unitAbbr: 'g' }])
+    expect(mappingProblems(files, [price], bundle)).toEqual([])
+  })
+
+  test('on an entry that has args, a fill that renders another text', () => {
+    const files = file({ 'a.ts:price': { key: 'x:price', params: ['amount'], fill: { unitAbbr: 'u' } } })
+
+    expect(mappingProblems(files, [price], bundle)).toEqual(['a.ts:price row 0: renders another text in en'])
+  })
+
+  test('on an entry that has args, a fill name not in PLACEHOLDERS', () => {
+    const files = file({ 'a.ts:price': { key: 'x:price', params: ['amount'], fill: { stranger: 'g' } } })
+
+    expect(mappingProblems(files, [price], bundle)).toEqual(['a.ts:price: the fill stranger is not in PLACEHOLDERS'])
+    expect(mappedRows(files, [price]).rows).toEqual([])
+  })
+
+  test('on an entry that has args, a fill without params leaves the argument unnamed', () => {
+    const files = file({ 'a.ts:price': { key: 'x:price', fill: { unitAbbr: 'g' } } })
+
+    expect(mappingProblems(files, [price], bundle)).toEqual(['a.ts:price row 0: 1 args against 0 params'])
+  })
+
+  test('on an entry with empty args, a fill needs no params', () => {
+    const noArgs: Entry = { source: 'a.ts:zero', args: [], text: 'Back to ' }
+    const files = file({ 'a.ts:zero': { key: 'x:back', fill: { parent: '' } } })
+
+    expect(mappingProblems(files, [noArgs], bundle)).toEqual([])
   })
 })

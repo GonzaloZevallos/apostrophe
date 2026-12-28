@@ -1,0 +1,6 @@
+{
+  "common.ts:COMMON_TEXT.perGram": { "key": "products:priceWithUnit", "fill": { "amount": "", "unitAbbr": "g" } },
+  "common.ts:COMMON_TEXT.pricePerGram": { "key": "products:priceWithUnit", "params": ["amount"], "fill": { "unitAbbr": "g" } },
+  "common.ts:COMMON_TEXT.returnsTo": { "key": "products:returnsTo", "params": ["amount", "date"], "fill": { "unitAbbr": "g" } },
+  "varieties.ts:VARIETIES_TEXT.elGramo": { "key": "products:costPerUnit", "fill": { "amount": "", "name": "gram" } }
+}
