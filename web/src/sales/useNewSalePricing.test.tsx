@@ -33,13 +33,21 @@ function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-/** Answers every read; the Products of `heldDate` wait for `release`, and `answers` says what each date lists. */
-function fakeFetch(answers: Record<string, Variety[]>, heldDate: string | null) {
+/** Answers every read; the Products of `heldDate` wait for `release`, and `answers` says what each date lists.
+ * A read named in `never` (a path, or a Products date) never answers; one named in `failed` answers 500. */
+function fakeFetch(
+  answers: Record<string, Variety[]>,
+  heldDate: string | null,
+  { never = [], failed = [] }: { never?: string[]; failed?: string[] } = {},
+) {
   let release: () => void = () => undefined
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost')
+      const read = url.pathname === '/api/products' ? (url.searchParams.get('on') ?? '') : url.pathname
+      if (never.includes(read)) return new Promise<Response>(() => undefined)
+      if (failed.includes(read)) return Promise.resolve(new Response('{}', { status: 500 }))
       if (url.pathname === '/api/products') {
         const date = url.searchParams.get('on') ?? ''
         const answer = json(answers[date] ?? [])
@@ -228,5 +236,77 @@ describe('lineRead', () => {
     const source = await readOf([productOf(1, 'unit'), productOf(2, 'gram')], [{ ...draftLineOf(1), quantityText: '1,5' }, { ...draftLineOf(2), quantityText: '1,5' }])
     expect(source.lineRead?.refused.map((line) => line.productId)).toEqual([1])
     expect(source.lineRead?.priced.map((line) => line.productId)).toEqual([2])
+  })
+})
+
+describe('lineProblems', () => {
+  const unpriced = (id: number): Variety => aProduct({ id, name: `P${id}`, archived: false, current_price: null })
+  /** Today: Rosa (1) has a price, Product 4 has none. Product 99 is never offered. */
+  const OFFERED = [product(1, 'Rosa'), unpriced(4)]
+  const ZERO_ROSA = { ...draftLineOf(1), quantityText: '0' }
+  const QUANTITY = { productId: 1, cause: 'quantity', refusal: 'Enter a quantity above 0.' }
+  const NO_PRICE = { productId: 4, cause: 'noPrice' }
+
+  function render(lines: DraftState['lines'], customer: CustomerView = NONE) {
+    return renderHook(({ state }) => useNewSalePricing({ state, customer }), {
+      initialProps: { state: stateOf({ lines }) },
+      wrapper: wrapperOf(newClient()),
+    })
+  }
+
+  test.each<[string, { never?: string[]; failed?: string[] }, CustomerView]>([
+    ['settings failed', { failed: ['/pricing-settings'] }, NONE],
+    ['Stock held', { never: ['/stock'] }, NONE],
+    ['suggestions held', { never: ['/sales/suggestions'] }, NONE],
+    ['the Customer type pending', {}, { kind: 'typePending', name: 'Ana' }],
+  ])("a missing price is a problem once the date's Products are in, with %s", async (_name, gates, customer) => {
+    fakeFetch({ [TODAY]: OFFERED }, null, gates)
+    const { result } = render([draftLineOf(4)], customer)
+    await waitFor(() => expect(result.current.lineProblems).toEqual([NO_PRICE]))
+  })
+
+  /** Loads today's Products, then moves the sale to the other day, whose Products are held or fail. */
+  async function changedDate(lines: DraftState['lines'], coming: 'held' | 'failed') {
+    const gate = fakeFetch(
+      { [TODAY]: OFFERED, [OTHER_DAY]: OFFERED },
+      coming === 'held' ? OTHER_DAY : null,
+      { failed: coming === 'failed' ? [OTHER_DAY] : [] },
+    )
+    const hook = render(lines)
+    await waitFor(() => expect(hook.result.current.reads.status).toBe('ready'))
+    hook.rerender({ state: stateOf({ lines, date: OTHER_DAY }) })
+    await waitFor(() => expect(hook.result.current.reads.status).toBe(coming === 'held' ? 'refreshing' : 'failed'))
+    return { ...hook, gate }
+  }
+
+  test.each(['held', 'failed'] as const)("a refused quantity stays a problem while the new date's Products are %s", async (coming) => {
+    const { result } = await changedDate([ZERO_ROSA], coming)
+    expect(result.current.lineProblems).toEqual([QUANTITY])
+  })
+
+  test.each<['held' | 'failed', string, number]>([
+    ['held', 'a missing price', 4],
+    ['failed', 'a missing price', 4],
+    ['held', 'a gone Product', 99],
+    ['failed', 'a gone Product', 99],
+  ])("with the new date's Products %s, %s is no problem, though the previous date showed it", async (coming, _name, id) => {
+    const { result } = await changedDate([draftLineOf(id)], coming)
+    expect(result.current.lineProblems).toEqual([])
+  })
+
+  test.each<[number, string]>([
+    [4, 'a missing price'],
+    [99, 'a gone Product'],
+  ])("Product %i: %s on the previous date comes back only once the new date's Products are in", async (id) => {
+    const { result, gate } = await changedDate([draftLineOf(id)], 'held')
+    expect(result.current.lineProblems).toEqual([])
+    gate.release()
+    await waitFor(() => expect(result.current.lineProblems).toEqual([{ productId: id, cause: 'noPrice' }]))
+  })
+
+  test('with no Products ever read there is no problem, whatever the lines', () => {
+    fakeFetch({ [TODAY]: OFFERED }, null, { never: [TODAY] })
+    const { result } = render([ZERO_ROSA, draftLineOf(4), draftLineOf(99)])
+    expect(result.current.lineProblems).toEqual([])
   })
 })

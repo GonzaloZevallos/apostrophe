@@ -11,8 +11,8 @@
 import type { MoneyFormat } from '../format/money'
 import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
-import { priceLines, priceLinesInputOf, priceSale, typeIndependentLines } from './pricing'
-import { type PricedLine, type readLinesOf, saleLineInputsOf } from './saleLines'
+import { priceLines, priceLinesInputOf, priceSale, productUnitOf, quoteOf, typeIndependentLines } from './pricing'
+import { type PricedLine, type readLinesOf, type SaleLineText, saleLineInputsOf } from './saleLines'
 import { isBlankShipping, parseShipping, shippingRefusalOf } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
@@ -194,6 +194,38 @@ export function pricedDraftLines(input: {
 export function sellerMustFix(input: { pricing: NewSalePricing; shipping: string; format: MoneyFormat }): boolean {
   const { pricing, shipping, format } = input
   return shippingRefusalOf(shipping, format) !== null || (pricing.kind !== 'notReady' && pricing.unpricedIds.length > 0)
+}
+
+/** One thing the seller has to fix on one of the Sale's lines. */
+export type LineProblem =
+  | { productId: number; cause: 'quantity'; refusal: string }
+  | { productId: number; cause: 'noPrice' }
+
+/** The problems of the draft's lines that are known now, in draft order, a line's quantity before its price.
+ * A refused quantity text comes from `lineRead` (the last-known Products). `noPrice` is judged only from
+ * `dateProducts`, the sale's date's Products, and is none while they are `null`: a gone Product (or one with
+ * an unknown Unit) whatever the line carries, or a line with no Gift, no Special price and no price on the
+ * date. This is the only helper that reads `gift` or `specialPrice` to decide a warning; it computes no price. */
+export function lineProblemsOf(input: {
+  lines: readonly Pick<SaleLineText, 'productId' | 'gift' | 'specialPrice'>[]
+  lineRead: LineRead | null
+  dateProducts: readonly Variety[] | null
+}): LineProblem[] {
+  const { lines, lineRead, dateProducts } = input
+  const refusedById = new Map((lineRead?.refused ?? []).map((line) => [line.productId, line]))
+  const productById = dateProducts === null ? null : new Map(dateProducts.map((product) => [product.id, product]))
+  const problems: LineProblem[] = []
+  for (const { productId, gift, specialPrice } of lines) {
+    const refused = refusedById.get(productId)
+    if (refused?.cause === 'text') problems.push({ productId, cause: 'quantity', refusal: refused.refusal })
+    if (productById === null) continue
+    const product = productById.get(productId)
+    const gone = product === undefined || productUnitOf(product) === null
+    if (gone || (!gift && specialPrice === null && quoteOf(product, null) === null)) {
+      problems.push({ productId, cause: 'noPrice' })
+    }
+  }
+  return problems
 }
 
 /** What Collect can do with the sale: the one place that decides it. */
