@@ -256,9 +256,8 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
 
   // Undo on the landing is the routed case's (e); here the sale is voided from its detail: nothing of it survives.
   await page.getByRole('button', { name: 'Void' }).click()
-  await page.getByRole('button', { name: 'Yes, void' }).click()
+  await expectToast(page, 'Sale deleted', () => page.getByRole('button', { name: 'Yes, void' }).click())
   await expectPath(page, SALES)
-  await expect(page.getByText('Sale deleted')).toBeVisible()
   await expect(page.getByText('0 sales')).toBeVisible()
   await expect(page.getByText("You haven't recorded any sales in this period yet.")).toBeVisible()
 
@@ -322,9 +321,8 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
       name: `Delete the sale of $ 1.000 from ${shortDate(todayIso)}? 2${NBSP}g go back to stock.`,
     }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Yes, void' }).click()
+  await expectToast(page, 'Sale deleted', () => page.getByRole('button', { name: 'Yes, void' }).click())
   await expectPath(page, SALES)
-  await expect(page.getByText('Sale deleted')).toBeVisible()
 
   // --- Ventas' periods: sums across several sales, and the Monday-to-Sunday week
   // edge. Only the $0 gift sale (Sale B, dated today) is left from the form so far;
