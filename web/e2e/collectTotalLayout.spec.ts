@@ -163,12 +163,20 @@ async function saveAndFail(page: Page, expected: Box, expectedScroll: readonly n
     },
   )
 
+  // The button may start below the fold. The seller scrolls to it before tapping, so the test does that
+  // once, here, and allows for that one scroll only: from now on neither the box nor the scroll may
+  // change, so a scroll the app makes when a message appears or goes fails like a moved button.
+  await settleFocusScroll(page)
+  await button.scrollIntoViewIfNeeded()
+  const resting = await boxOf(button)
+  const restingScroll = await scrollOf(button)
+  const scrolled = total(restingScroll) - total(expectedScroll)
+  expect({ ...resting, y: resting.y + scrolled }, 'the button, scrolled to').toEqual(expected)
+
   const expectStill = async (state: string): Promise<void> => {
     await settleFocusScroll(page)
-    // A tap scrolls a button below the fold into view: the box is compared where it sits in the dialog.
-    const box = await boxOf(button)
-    const scrolled = total(await scrollOf(button)) - total(expectedScroll)
-    expect({ ...box, y: box.y + scrolled }, state).toEqual(expected)
+    expect(await boxOf(button), state).toEqual(resting)
+    expect(await scrollOf(button), `the scroll, ${state}`).toEqual(restingScroll)
   }
 
   /** Taps Collect, measures while it saves, and then answers the save as `failure` does. */
