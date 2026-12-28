@@ -24,25 +24,26 @@ const EXEMPT_FILES: CatchLists['exemptFiles'] = {
   '/src/phone/device.ts': { count: 1, reason: PROBE },
   '/src/phone/detectCountry.ts': { count: 1, reason: PROBE },
   '/src/i18n/parity.ts': { count: 1, reason: 'Tooling, not run by the app.' },
+  '/src/sales/pricing.ts': { count: 1, reason: 'A refused sale rule is an answer, no price; anything else is rethrown.' },
+  '/src/format/dates.ts': {
+    count: 1,
+    reason: 'A language tag the device cannot format falls back to English; anything else is rethrown.',
+  },
+  '/src/copy/limits.ts': {
+    count: 1,
+    reason: 'The length checks, run by tooling and tests; the app reads only its constants.',
+  },
+  '/src/i18n/step.ts': { count: 1, reason: 'Tooling, run under plain Node: a key that does not resolve is the answer.' },
+  '/src/components/charts/load.ts': {
+    count: 1,
+    reason: 'A preload is a probe; a lost connection or a replaced build makes it fail, and the load is tried again on demand.',
+  },
 }
 
 const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
   '/src/errorReports/': 'The sender itself: a failed report must never cause another.',
   '/src/design/': 'Tooling, not run by the app.',
   '/src/mobile-standard/': 'Tooling, not run by the app.',
-}
-
-const PENDING_CUSTOMERS_AND_SHARED = {
-  '/src/screens/clientes/Cobro.tsx': 1,
-  '/src/screens/clientes/ClienteFicha.tsx': 1,
-  '/src/screens/clientes/CustomerFormCore.tsx': 1,
-  '/src/share.ts': 1,
-  '/src/components/charts/load.ts': 1,
-  '/src/sales/pricing.ts': 1,
-  '/src/format/dates.ts': 1,
-  '/src/copy/limits.ts': 1,
-  '/src/i18n/step.ts': 1,
-  '/src/api/businessLogo.ts': 2,
 }
 
 const PENDING_SETTINGS_ACCESS_AND_BUSINESS = {
@@ -93,7 +94,6 @@ const LISTS: CatchLists = {
   exemptFiles: EXEMPT_FILES,
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
-    PENDING_CUSTOMERS_AND_SHARED,
     PENDING_SETTINGS_ACCESS_AND_BUSINESS,
     PENDING_PRODUCTS,
     PENDING_STOCK,
