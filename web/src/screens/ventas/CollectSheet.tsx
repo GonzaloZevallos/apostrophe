@@ -381,8 +381,8 @@ export default function CollectSheet({
       node: <FieldRefusal id={refusalId}>{t('common:paymentMethodUnavailable')}</FieldRefusal>,
     })
   }
-  // The messages a computer keeps a place for, under the values of `failure`.
-  const saveFailures: SaveFailure[] = [
+  // The messages a computer keeps a place for. A key that is not a value of `failure` would never show.
+  const saveFailures: (SaveFailure & { key: NonNullable<typeof failure> })[] = [
     { key: 'offline', kind: 'offline' },
     { key: 'notSaved', kind: 'refusal', words: SALES_TEXT.saleNotSaved },
     { key: 'alreadySaved', kind: 'refusal', words: SALES_TEXT.saleKeyAlreadyUsed },
