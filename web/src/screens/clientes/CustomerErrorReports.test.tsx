@@ -14,7 +14,6 @@ import accountFixture from '../../api/fixtures/account.json'
 import { keys } from '../../api/keys'
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { SheetRouterProvider, SheetStackProvider } from '../../components/useSheetStack'
-import { COMMON_TEXT } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import FlashProvider from '../../flash/FlashProvider'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -148,7 +147,7 @@ function renderAt(path: string, client: QueryClient): void {
 async function deleteFirstPayment(): Promise<void> {
   const [first] = await screen.findAllByRole('button', { name: CUSTOMERS_TEXT.deletePayment })
   await userEvent.click(first as HTMLElement)
-  await userEvent.click(screen.getByRole('button', { name: COMMON_TEXT.yesDelete }))
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
 }
 
 test('recording a Payment that fails unexpectedly sends one report and shows the generic refusal', async () => {
