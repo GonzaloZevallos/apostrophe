@@ -20,7 +20,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
-import { expectToast } from './helpers/toast.js'
+import { expectToast, floatingBoxOf } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { chosenCustomerName, createCustomerInSale, customerNewSaleLink, expectNewSaleOpen, expectSaleReadyToSend, fillSaleLine, leaveOwing, openNewSale, saveSale, saveSaleButton } from './helpers/sale.js'
@@ -214,18 +214,6 @@ async function expectPinnedInView(page: Page, footer: Locator, aboveBar = false)
   } else {
     expect(Math.abs(height - (box.y + box.height))).toBeLessThanOrEqual(SUBPIXEL)
   }
-}
-
-/** The box of the floating layer that holds `told`: its nearest fixed ancestor, so a toast's Undo
- * is inside it. */
-async function floatingBoxOf(told: Locator): Promise<Rect> {
-  return told.evaluate((element) => {
-    let layer: Element | null = element
-    while (layer !== null && getComputedStyle(layer).position !== 'fixed') layer = layer.parentElement
-    if (layer === null) throw new Error('not in a floating layer')
-    const { x, y, width, height } = layer.getBoundingClientRect()
-    return { x, y, width, height }
-  })
 }
 
 /**
