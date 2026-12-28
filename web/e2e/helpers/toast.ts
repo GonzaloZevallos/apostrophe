@@ -13,7 +13,7 @@
  * recorder or the document changed. It never waits for a load state.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '../fixtures.js'
 
 export const NO_RECORDER =
@@ -75,4 +75,16 @@ export async function expectToast(page: Page, text: string, action: () => Promis
     )
     .not.toBe('pending')
   if (seen.last === 'changed') throw new Error(DOCUMENT_CHANGED)
+}
+
+/** The box of the floating layer that holds `told`: its nearest fixed ancestor, so a toast's Undo
+ * is inside it. A floating notice takes no pointer events: only its box tells what it covers. */
+export async function floatingBoxOf(told: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  return told.evaluate((element) => {
+    let layer: Element | null = element
+    while (layer !== null && getComputedStyle(layer).position !== 'fixed') layer = layer.parentElement
+    if (layer === null) throw new Error('not in a floating layer')
+    const { x, y, width, height } = layer.getBoundingClientRect()
+    return { x, y, width, height }
+  })
 }

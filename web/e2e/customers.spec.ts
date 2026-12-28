@@ -20,10 +20,10 @@ import type { Locator, Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
-import { expectToast } from './helpers/toast.js'
+import { expectToast, floatingBoxOf } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { chosenCustomerName, createCustomerInSale, expectNewSaleOpen, fillSaleLine, leaveOwing, openNewSale, saveSale } from './helpers/sale.js'
+import { chosenCustomerName, createCustomerInSale, customerNewSaleLink, expectNewSaleOpen, expectSaleReadyToSend, fillSaleLine, leaveOwing, openNewSale, saveSale, saveSaleButton } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
@@ -213,6 +213,34 @@ async function expectPinnedInView(page: Page, footer: Locator, aboveBar = false)
   }
 }
 
+/**
+ * What is wrong with how a floating notice stands over the card's button, one line each. The boxes
+ * are the proof: a floating notice takes no pointer events, so the hit test passes under one too.
+ */
+async function noticeProblems(told: Locator, button: Locator): Promise<string[]> {
+  const notice = await floatingBoxOf(told)
+  const target = await rectOf(button)
+  const problems: string[] = []
+  if (notice.y < 0) problems.push(`the notice starts above the viewport, at ${notice.y}`)
+  if (notice.y + notice.height > target.y) {
+    problems.push(`the notice ends at ${notice.y + notice.height}, below the button's top at ${target.y}`)
+  }
+  const reached = await button.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2)
+    return hit !== null && element.contains(hit)
+  })
+  if (!reached) problems.push('the point at the button\'s centre does not hit it')
+  return problems
+}
+
+async function expectAboveTheButton(page: Page, told: Locator, button: Locator): Promise<void> {
+  for (const at of [0, 1]) {
+    await scrollTo(page, at)
+    expect(await noticeProblems(told, button), `at scroll ${at}`).toEqual([])
+  }
+}
+
 test.describe('the card\'s pinned New sale footer on a phone', () => {
   test.use({ viewport: { width: 390, height: 700 } })
 
@@ -253,6 +281,67 @@ test.describe('the card\'s pinned New sale footer on a phone', () => {
     expect(box.y).toBeGreaterThanOrEqual(last.y + last.height - SUBPIXEL)
     expect(box.y + box.height).toBeLessThanOrEqual(height + SUBPIXEL)
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y + SUBPIXEL)
+  })
+
+  for (const [length, sales] of [['short', 1], ['long', 9]] as const) {
+    test(`on a ${length} card the offline banner and the saved-Sale toast stand above New sale`, async ({ page }) => {
+      await signUpNewBusiness(page)
+      const name = `Aviso ${uniqueTag()}`
+      const variety = await seedLedger(page, name, sales)
+      const card = page.url()
+      const button = customerNewSaleLink(page, name)
+      await expect(button).toBeVisible()
+
+      await page.context().setOffline(true)
+      const banner = page.getByRole('status').filter({ hasText: OFFLINE_SENTENCE })
+      await expect(banner).toBeVisible()
+      await expectAboveTheButton(page, banner, button)
+      await page.context().setOffline(false)
+      await expect(banner).toHaveCount(0)
+
+      // The toast lasts 5 s: the clock is paused before the tap that saves and stepped by hand.
+      const clock = await installPageClock(page)
+      await page.goto(card)
+      await openNewSale(page, { customer: name })
+      await fillSaleLine(page, 1, { variety, grams: '1' })
+      await leaveOwing(page)
+      await expectSaleReadyToSend(page)
+      await clock.pause()
+      const response = await pausedSave(page, clock, saleRow.isSave, () => saveSaleButton(page).click())
+      const row = await saleRow.rowOf(page, response)
+      const saved = `Sale to ${name} saved`
+      // Until the reveal has placed the page, so it does not move what is scrolled below.
+      await expect
+        .poll(async () => {
+          await clock.step(STEP_MS)
+          return rowProblems(page, row, { toast: saved, floats: true, atOffset: true })
+        }, { intervals: [STEP_MS] })
+        .toEqual([])
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+      await expectAboveTheButton(page, page.getByText(saved, { exact: true }), button)
+    })
+  }
+
+  test('the measurement rejects a notice that covers the button, which a hit test does not see', async ({ page }) => {
+    await signUpNewBusiness(page)
+    const name = `Tapada ${uniqueTag()}`
+    await seedLedger(page, name, 1)
+    const button = customerNewSaleLink(page, name)
+    await page.context().setOffline(true)
+    const banner = page.getByRole('status').filter({ hasText: OFFLINE_SENTENCE })
+    await expect(banner).toBeVisible()
+
+    const target = await rectOf(button)
+    // The layer is moved so that its bottom edge is halfway down the button.
+    await banner.evaluate((element, bottom) => {
+      let layer: HTMLElement | null = element as HTMLElement
+      while (layer !== null && getComputedStyle(layer).position !== 'fixed') layer = layer.parentElement
+      if (layer !== null) layer.style.bottom = `${bottom}px`
+    }, (await viewportHeight(page)) - (target.y + target.height / 2))
+
+    expect(await noticeProblems(banner, button)).toEqual([
+      expect.stringMatching(/^the notice ends at [\d.]+, below the button's top at [\d.]+$/),
+    ])
   })
 })
 
@@ -467,6 +556,9 @@ test('at 320 with large text the message stays on one line and ends in an ellips
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
+import { rowProblems, saleRow } from './helpers/accountRow.js'
+import { installPageClock, STEP_MS } from './helpers/clock.js'
+import { pausedSave } from './helpers/pausedSave.js'
 
 /** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
  * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
