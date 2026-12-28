@@ -57,8 +57,8 @@
  *   `CollectReturn` state, stepped in render by `collectReturnStep`, which alone says when Collect reopens
  *   and when the reopening is dropped. "Choose a customer" closes Collect; then, from an effect that runs
  *   with the history back at the sale, the phone opens the Customer search and the computer focuses the
- *   register's Customer field. Collect reopens through `onCollect`, from the same effect; on the phone, when a
- *   price or the shipping keeps the total missing (`sellerMustFix`), it reopens with no total and keeps the
+ *   register's Customer field. Collect reopens through `onCollect`, from the same effect; on the phone, when the
+ *   shipping or a line keeps the total missing (`sellerMustFix` or any line problem), it reopens with no total and keeps the
  *   date and total it was open with before the trip. What ends the
  *   choosing is never the shared `onChosen` (the 404 clear calls it): on the phone it is the search's
  *   level-1 closing edge, however the search ends; on the computer it is the typeahead's own `onChosen`
@@ -284,7 +284,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     opening.kind === 'failed' && chosenHeld === null
       ? { kind: 'nameFailed', cause: opening.cause }
       : customerViewOf(draft.state.customerId, known, typesRead)
-  const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
+  const { reads, customer, pricing, lineRead, lineProblems, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
   // What the lines are priced from this render (a refused line is not in it; no lines read yet is none).
   const linesKey = pricingKeyOf({ date: draft.state.date, lines: lineRead === null ? [] : lineRead.priced })
@@ -318,7 +318,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     leaving: blocker.state === 'blocked' && !onlySheetChanges(location, blocker.location),
     atRest: !sheet.isOpen,
     bar: saleBarState({ status: reads.status, customer, pricing, lineCount: draft.state.lines.length }),
-    sellerMustFix: sellerMustFix({ pricing, shipping: draft.state.shipping, format: me.money }),
+    // A line problem counts too: it is known before the date's other reads are, as Collect's `fix` is.
+    sellerMustFix: sellerMustFix({ pricing, shipping: draft.state.shipping, format: me.money }) || lineProblems.length > 0,
   })
   if (nextTrip !== trip) setTrip(nextTrip)
   function dropTrip(): void {
@@ -680,6 +681,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         <CollectSheet
           draft={draft}
           pricing={pricing}
+          lineProblems={lineProblems}
           nameOf={nameOf}
           opened={over.opened}
           // A failed or pending type read still knows the name.
