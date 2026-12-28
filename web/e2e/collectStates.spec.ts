@@ -48,19 +48,24 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
 }
 
 /**
- * The button's size and place inside the Sheet's actions (its parent), and its place on the screen. The
- * scroll a focused field gets (`shell/keepFocusVisible.ts`) is made to happen first, and then undone.
+ * The button's size and place inside the Sheet's actions, and its place on the screen. The actions are the
+ * button's parent on a phone. A computer has no such element (`SheetActions`): there the parent is the whole
+ * form, so the actions start where the content before the button ends. The date row's summary and a refusal
+ * grow that content and move the button down the form, which is not a change of its place in the actions.
+ * The scroll a focused field gets (`shell/keepFocusVisible.ts`) is made to happen first, and then undone.
  */
-async function measure(page: Page) {
+async function measure(page: Page, computer: boolean) {
   const button = collectSubmit(page)
   await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
   await button.evaluate((element) => {
     for (let node = element.parentElement; node !== null; node = node.parentElement) node.scrollTop = 0
   })
   const own = await boxOf(button)
-  const actions = await boxOf(button.locator('..'))
+  const parent = await boxOf(button.locator('..'))
+  const above = computer ? await boxOf(button.locator('xpath=preceding-sibling::*[1]')) : null
+  const top = above === null ? parent.y : above.y + above.height
   return {
-    inActions: { x: own.x - actions.x, y: own.y - actions.y, width: own.width, height: own.height },
+    inActions: { x: own.x - parent.x, y: own.y - top, width: own.width, height: own.height },
     onScreen: { x: own.x, y: own.y },
   }
 }
@@ -100,7 +105,7 @@ for (const viewport of VIEWPORTS) {
       await openCollect(page)
       await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
       await expectReady(button)
-      const ready = await measure(page)
+      const ready = await measure(page, computer)
 
       let release: () => void = () => undefined
       const released = new Promise<void>((resolve) => (release = resolve))
@@ -115,7 +120,7 @@ for (const viewport of VIEWPORTS) {
       await expect(button).toHaveAccessibleName('Getting total…')
       await expect(button).toHaveAttribute('aria-disabled', 'true')
       await expect(button).toHaveAttribute('aria-busy', 'true')
-      const waiting = await measure(page)
+      const waiting = await measure(page, computer)
       for (const theme of ['claro', 'oscuro']) {
         await page.evaluate((value) => document.documentElement.setAttribute('data-tema', value), theme)
         const ratio = effectiveRatio(await ink(page, button), await backdropOf(button))
@@ -124,13 +129,13 @@ for (const viewport of VIEWPORTS) {
 
       release()
       await expectReady(button)
-      const again = await measure(page)
+      const again = await measure(page, computer)
 
       await setShipping(page, '-5')
       await expect(button).toHaveAccessibleName('Collect')
       await expect(button).toHaveAttribute('aria-disabled', 'true')
       await expect(button).toHaveAttribute('aria-busy', 'false')
-      const fix = await measure(page)
+      const fix = await measure(page, computer)
 
       expect(waiting.inActions, 'waiting against ready').toEqual(ready.inActions)
       expect(again.inActions, 'ready again against ready').toEqual(ready.inActions)
