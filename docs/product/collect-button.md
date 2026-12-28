@@ -31,17 +31,19 @@ Todo lo que está arriba de Collect y aparece o desaparece solo porque el total 
 
 Justo arriba de Collect hay un lugar reservado siempre, también vacío y mientras la venta se guarda, para los mensajes de tres fallas: sin conexión, venta no guardada y venta ya guardada.
 
-- En el lugar entra cualquiera de los tres mensajes, así que cuál aparece no mueve el botón. Collect conserva su posición y su tamaño mientras se guarda, después de cada falla, cuando el mensaje se va y durante cada reintento.
-- Después de una de esas fallas se ve un solo mensaje, el de la falla actual, separado del botón solo por el espacio normal de la fila.
-- El mensaje se va al apretar Collect, al cambiar cómo le pagan o cuando la venta se guarda. Por eso, durante un reintento puede no haber ninguno.
+- El lugar tiene el alto del más alto de los tres mensajes, así que cuál aparece no mueve el botón. Con el mismo contenido en el formulario, Collect conserva su posición y su tamaño mientras se guarda, después de cada falla, cuando el mensaje se va y durante cada reintento.
+- Después de una de esas fallas se ve un solo mensaje, el de la falla actual, separado del botón solo por el espacio normal de la fila. Si es más bajo que el lugar, el espacio que sobra queda arriba del mensaje.
+- El mensaje se va al apretar Collect si la venta se manda, al cambiar cómo le pagan o cuando la venta se guarda. Por eso, durante un reintento no hay ninguno; si vuelve a fallar igual, el mismo mensaje vuelve al mismo lugar.
+- Cambiar la fecha, el envío, la Note o Received no saca el mensaje, y tampoco un clic en Collect que no manda nada.
 - Un mensaje real se anuncia a un lector de pantalla; el lugar en sí no anuncia nada.
-- El espacio en blanco que queda arriba de Collect cuando no hay mensaje es un costo aceptado.
+- El espacio en blanco que queda arriba de Collect cuando no hay mensaje, o arriba de un mensaje más bajo, es un costo aceptado. También lo es que el diálogo sea más alto: con la fila de la fecha abierta a 1280x900, puede hacer falta desplazarse una vez para llegar a Collect.
 - Que el Payment method elegido ya no esté disponible no es una de las tres fallas: su mensaje va debajo de How they pay, y el lugar reservado queda vacío. Con la Session vencida, este lugar tampoco muestra nada.
 
 ## Lo que sí puede mover
 
 - **Lo que la vendedora tiene que arreglar:** una línea sin precio, una cantidad inválida o un Shipping charged inválido. Su explicación puede correr los campos. Aun así, Collect conserva su posición y su tamaño en el teléfono, y su ancho y su alto en la computadora.
-- **Lo que la vendedora hace ella misma:** abrir o cerrar la fila de la fecha, empezar a tipear Received o borrarlo, o cambiar cómo le pagan. No es un corrimiento causado por el total.
+- **Un Payment method que ya no está disponible:** su mensaje aparece debajo de How they pay sin un lugar reservado, así que en la computadora puede correr Collect.
+- **Lo que la vendedora hace ella misma:** abrir o cerrar la fila de la fecha, empezar a tipear Received o borrarlo, o cambiar cómo le pagan ("Owes it" oculta Received y Change). No es un corrimiento causado por el total.
 - **Un guardado que falla, solo en el teléfono:** su mensaje todavía no tiene un lugar reservado. Lo resuelven las partes siguientes de GH-2252.
 
 ## Límite conocido
@@ -63,11 +65,11 @@ El lugar en pantalla se mide en `web/e2e/collectTotalLayout.spec.ts`, con la fil
 
 - **Teléfono (320 y 390 px):** diferencias en la posición o el tamaño de Collect entre los tres estados: 0. Con el cuerpo de la Sheet arriba de todo, diferencias en el lugar del campo Received, del borde inferior de la fila Change y del borde superior del pie: 0. El botón solo no alcanza como prueba, porque el pie es fijo.
 - **Computadora (1280x900):** diferencias en la posición o el tamaño de Collect entre los tres estados: 0. Cambios en el desplazamiento del diálogo: 0.
-- **Guardado que falla en la computadora (1280x900):** diferencias en la posición o el tamaño de Collect entre el total cargando, el total a la vista, cada una de las tres fallas y cada reintento mientras se guarda: 0. Mensajes a la vista después de cada falla: exactamente 1, el que corresponde, a un espacio normal de la fila arriba de Collect.
+- **Guardado que falla en la computadora (1280x900):** diferencias en la posición o el tamaño de Collect entre el total cargando, el total a la vista, cada una de las tres fallas, cada reintento mientras se guarda y el mensaje que se va al cambiar de Payment method: 0, descontando solo el desplazamiento único que hace falta para llegar al botón antes del primer clic. Cambios en el desplazamiento del diálogo desde ese momento: 0. Mensajes a la vista después de cada falla: exactamente 1, el que corresponde, a un espacio normal de la fila arriba de Collect. Mensajes a la vista mientras se guarda: 0.
 - **Con algo para arreglar (se mide con un Shipping charged rechazado):** diferencias en la posición o el tamaño de Collect en el teléfono: 0; en su ancho o su alto en la computadora: 0.
 - **Fila Total:** altos distintos entre sus tres estados: 0.
 - **Fila Change:** con la cifra a la vista, "Change" y la cifra quedan a 1 px o menos de los dos bordes de la fila. Lugar ocupado con Received en blanco o con "Owes it": 0 (los tests de componente comprueban que no se pide la reserva o que la fila no está).
 - **Lugares reservados vacíos:** textos mostrados o anunciados: 0.
 - Textos de la app agregados o cambiados: 0. Altos fijos en píxeles: 0.
-- **Sin medir en pantalla:** una línea sin precio, una cantidad inválida, la fila de la fecha cerrada con otra fecha y el aviso cuando ocupa más de una línea.
+- **Sin medir en pantalla:** una línea sin precio, una cantidad inválida, la fila de la fecha cerrada con otra fecha, el aviso cuando ocupa más de una línea y, para un guardado que falla en la computadora, cualquier tamaño de ventana distinto de 1280x900.
 - No hay medición de uso en la app; la vara de fondo sigue siendo la venta registrada desde el teléfono en menos de un minuto (sales.md, criterio 1).
