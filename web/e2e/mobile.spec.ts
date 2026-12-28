@@ -7,7 +7,7 @@
  */
 
 import { readFileSync } from 'node:fs'
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { loadBundle } from '../scripts/i18n/loadBundle.ts'
 import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_FACTS_FILE, MOBILE_STATE_FILE, mobileLanguage } from './env.js'
@@ -29,6 +29,7 @@ import { ADD_GOLDEN_COOKIES } from '../src/mobile-standard/statesSales.ts'
 import { OFFENDERS, diffOffenders } from '../src/mobile-standard/offenders/index.ts'
 import { parseFacts, WALKABLE } from '../src/mobile-standard/registry.ts'
 import { GETTING_IN_STATES } from '../src/mobile-standard/statesGettingIn.ts'
+import { SALES_TEXT } from '../src/copy/sales.ts'
 import type { Violation } from '../src/mobile-standard/violation.ts'
 import { BOTTOM_BAR_CLASS, NEW_SALE_BUTTON_CLASS } from './helpers/chrome.js'
 
@@ -136,6 +137,35 @@ test.describe('the walk rejects what it cannot reach', () => {
     const page = await context.newPage()
     const screen = { ...PROBE, steps: [{ click: 'Week' }] }
     expect(unreachable(await walkScreen(page, screen, PROBE_CELL, false, readFacts(), bundle))).toEqual([])
+    await context.close()
+  })
+
+  /** Collect's date change as the walk runs it, its products read held, with `heldVisible` as the text the held screen owes. */
+  async function walkHeldCollect(context: BrowserContext, heldVisible: string): Promise<Violation[]> {
+    const state = STATES.find((s) => s.screen === 'new-sale/collect-getting-total')
+    if (state?.refetch === undefined) throw new Error('new-sale/collect-getting-total holds no refetch')
+    await guardWrites(context)
+    const page = await context.newPage()
+    return walkState(page, { ...state, refetch: { ...state.refetch, heldVisible } }, PROBE_CELL, readFacts(), bundle)
+  }
+
+  test('a text that never shows while the refetch is held is unreachable', async ({ browser }) => {
+    const context = await newCell(browser, PROBE_SIZE, 'claro', MOBILE_STATE_FILE)
+    expect(await walkHeldCollect(context, 'texto que no existe')).toContainEqual({ ...PROBE_CELL, rule: 'unreachable', target: '' })
+    await context.close()
+  })
+
+  test('the held screen is judged: a button too small only while it waits is found', async ({ browser }) => {
+    const context = await newCell(browser, PROBE_SIZE, 'claro', MOBILE_STATE_FILE)
+    // The app is served with `style-src 'self'`, so the sheet is adopted, never a <style>. Only a waiting submit is busy.
+    await context.addInitScript(() => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync('button[type="submit"][aria-busy="true"] { min-height: 20px !important; height: 20px !important }')
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+    })
+    const found = await walkHeldCollect(context, SALES_TEXT.collectGettingTotal)
+    expect(unreachable(found)).toEqual([])
+    expect(found.filter((v) => v.rule === 'touch-target').map((v) => v.target)).toContain(`button:${SALES_TEXT.collectGettingTotal}`)
     await context.close()
   })
 })
