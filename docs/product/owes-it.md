@@ -45,7 +45,7 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 - Al elegir o crear un Customer se vuelve a Collect con "Owes it" elegida y ese Customer a la vista.
 - Salir de la búsqueda con Close, con volver atrás o con "No customer" también vuelve a Collect, con "Owes it" y la línea.
 - Cerrar Create customer sin guardar vuelve a la búsqueda, y el recorrido sigue. "Discard the customer?" no lo corta.
-- Si no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect se reabre igual, sin total y en estado fix (ver `collect-total.md`), con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type. Se ven el nombre del Customer, si hay uno, y qué hay que corregir. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
+- Si no hay total porque una línea tiene un problema (sin precio en la fecha, un Product que ya no está o una cantidad rechazada) o el envío se rechaza, Collect se reabre igual, sin total y en estado fix (ver `collect-total.md`), con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type. Se ven el nombre del Customer, si hay uno, y qué hay que corregir. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
 
 ### En la computadora
 
@@ -54,7 +54,7 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 - Dejar el campo sin elegir, o elegir "No customer", no reabre Collect; "Owes it" sigue elegida.
 - Cambiar de ventana, de pestaña o de aplicación no cuenta como dejar el campo: la reapertura sigue pendiente.
 - Abrir Create customer desde el campo no cuenta como dejarlo. Si se guarda, se reabre Collect en lugar de ir a la Products search. Si se cierra sin guardar, el foco vuelve al campo y la reapertura sigue pendiente.
-- Si después de elegir no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect no se reabre: la fecha y el envío se corrigen en la página y se toca Collect.
+- Si después de elegir no hay total porque una línea tiene un problema (sin precio en la fecha, un Product que ya no está o una cantidad rechazada) o el envío se rechaza, Collect no se reabre: la fecha, la cantidad y el envío se corrigen en la página y se toca Collect.
 - Nada en pantalla anuncia que Collect va a volver.
 
 ### Qué guarda
