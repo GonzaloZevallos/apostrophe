@@ -56,16 +56,6 @@ const PENDING_SETTINGS_ACCESS_AND_BUSINESS = {
   '/src/screens/settings/PricingGroup.tsx': 1,
 }
 
-const PENDING_SETTINGS_LISTS = {
-  '/src/screens/settings/CustomerTypeForm.tsx': 1,
-  '/src/screens/settings/CustomerTypes.tsx': 1,
-  '/src/screens/settings/ExpenseCategoriesEditor.tsx': 3,
-  '/src/screens/settings/PaymentMethodForm.tsx': 1,
-  '/src/screens/settings/PaymentMethods.tsx': 2,
-  '/src/screens/settings/PaymentMethodsArchived.tsx': 1,
-  '/src/screens/settings/WithdrawalReasons.tsx': 3,
-}
-
 const PENDING_PRODUCTS = {
   '/src/screens/varieties/PriceForm.tsx': 1,
   '/src/screens/varieties/CatalogAttributesForm.tsx': 1,
@@ -105,7 +95,6 @@ const LISTS: CatchLists = {
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
     PENDING_SETTINGS_ACCESS_AND_BUSINESS,
-    PENDING_SETTINGS_LISTS,
     PENDING_PRODUCTS,
     PENDING_STOCK,
     PENDING_GETTING_IN_AND_ONBOARDING,

@@ -60,7 +60,10 @@ function deletePaymentTitle(payment: { amount: number; method: string; paid_on: 
 }
 
 /** Every non-gone state of the card: the top row (with "Edit" once the customer is there) and
- * the body, so the content does not move when the customer arrives. */
+ * the body, so the content does not move when the customer arrives. `pantalla--pinned-footer`
+ * says the card has a button fixed at its foot, and the phone's notices stand above it
+ * (`app.css`); it is on in the states that draw no footer yet, so a notice does not jump when
+ * the customer arrives. */
 function CardFrame({
   editTo,
   ref,
@@ -77,7 +80,12 @@ function CardFrame({
   children: ReactNode
 }) {
   return (
-    <ContentArea as="main" className="pantalla" ref={ref} data-account-settled={settled ? '' : undefined}>
+    <ContentArea
+      as="main"
+      className="pantalla pantalla--pinned-footer"
+      ref={ref}
+      data-account-settled={settled ? '' : undefined}
+    >
       <div className="cuerpo">
         <CustomerCardTopRow editTo={editTo} />
         {children}

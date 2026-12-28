@@ -121,7 +121,6 @@ export const VARIETIES_TEXT = {
   siEliminala: COMMON_TEXT.yesDelete,
   siArchivala: 'Yes, archive it',
   stockYEntradas: 'Stock and entries',
-  elGramo: ' per gram',
   editarAviso: 'Edit warning',
   avisarCuandoQuedePoco: 'Warn when running low',
   pantallaVariedades: 'Products screen',

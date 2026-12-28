@@ -30,6 +30,7 @@ import {
 } from '../../components/paymentMethodIcons'
 import { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 
 export type PaymentMethodTarget = 'new' | PaymentMethodItem
 
@@ -87,6 +88,7 @@ export default function PaymentMethodForm({
           : await editPaymentMethod(target.id, { name, icon })
       onDone(saved)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && NAME_ERRORS[caught.code] !== undefined) {
