@@ -1092,6 +1092,14 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: AUTH_TEXT.currentPassword,
   },
   {
+    screen: 'ConfiguracionCuentaCerrarSesionError',
+    route: SETTINGS_ACCOUNT,
+    steps: [{ click: SETTINGS_TEXT.signOut }],
+    visible: common('common:genericError'),
+    offendersAs: 'ConfiguracionCuenta',
+    writes: [{ method: 'POST', path: /^\/auth\/logout$/, status: 500 }],
+  },
+  {
     screen: 'ConfiguracionTarjeta',
     route: SETTINGS,
     steps: [],

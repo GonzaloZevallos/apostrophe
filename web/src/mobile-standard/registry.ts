@@ -180,6 +180,7 @@ export const STATE_NAMES: readonly string[] = [
   'ConfiguracionMediosPagoArchivados',
   'ConfiguracionMediosPagoArchivadosVacio',
   'ConfiguracionContrasena',
+  'ConfiguracionCuentaCerrarSesionError',
   'ConfiguracionTarjeta',
   'ConfiguracionTarjetaSinConteo',
   'settings/search-matches',

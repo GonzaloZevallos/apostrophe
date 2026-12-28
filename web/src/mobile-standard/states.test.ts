@@ -119,7 +119,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos, the failed Sign out, as ConfiguracionCuenta', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -151,6 +151,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['products/search-no-match', 'Productos'],
       ['products/stock-search-filled', 'Productos'],
       ['products/stock-search-no-match', 'Productos'],
+      ['ConfiguracionCuentaCerrarSesionError', 'ConfiguracionCuenta'],
       ['ClientesSinCifras', 'Clientes'],
     ])
   })
