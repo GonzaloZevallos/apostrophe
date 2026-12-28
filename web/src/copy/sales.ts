@@ -336,6 +336,7 @@ export const SALES_TEXT = {
   collect: (total: string) => `Collect ${total}`,
   /** The label of Collect when `collect(total)` does not fit its line. */
   collectShort: COMMON_TEXT.collect,
+  collectGettingTotal: 'Getting total…',
   /** The Collect Sheet's Total row: the label alone, its figure drawn beside it. */
   totalLabel: STOCK_TEXT.withdrawalTotalLabel,
   /** The Collect Sheet's one collapsed row for the date, the shipping and the note. */

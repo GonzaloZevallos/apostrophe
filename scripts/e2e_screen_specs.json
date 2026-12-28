@@ -286,6 +286,7 @@
   ],
   "ventas": [
     "web/e2e/clientesCobrar.spec.ts",
+    "web/e2e/collectStates.spec.ts",
     "web/e2e/collectTotalLayout.spec.ts",
     "web/e2e/customers.spec.ts",
     "web/e2e/flow.spec.ts",
