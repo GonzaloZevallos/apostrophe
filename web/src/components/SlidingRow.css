@@ -1,0 +1,53 @@
+/* A row that slides left to reveal its actions, by the browser's own scroll: closed it is meant to
+ * rest at scrollLeft 0, open at its end. It runs out to the page's edges by cancelling the margin,
+ * and its children give the margin back. No inline padding, gap or scroll-padding here: any of
+ * them would move the resting point. */
+.sliding-row {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  isolation: isolate;
+  scrollbar-width: none;
+  margin-inline: calc(-1 * var(--margen-pantalla));
+}
+
+.sliding-row::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sliding-row {
+    scroll-behavior: smooth;
+  }
+}
+
+/* For the phone's Back gesture: a transparent band stuck over the left page margin that does not
+ * pan sideways. Its negative margin makes its net width 0. */
+.sliding-row__strip {
+  flex: none;
+  width: var(--margen-pantalla);
+  margin-inline-end: calc(-1 * var(--margen-pantalla));
+  position: sticky;
+  left: 0;
+  touch-action: pan-y;
+  z-index: 1;
+}
+
+.sliding-row__content {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  scroll-snap-align: start;
+  isolation: isolate;
+  padding-inline: var(--margen-pantalla);
+}
+
+.sliding-row__actions {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  scroll-snap-align: end;
+}
