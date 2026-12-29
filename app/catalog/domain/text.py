@@ -17,11 +17,13 @@ from app.shared.money import MoneyFormat
 from app.shared.quantity import Quantity
 from app.shared.unit import Unit
 
-__all__ = ["CatalogEntry", "catalog_text", "pinned_catalog_text"]
+__all__ = ["CatalogEntry", "LayoutWords", "catalog_text", "pinned_catalog_text"]
+
+LayoutWords = CatalogWords | SpanishWords
 
 
 def catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -36,7 +38,7 @@ def catalog_text(
 
 
 def pinned_catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -52,15 +54,13 @@ def pinned_catalog_text(
     return _join(header, _empty_blocks(words, header, footer), footer)
 
 
-def _blocks(
-    words: CatalogWords | SpanishWords, money: MoneyFormat, entries: Sequence[CatalogEntry]
-) -> list[str]:
+def _blocks(words: LayoutWords, money: MoneyFormat, entries: Sequence[CatalogEntry]) -> list[str]:
     if isinstance(words, SpanishWords):
         return spanish_blocks(words, money, entries)
     return [_block(words, money, entry) for entry in entries]
 
 
-def _empty_blocks(words: CatalogWords | SpanishWords, header: str, footer: str) -> list[str]:
+def _empty_blocks(words: LayoutWords, header: str, footer: str) -> list[str]:
     """English always says there is nothing to offer. The Spanish layout has no line of its
     own for it, so it writes the English one only when Telegram would get no text at all."""
     if isinstance(words, SpanishWords) and (header != "" or footer != ""):

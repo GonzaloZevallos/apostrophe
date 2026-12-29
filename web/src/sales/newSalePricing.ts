@@ -11,8 +11,8 @@
 import type { MoneyFormat } from '../format/money'
 import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
-import { priceLines, priceLinesInputOf, priceSale, typeIndependentLines } from './pricing'
-import { type PricedLine, type readLinesOf, saleLineInputsOf } from './saleLines'
+import { priceLines, priceLinesInputOf, priceSale, productUnitOf, quoteOf, typeIndependentLines } from './pricing'
+import { type PricedLine, type readLinesOf, type SaleLineText, saleLineInputsOf } from './saleLines'
 import { isBlankShipping, parseShipping, shippingRefusalOf } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
@@ -190,35 +190,68 @@ export function pricedDraftLines(input: {
 }
 
 /** Whether the total is missing for a cause no retry clears: a refused shipping, or a line with no price on
- * the date, which the pricing knows once the date's reads are in, whatever the Customer type read is doing. */
+ * the date, which the pricing knows once the date's reads are in, whatever the Customer type read is doing.
+ * A problem known while `pricing` is still `notReady` is not counted here: `lineProblemsOf` lists those. */
 export function sellerMustFix(input: { pricing: NewSalePricing; shipping: string; format: MoneyFormat }): boolean {
   const { pricing, shipping, format } = input
   return shippingRefusalOf(shipping, format) !== null || (pricing.kind !== 'notReady' && pricing.unpricedIds.length > 0)
 }
 
+/** One thing the seller has to fix on one of the Sale's lines. */
+export type LineProblem =
+  | { productId: number; cause: 'quantity'; refusal: string }
+  | { productId: number; cause: 'noPrice' }
+
+/** The problems of the draft's lines that are known now, in draft order, a line's quantity before its price.
+ * A refused quantity text comes from `lineRead` (the last-known Products). `noPrice` is judged only from
+ * `dateProducts`, the sale's date's Products, and is none while they are `null`: a gone Product (or one with
+ * an unknown Unit) whatever the line carries, or a line with no Gift, no Special price and no price on the
+ * date. This is the only helper that reads `gift` or `specialPrice` to decide a warning; it computes no price. */
+export function lineProblemsOf(input: {
+  lines: readonly Pick<SaleLineText, 'productId' | 'gift' | 'specialPrice'>[]
+  lineRead: LineRead | null
+  dateProducts: readonly Variety[] | null
+}): LineProblem[] {
+  const { lines, lineRead, dateProducts } = input
+  const refusedById = new Map((lineRead?.refused ?? []).map((line) => [line.productId, line]))
+  const productById = dateProducts === null ? null : new Map(dateProducts.map((product) => [product.id, product]))
+  const problems: LineProblem[] = []
+  for (const { productId, gift, specialPrice } of lines) {
+    const refused = refusedById.get(productId)
+    if (refused?.cause === 'text') problems.push({ productId, cause: 'quantity', refusal: refused.refusal })
+    if (productById === null) continue
+    const product = productById.get(productId)
+    const gone = product === undefined || productUnitOf(product) === null
+    if (gone || (!gift && specialPrice === null && quoteOf(product, null) === null)) {
+      problems.push({ productId, cause: 'noPrice' })
+    }
+  }
+  return problems
+}
+
+/** A known problem of one of the Sale's lines, with its Product's name: what Collect warns of. */
+export type CollectWarning = LineProblem & { name: string }
+
 /** What Collect can do with the sale: the one place that decides it. */
 export type CollectState =
   | { kind: 'waiting' }
-  | { kind: 'fix'; warnings: readonly { id: number; name: string }[] }
+  | { kind: 'fix'; warnings: readonly CollectWarning[] }
   | { kind: 'ready'; complete: CompletePricing }
 
-/** Checked in this order: whatever `sellerMustFix` says is `fix`, whether or not the date's reads or the
- * Customer's type are in; then a complete sale is `ready`, with what the save is built from; anything else
- * is `waiting`. A line has no price only when its `pricing` is `null`: a Gift or a Special price line is never
- * judged by those fields here. `nameOf` gives the product's name for the id of each unpriced line, in draft
- * order (a draft line's id is its product id as text, `saleLineInputsOf`). */
+/** Checked in this order: a refused shipping or any line problem (`lineProblemsOf`) is `fix`, whether or not the
+ * other reads are in; then a complete sale is `ready`, with what the save is built from; anything else is
+ * `waiting`. The warnings are the line problems, in their order, named by `nameOf`; a refused shipping adds
+ * none, its own row explains it. */
 export function collectStateOf(input: {
   pricing: NewSalePricing
+  lineProblems: readonly LineProblem[]
   shipping: string
   format: MoneyFormat
   nameOf: (id: number) => string
 }): CollectState {
-  const { pricing, shipping, format, nameOf } = input
-  if (sellerMustFix({ pricing, shipping, format })) {
-    // A refused line (its Product is gone) reads as a no-price line: both come from `unpricedIds`, the list
-    // `complete` is gated on. A refused shipping is explained by its own row, so it adds no warning.
-    const ids = pricing.kind === 'notReady' ? [] : pricing.unpricedIds
-    return { kind: 'fix', warnings: ids.map((id) => ({ id, name: nameOf(id) })) }
+  const { pricing, lineProblems, shipping, format, nameOf } = input
+  if (shippingRefusalOf(shipping, format) !== null || lineProblems.length > 0) {
+    return { kind: 'fix', warnings: lineProblems.map((problem) => ({ ...problem, name: nameOf(problem.productId) })) }
   }
   if (pricing.kind === 'priced' && pricing.complete !== null) return { kind: 'ready', complete: pricing.complete }
   return { kind: 'waiting' }
@@ -228,7 +261,7 @@ export type CollectFigure = { kind: 'loading' } | { kind: 'none' } | { kind: 'to
 
 export interface CollectView {
   figure: CollectFigure
-  warnings: readonly { id: number; name: string }[]
+  warnings: readonly CollectWarning[]
   /** Set only when the sale is ready and both the date and the goods total differ from the snapshot's.
    * It carries goods figures (the lines only, no shipping), never `figure.total`. The loading mark is the
    * caller's, read as `view.figure.kind === 'loading'`. */

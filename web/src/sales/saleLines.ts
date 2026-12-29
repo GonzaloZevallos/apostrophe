@@ -27,9 +27,11 @@ export interface PricedLine {
   readonly specialPrice: number | null
 }
 
-/** A line whose quantity was refused: the Product and the text to show. */
+/** A line whose quantity was refused: the Product, why, and the text to show. `gone` is a null Unit (the
+ * Product is no longer offered, or its Unit is unknown); `text` is a quantity text its Unit does not take. */
 export interface RefusedLine {
   readonly productId: number
+  readonly cause: 'text' | 'gone'
   readonly refusal: string
 }
 
@@ -100,9 +102,10 @@ export function readLinesOf(
   const priced: PricedLine[] = []
   const refused: RefusedLine[] = []
   for (const line of lines) {
-    const read = lineQuantityOf(line, unitOf(line.productId))
+    const unit = unitOf(line.productId)
+    const read = lineQuantityOf(line, unit)
     if (!read.ok) {
-      refused.push({ productId: line.productId, refusal: read.refusal })
+      refused.push({ productId: line.productId, cause: unit === null ? 'gone' : 'text', refusal: read.refusal })
       continue
     }
     priced.push({

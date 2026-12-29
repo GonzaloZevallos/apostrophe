@@ -46,7 +46,8 @@ export type CollectReturnEvent =
   | { type: 'chose' }
   | { type: 'creating' }
   | { type: 'abandoned' }
-  /** `sellerMustFix`: the total is missing for a cause no retry clears (`sellerMustFix` in `newSalePricing.ts`). */
+  /** `sellerMustFix`: the total is missing for a cause no retry clears (`sellerMustFix` in `newSalePricing.ts`,
+   * or a known problem of a line, `lineProblemsOf`). */
   | ({ type: 'seen'; leaving: boolean; atRest: boolean; bar: SaleBarState; sellerMustFix: boolean } & Held)
 
 export const NO_COLLECT_RETURN: CollectReturn = { kind: 'idle' }
