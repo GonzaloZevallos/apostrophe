@@ -3926,13 +3926,45 @@ a.boton--enlace {
 }
 /* ===== end catalog-message ===== */
 
-.catalogo__vista-previa {
-  white-space: pre-wrap;
-  background: var(--superficie);
-  border-radius: var(--radio-panel);
-  padding: 14px;
-  font-size: 13px;
-  line-height: 1.6;
+/* The line over the message: the label wraps first, and the slot at its right keeps the width of
+ * "Back to the original" in every state, from the words in `data-reserve`, so nothing jumps. */
+.catalogo__rotulo {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: var(--alto-tocable);
+}
+
+.catalogo__rotulo > .rotulo {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.catalogo__volver {
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  align-items: center;
+  justify-items: end;
+  text-align: end;
+}
+
+.catalogo__volver::before,
+.catalogo__volver > .boton--enlace {
+  grid-area: 1 / 1;
+}
+
+.catalogo__volver::before {
+  content: attr(data-reserve);
+  visibility: hidden;
+  font-size: 15px;
+}
+
+.catalogo__volver > .boton--enlace {
+  touch-action: manipulation;
+  min-height: var(--alto-tocable);
 }
 
 .catalogo__lista {
