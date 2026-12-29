@@ -24,6 +24,7 @@ import { lineEditOf } from '../sales/saleLines'
 import { useNewSalePricing } from '../sales/useNewSalePricing'
 import { type SaleDraftApi, useSaleDraft } from '../sales/useSaleDraft'
 import type { Variety } from '../screens/Variedades'
+import { renderWithViewport } from '../test-viewport'
 import { aProduct } from './products'
 import CollectSheet, { type SavedSale } from '../screens/ventas/CollectSheet'
 
@@ -80,6 +81,11 @@ export interface CollectSpec {
   onSavingChange?: (saving: boolean) => void
   /** Passed to the Sheet as it is: with none, it offers no way to choose a Customer. */
   onChooseCustomer?: () => void
+  /**
+   * Mounts Collect as a computer: the viewport and the Sheet's own `computer` together, as the host has
+   * them. A test file that passes it calls `vi.unstubAllGlobals()` after each test.
+   */
+  computer?: boolean
 }
 
 export interface RenderedCollect {
@@ -123,7 +129,7 @@ function json(status: number, body: unknown): Response {
 }
 
 export function renderCollect(spec: CollectSpec): RenderedCollect {
-  const { decimals = 0, customerId = null, proposal = null, shipping = '0', note = '', broken = [] } = spec
+  const { decimals = 0, customerId = null, proposal = null, shipping = '0', note = '', broken = [], computer = false } = spec
   const customerName = spec.customerName === undefined ? 'Ana Paz' : spec.customerName
   const requests: string[] = []
   const calls = new Map<string, number>()
@@ -234,7 +240,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
         onSaved={spec.onSaved ?? (() => undefined)}
         onSavingChange={spec.onSavingChange ?? (() => undefined)}
         onChooseCustomer={spec.onChooseCustomer}
-        computer={false}
+        computer={computer}
         computerClass="pantalla cobro-modal"
         computerDialog
       />
@@ -254,15 +260,17 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
     ],
     { initialEntries: [HOME] },
   )
-  const view = render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MoneyFormatProvider format={{ symbol: '$', decimals }}>
-        <SheetRouterProvider router={router}>
-          <RouterProvider router={router} />
-        </SheetRouterProvider>
-      </MoneyFormatProvider>
-    </QueryClientProvider>,
-  )
+  const mount = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MoneyFormatProvider format={{ symbol: '$', decimals }}>
+          <SheetRouterProvider router={router}>
+            <RouterProvider router={router} />
+          </SheetRouterProvider>
+        </MoneyFormatProvider>
+      </QueryClientProvider>,
+    )
+  const view = computer ? renderWithViewport('computer', mount) : mount()
   return {
     unmount: view.unmount,
     draft: () => {

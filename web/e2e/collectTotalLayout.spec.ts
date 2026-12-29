@@ -4,14 +4,17 @@
  * held. The pricing read of a date is held, released or failed with `page.route`, and every
  * measurement comes after an assertion that only its state satisfies.
  *
- * Each state is one step that reaches the state and then measures it with `measure`, so another state
- * (a save that fails) is one more step.
+ * Each state is one step that reaches the state and then measures it with `measure`.
+ *
+ * On a computer a failed save's message has its place above Collect, so the button also stays put while
+ * a sale saves, fails, is retried and has its message cleared; each `POST /sales` is held with
+ * `page.route`.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { SALE_NEW } from '../src/routes.js'
-import { expect, test } from './fixtures.js'
+import { choosePaymentMethod, expect, test } from './fixtures.js'
 import {
   collectDialog,
   expectNewSaleOpen,
@@ -72,8 +75,8 @@ function partsOf(page: Page) {
     button: dialog.locator('button[type="submit"]'),
     total: dialog.getByText('Total', { exact: true }).locator('..'),
     received: dialog.getByLabel('Received', { exact: true }),
-    // The Sheet's last status region: it is under Received, and empty it has no words to be found by.
-    change: dialog.getByRole('status').last(),
+    // Empty, the Change row has no words to be found by, and a save's Offline notice is a status too.
+    change: dialog.locator('.cobro__vuelto'),
   }
 }
 
@@ -128,6 +131,87 @@ async function measure(page: Page, computer: boolean) {
   }
 }
 
+const SAVE_FAILURES = {
+  offline: { role: 'status', words: "You're offline", answer: (save: Route) => save.abort() },
+  notSaved: {
+    role: 'alert',
+    words: 'The sale was not saved. Your lines are kept, so try again.',
+    answer: (save: Route) => save.fulfill({ status: 500, json: {} }),
+  },
+  alreadySaved: {
+    role: 'alert',
+    words: 'This sale was already saved. Check it in Sales.',
+    answer: (save: Route) => save.fulfill({ status: 409, json: { code: 'sale.key_already_used' } }),
+  },
+} as const
+
+const total = (offsets: readonly number[]): number => offsets.reduce((sum, offset) => sum + offset, 0)
+
+/** A computer's save that fails, is retried and is cleared: the button keeps `expected` throughout. */
+async function saveAndFail(page: Page, expected: Box, expectedScroll: readonly number[]): Promise<void> {
+  const { button } = partsOf(page)
+  // What sits right before the button: the place kept for the messages.
+  const place = button.locator('xpath=preceding-sibling::*[1]')
+  const messages = place.getByRole('status').or(place.getByRole('alert'))
+  const rowGap = await button.locator('..').evaluate((form) => Number.parseFloat(getComputedStyle(form).rowGap))
+  const held: Route[] = []
+  await page.route(
+    (url) => url.pathname === '/sales',
+    async (route) => {
+      if (route.request().method() === 'POST') held.push(route)
+      else await route.fallback()
+    },
+  )
+
+  // The button may start below the fold. The seller scrolls to it before tapping, so the test does that
+  // once, here, and allows for that one scroll only: from now on neither the box nor the scroll may
+  // change, so a scroll the app makes when a message appears or goes fails like a moved button.
+  await settleFocusScroll(page)
+  await button.scrollIntoViewIfNeeded()
+  const resting = await boxOf(button)
+  const restingScroll = await scrollOf(button)
+  const scrolled = total(restingScroll) - total(expectedScroll)
+  expect({ ...resting, y: resting.y + scrolled }, 'the button, scrolled to').toEqual(expected)
+
+  const expectStill = async (state: string): Promise<void> => {
+    await settleFocusScroll(page)
+    expect(await boxOf(button), state).toEqual(resting)
+    expect(await scrollOf(button), `the scroll, ${state}`).toEqual(restingScroll)
+  }
+
+  /** Taps Collect, measures while it saves, and then answers the save as `failure` does. */
+  const fail = async (failure: keyof typeof SAVE_FAILURES): Promise<void> => {
+    const { role, words, answer } = SAVE_FAILURES[failure]
+    await button.click()
+    await expect.poll(() => held.length, 'a save is held').toBe(1)
+    await expect(button).toHaveText('Saving…')
+    await expect(messages).toHaveCount(0)
+    await expectStill(`saving, before ${failure}`)
+    for (const save of held.splice(0)) await answer(save)
+
+    const message = place.getByRole(role)
+    await expect(message).toContainText(words)
+    await expect(message).toBeVisible()
+    await expect(messages).toHaveCount(1)
+    await expectStill(failure)
+    const shown = await boxOf(message)
+    expect((await boxOf(button)).y - (shown.y + shown.height), `the gap under ${failure}`).toBeCloseTo(rowGap, 0)
+  }
+
+  await fail('offline')
+  await fail('notSaved')
+  await fail('alreadySaved')
+  await fail('offline')
+
+  await choosePaymentMethod(page, 'Transfer')
+  await expect(messages).toHaveCount(0)
+  await expectStill('the message cleared by another method')
+  await fail('notSaved')
+  await choosePaymentMethod(page, 'Cash')
+  await expect(messages).toHaveCount(0)
+  await expectStill('the message cleared by the first method')
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`Collect at ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport })
@@ -149,6 +233,8 @@ for (const viewport of VIEWPORTS) {
       await test.step('set-up: today, Received typed and the date row open', async () => {
         await openCollect(page)
         await expect(total).toContainText('$ 4.000')
+        // The computer's steps save, so they need a method.
+        if (computer) await choosePaymentMethod(page, 'Cash')
         await received.fill('5000')
         await expect(change).toContainText('Change')
         await dialog.getByRole('button', { name: /^Date, shipping and note/ }).click()
@@ -186,6 +272,8 @@ for (const viewport of VIEWPORTS) {
         expect(Math.abs(figure.x + figure.width - (row.x + row.width))).toBeLessThanOrEqual(1)
         return measured
       })
+
+      if (computer) await test.step('a save fails, is retried and is cleared', () => saveAndFail(page, loading.measured.button, loading.measured.scroll ?? []))
 
       const toFix = await test.step('something to fix: a refused Shipping charged', async () => {
         await setShipping(page, '-5')
