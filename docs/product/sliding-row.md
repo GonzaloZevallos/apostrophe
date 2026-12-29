@@ -3,6 +3,7 @@
 ## Jobs
 
 - Cuando voy bajando por una lista en el celular y una fila necesita que haga algo, quiero deslizarla hacia la izquierda y encontrar ahí sus acciones, como ya hago en WhatsApp o Telegram, para resolverlo en el momento mientras las demás filas siguen siendo fáciles de leer.
+- Cuando deslizo una fila en el celular para hacer algo con ella, quiero que cada acción se destaque con su ícono y su palabra completa, para tocar la correcta sin adivinar.
 
 ## Qué es
 
@@ -16,7 +17,7 @@ Es solo para el celular: una pantalla que la monte mantiene sus acciones visible
 
 ## La pieza
 
-Vive en `web/src/components/SlidingRow.tsx`, con su geometría en `web/src/components/SlidingRow.css`.
+Vive en `web/src/components/SlidingRow.tsx`, con su geometría y su aspecto en `web/src/components/SlidingRow.css`.
 
 Recibe:
 
@@ -40,11 +41,24 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 - El movimiento es suave solo si la persona no pidió reducir el movimiento.
 - Las acciones siguen disponibles para las tecnologías de asistencia con la fila cerrada.
 
+### El aspecto de una acción
+
+Decisión del dueño (Design 1: A):
+
+- Un bloque verde, plano y de esquinas rectas, tan alto como la fila, con el ícono arriba de la palabra. No toca la fila siguiente.
+- Mide como mínimo 44 x 44 px. Todas las acciones tienen el mismo ancho, de unos 80 px, con un ícono de 20 px y la palabra a 13 px con peso 600.
+- La palabra nunca se corta ni se acorta: pasa a otra línea dentro del bloque, aunque sea una sola palabra larga, y la fila crece si hace falta. Tiene esa misma altura cerrada y abierta, así que deslizar no mueve nada en vertical.
+- Presionada, muestra un anillo interior de color `--papel` y no se achica, para que no se abra un hueco alrededor del bloque.
+- No disponible, usa los mismos valores que cualquier botón no disponible de la app.
+
+Este aspecto está definido solo en `SlidingRow.css`, con tokens de diseño, y es la segunda excepción a la regla de que una clase pasada a un botón no le da un aspecto propio.
+
 ## Cómo se mide
 
-Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría de arriba. No pueden probar el toque, dónde se detiene el scroll ni qué regla de estilo gana.
+Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. No pueden probar el toque, dónde se detiene el scroll ni qué regla de estilo gana.
 
 Los criterios de éxito para quien vende se comprueban en un navegador cuando una pantalla monte la fila:
 
 1. Cerrada, muestra solo su contenido, y un deslizamiento hacia la izquierda muestra todas las acciones, en orden.
 2. Deslizar nunca abre el link ni dispara una acción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
+3. Una acción a la vista es fácil de leer y de tocar, mide al menos 44 x 44 px y se ve distinta cuando está presionada o no disponible.
