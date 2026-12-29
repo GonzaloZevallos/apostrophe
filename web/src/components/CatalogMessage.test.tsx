@@ -288,88 +288,98 @@ class FakeViewport extends EventTarget {
 }
 
 describe('the tapped line comes to the middle of what the keyboard leaves', () => {
-  /** A phone: a viewport that can shrink, and a window that records its scrolls. */
+  /** jsdom has no `scrollIntoView`; the mock keeps the element each call was made on. */
+  function recordScrolls() {
+    const scroll = vi.fn<Element['scrollIntoView']>()
+    fake(Element.prototype, 'scrollIntoView', scroll)
+    return scroll
+  }
+
+  /** A phone: a viewport that can shrink, and elements that record their scrolls. */
   function phone() {
     const viewport = new FakeViewport()
     fake(window, 'visualViewport', viewport)
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
-    return { viewport, scrollBy }
+    return { viewport, scroll: recordScrolls() }
   }
 
   /** Where the message sits on the screen; the preview's parent is the box that stays. */
   function placeMessage(top: number) {
     const message = preview().parentElement as HTMLElement
     const rect = vi.spyOn(message, 'getBoundingClientRect').mockReturnValue({ top } as DOMRect)
-    return (next: number) => rect.mockReturnValue({ top: next } as DOMRect)
+    expect(rect).not.toHaveBeenCalled()
   }
 
-  test('once, on the first shrink, by the distance from the line to the middle', () => {
-    const { viewport, scrollBy } = phone()
+  test('once, on the first shrink, centring the height of the tap', () => {
+    const { viewport, scroll } = phone()
     render(<Host />)
-    const moveMessage = placeMessage(100)
+    placeMessage(100)
     tap()
-    expect(scrollBy).not.toHaveBeenCalled()
-    moveMessage(40)
-    viewport.offsetTop = 10
+    expect(scroll).not.toHaveBeenCalled()
 
     viewport.resizeTo(500)
     viewport.resizeTo(400)
 
-    // The tap was 500 px under the message's top; the middle of what is left is at 10 + 250.
-    expect(scrollBy.mock.calls).toEqual([[{ top: 40 + 500 - 260, left: 0, behavior: 'instant' }]])
+    expect(scroll.mock.calls).toEqual([[{ block: 'center' }]])
+    // The tap was 500 px under the message's top, and what is scrolled to is out of the way.
+    const marker = scroll.mock.contexts[0] as HTMLElement
+    expect(marker.style.top).toBe('500px')
+    expect(marker.style.position).toBe('absolute')
+    expect(marker).toHaveAttribute('aria-hidden', 'true')
+    expect(marker).toBeEmptyDOMElement()
+    expect(marker.parentElement).toBe(field().parentElement)
   })
 
   test('also when the browser reports no spot: the tap still has a line', () => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     fake(document, 'caretPositionFromPoint', () => null)
     render(<Host />)
     tap()
 
     viewport.resizeTo(500)
 
-    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scroll).toHaveBeenCalledTimes(1)
   })
 
   test('a change that does not shrink moves nothing and leaves the one time for later', () => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     render(<Host />)
     tap()
 
     viewport.resizeTo(844)
     viewport.resizeTo(900)
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
     viewport.resizeTo(500)
 
-    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scroll).toHaveBeenCalledTimes(1)
   })
 
   test.each([
     ['typing', () => fireEvent.change(field(), { target: { value: 'Typed' } })],
     ['losing focus', () => act(() => field().blur())],
   ])('not after %s', (_case, leave) => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     render(<Host />)
     tap()
 
     leave()
     viewport.resizeTo(500)
 
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
   })
 
   test('not after the message is gone from the screen', () => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     const { unmount } = render(<Host />)
     tap()
 
     unmount()
     viewport.resizeTo(500)
 
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
   })
 
   test('not after the screen closes the field itself', () => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     const { rerender } = render(<Host />)
     tap()
 
@@ -377,29 +387,29 @@ describe('the tapped line comes to the middle of what the keyboard leaves', () =
     noField()
     viewport.resizeTo(500)
 
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
   })
 
   test('not for a keyboard opening, which has no tapped line', () => {
-    const { viewport, scrollBy } = phone()
+    const { viewport, scroll } = phone()
     render(<Host />)
     tap(0)
 
     viewport.resizeTo(500)
 
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
   })
 
   test('not where the browser cannot report changes to the visible area: the field still opens', () => {
     fake(window, 'visualViewport', null)
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
+    const scroll = recordScrolls()
     render(<Host />)
 
     tap()
     fireEvent.resize(window)
 
     expect(field()).toHaveFocus()
-    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scroll).not.toHaveBeenCalled()
   })
 })
 

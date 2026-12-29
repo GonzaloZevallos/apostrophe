@@ -57,19 +57,17 @@ export interface CatalogMessageProps {
 }
 
 /**
- * Brings the tapped point, `below` px under the top of `message`, to the middle of the visible
- * area the first time that area is smaller than now, as when the keyboard opens. The returned
- * function stops watching.
+ * Brings `marker`, which sits at the tapped point, to the middle of the screen the first time the
+ * visible area is smaller than now, as when the keyboard opens. The returned function stops watching.
  */
-function scrollOnFirstShrink(message: HTMLElement, viewport: VisualViewport, below: number): () => void {
+function scrollOnFirstShrink(marker: HTMLElement, viewport: VisualViewport): () => void {
   const openedAt = viewport.height
   const stop = () => viewport.removeEventListener('resize', onResize)
   function onResize() {
     if (viewport.height >= openedAt) return
     stop()
-    const point = message.getBoundingClientRect().top + below
-    // The centre of the visual viewport, not `nearest`: iOS shrinks only that one.
-    window.scrollBy({ top: point - (viewport.offsetTop + viewport.height / 2), left: 0, behavior: 'instant' })
+    // `center`, not `nearest`: iOS shrinks only the visual viewport, so a covered line passes for visible.
+    marker.scrollIntoView({ block: 'center' })
   }
   viewport.addEventListener('resize', onResize)
   return stop
@@ -88,6 +86,8 @@ export default function CatalogMessage({
 }: CatalogMessageProps) {
   const messageRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
+  // A textarea gives no rectangle for its caret, so this keeps the height of the tap.
+  const markerRef = useRef<HTMLSpanElement>(null)
   // Stops watching for the keyboard; does nothing when nothing is watched.
   const stopRef = useRef<() => void>(() => undefined)
   const messageId = useId()
@@ -110,10 +110,11 @@ export default function CatalogMessage({
     const pointer = event.detail !== 0
     const offset = pointer ? tappedOffset(event.currentTarget, event.clientX, event.clientY) : 0
     const message = messageRef.current
+    const marker = markerRef.current
     stopRef.current()
-    if (pointer && message && window.visualViewport) {
-      const below = event.clientY - message.getBoundingClientRect().top
-      stopRef.current = scrollOnFirstShrink(message, window.visualViewport, below)
+    if (pointer && message && marker && window.visualViewport) {
+      marker.style.top = `${event.clientY - message.getBoundingClientRect().top}px`
+      stopRef.current = scrollOnFirstShrink(marker, window.visualViewport)
     }
     flushSync(() => onEditingChange(true))
     fieldRef.current?.focus({ preventScroll: true })
@@ -121,7 +122,7 @@ export default function CatalogMessage({
   }
 
   return (
-    <div ref={messageRef} className="catalog-message" data-text={text}>
+    <div ref={messageRef} className="catalog-message" data-text={text} style={{ position: 'relative' }}>
       {open ? (
         <>
           <textarea
@@ -160,6 +161,7 @@ export default function CatalogMessage({
           <span id={messageId}>{bold}</span>
         </button>
       )}
+      <span ref={markerRef} aria-hidden="true" style={{ position: 'absolute' }} />
     </div>
   )
 }
