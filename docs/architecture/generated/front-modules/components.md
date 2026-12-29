@@ -49,6 +49,7 @@ subgraph src["src"]
     src_components_QuantityField_tsx["QuantityField.tsx"]
     src_components_QuantityInput_tsx["QuantityInput.tsx"]
     src_components_ReglaInsignia_tsx["ReglaInsignia.tsx"]
+    src_components_SaveFailureSlot_tsx["SaveFailureSlot.tsx"]
     src_components_SearchField_tsx["SearchField.tsx"]
     src_components_SegmentedChoice_tsx["SegmentedChoice.tsx"]
     src_components_SelectorPago_tsx["SelectorPago.tsx"]
@@ -126,6 +127,8 @@ src_components_QuantityField_tsx-->src_components_useQuantityText_ts
 src_components_QuantityInput_tsx-->src_components_FieldRefusal_tsx
 src_components_QuantityInput_tsx-->src_components_useQuantityText_ts
 src_components_ReglaInsignia_tsx-->src_components_Insignia_tsx
+src_components_SaveFailureSlot_tsx-->src_components_FieldRefusal_tsx
+src_components_SaveFailureSlot_tsx-->src_components_SinConexion_tsx
 src_components_SearchField_tsx-->src_components_Icono_tsx
 src_components_SearchField_tsx-->src_components_assignRef_ts
 src_components_SegmentedChoice_tsx-->src_components_fixedSets_ts
