@@ -150,15 +150,24 @@ export function collectButton(page: Page): Locator {
   return newSaleScreen(page).getByRole('button', { name: 'Collect', exact: true })
 }
 
-/** Collect's confirm: the button that saves the sale, named "Collect" and the total. */
+/** Collect's confirm: the button that saves the sale, named "Collect" and the total. Without a total it is
+ * `aria-disabled` and named "Getting total…" while waiting, or "Collect" when there is something to fix. */
 export function saveSaleButton(page: Page): Locator {
   return collectDialog(page).getByRole('button', { name: /^Collect/ })
 }
 
 /**
+ * Collect's submit button in any state. Found by its type, an exception to this file's rule of finding by
+ * role and name: its name is what changes between states, and a test has to hold on to it across them.
+ */
+export function collectSubmit(page: Page): Locator {
+  return collectDialog(page).locator('button[type="submit"]')
+}
+
+/**
  * Collect's confirm would save the sale: it is enabled and it names the figure, which is there
- * exactly when there is something to send. With no figure (a date's prices still coming) it is
- * named "Collect" alone and a tap on it does nothing.
+ * exactly when there is something to send. With no figure it is `aria-disabled` and named
+ * "Getting total…" (waiting, a date's prices still coming) or "Collect" (something to fix).
  */
 export async function expectSaleReadyToSend(page: Page): Promise<void> {
   await expect(saveSaleButton(page)).toBeEnabled()

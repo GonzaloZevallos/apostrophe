@@ -27,7 +27,7 @@ export async function guardWrites(context: BrowserContext, stubs: readonly Write
       return
     }
     const { pathname } = new URL(request.url())
-    const stub = [LOGOUT_STUB, ...stubs].find((s) => s.method === request.method() && s.path.test(pathname))
+    const stub = [...stubs, LOGOUT_STUB].find((s) => s.method === request.method() && s.path.test(pathname))
     if (stub === undefined) {
       await route.abort()
       return

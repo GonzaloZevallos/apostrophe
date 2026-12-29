@@ -1,14 +1,46 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { queryClient } from '../queryClient'
 import { ApiError, NetworkError } from './client'
 import { deleteBusinessLogo, getBusinessLogo, putBusinessLogo } from './businessLogo'
+import { keys } from './keys'
+
+// The stack of an error thrown under test names files that are not the app's, so it would be
+// ignored as foreign (see `errorReports/report.test.ts`).
+const stackTraceLimit = Error.stackTraceLimit
+Error.stackTraceLimit = 0
+afterAll(() => {
+  Error.stackTraceLimit = stackTraceLimit
+})
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+// The sender knows there is a Session by `me` in the app's own cache.
+beforeEach(() => {
+  queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+})
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  queryClient.clear()
 })
+
+/** Stubs `fetch`: the logo's call gets `answer`, a Front report gets its 204. */
+function stubLogoFetch(answer: Response | undefined): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => (path === '/error-reports' ? new Response(null, { status: 204 }) : answer)),
+  )
+}
+
+/** The kinds of the reports sent so far. */
+function reportedKinds(): unknown[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([path]) => path === '/error-reports')
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)
+}
 
 describe('getBusinessLogo', () => {
   test('a 200 gives the image as a Blob', async () => {
@@ -39,6 +71,21 @@ describe('getBusinessLogo', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(getBusinessLogo()).rejects.toBeInstanceOf(NetworkError)
+  })
+
+  test('an unexpected error sends one report and still rejects', async () => {
+    stubLogoFetch(undefined)
+
+    await expect(getBusinessLogo()).rejects.toBeInstanceOf(TypeError)
+    expect(reportedKinds()).toEqual(['TypeError'])
+  })
+
+  // The one report is the client's own, for a code the front has no words for.
+  test('a 404 adds no report to the one the client sends', async () => {
+    stubLogoFetch(jsonResponse(404, { code: 'business_logo.not_found' }))
+
+    await expect(getBusinessLogo()).resolves.toBeNull()
+    expect(reportedKinds()).toEqual(['UnknownRefusal'])
   })
 })
 
@@ -95,5 +142,20 @@ describe('deleteBusinessLogo', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('boom', { status: 500 })))
 
     await expect(deleteBusinessLogo()).rejects.toMatchObject({ status: 500 })
+  })
+
+  test('an unexpected error sends one report and still rejects', async () => {
+    stubLogoFetch(undefined)
+
+    await expect(deleteBusinessLogo()).rejects.toBeInstanceOf(TypeError)
+    expect(reportedKinds()).toEqual(['TypeError'])
+  })
+
+  // The one report is the client's own, for a code the front has no words for.
+  test('a 404 adds no report to the one the client sends', async () => {
+    stubLogoFetch(jsonResponse(404, { code: 'business_logo.not_found' }))
+
+    await expect(deleteBusinessLogo()).resolves.toBeUndefined()
+    expect(reportedKinds()).toEqual(['UnknownRefusal'])
   })
 })

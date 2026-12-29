@@ -305,6 +305,32 @@ textarea.campo__input {
   gap: var(--espacio-xs);
 }
 
+/* A copy of a text that only measures it: it holds the text's lines and is never seen. Where it must add
+ * no text to the page, its words are in `data-sizer`, and only an element with that attribute draws them:
+ * on any other, the pseudo-element would be one more item in the box it measures. */
+.text-sizer {
+  visibility: hidden;
+}
+
+/* The `/ ''` form gives the drawn words an empty alternative text; Safari before 17.4 drops that
+ * declaration and keeps the first. */
+.text-sizer[data-sizer]::before {
+  content: attr(data-sizer);
+  content: attr(data-sizer) / '';
+}
+
+/* The place kept above a save button (`SaveFailureSlot`): every message's sizer and the one shown share
+ * one cell, as tall as the tallest, and each sits against its bottom edge, next to the button. */
+.save-failure-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+
+.save-failure-slot > * {
+  grid-area: 1 / 1;
+}
+
 /* Record payment's preview line (`CobroPreviewLine`): two lines of body text high in every state, so
  * the sheet does not move when the figure arrives. */
 .cobro__vista-previa {
@@ -7949,17 +7975,6 @@ a.boton--enlace {
 
 .cobro__repreciado > * {
   grid-area: 1 / 1;
-}
-
-.cobro__repreciado-medida {
-  visibility: hidden;
-}
-
-/* The `/ ''` form gives the drawn words an empty alternative text; Safari before 17.4 drops that
- * declaration and keeps the first. */
-.cobro__repreciado-medida::before {
-  content: attr(data-sizer);
-  content: attr(data-sizer) / '';
 }
 
 /* Change is secondary to the Collect total: the muted ink, laid out like the Total row. */

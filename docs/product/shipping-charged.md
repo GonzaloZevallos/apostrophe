@@ -20,7 +20,7 @@ Desde la parte 1 de GH-1750, `sale-new` monta la New sale nueva, que usa `newSal
 
 - `pricedSaleOf` (`web/src/sales/newSalePricing.ts`) cotiza un Shipping charged en blanco como 0 y devuelve una venta completa: `collectStateOf` la da como lista para cobrar, con `shippingCharged` 0. La vendedora nunca ve que el campo esté mal por dejarlo vacío.
 - Un texto que `parseShipping` lee cotiza con ese monto, `'0'` incluido.
-- Un texto que no se lee (negativo, que no es un número, o con más decimales que los del Money format del Business) deja la venta con `complete: null`, que `collectStateOf` convierte en `shippingInvalid`.
+- Un texto que no se lee (negativo, que no es un número, o con más decimales que los del Money format del Business) deja la venta con `complete: null`, que `collectStateOf` convierte en `fix`.
 - El "en blanco es $0" vive solo en `pricedSaleOf`, a través de `isBlankShipping`. `parseShipping` no cambia y sigue diciendo que un texto en blanco no se lee.
 - El borrador de New sale abre el Shipping charged en `'0'` (`initialDraft`), y un campo que la vendedora vacía también cotiza como $0 (comentario de `pricedSaleOf` en `newSalePricing.ts`). Es el comportamiento buscado.
 
@@ -32,15 +32,15 @@ Desde la parte 1 de GH-1750, `sale-new` monta la New sale nueva, que usa `newSal
   - si no, `SALES_TEXT.shippingNotNegative`.
 - Si un texto se lee o no lo decide solo `parseShipping`; `parseMoneyInput` solo distingue el motivo de los demasiados decimales. El límite de decimales es el del Money format de cada Business, nunca uno fijo.
 - No agrega ninguna clave al Copy module: usa solo `shippingNotNegative` y `tooManyDecimalsMessage`, que ya existen.
-- El rechazo y la cotización nunca discrepan: un texto se rechaza exactamente cuando `collectStateOf(pricedSaleOf(...))` da `shippingInvalid`.
+- El rechazo y la cotización nunca discrepan: en una venta con todas las líneas con precio, un texto se rechaza exactamente cuando `collectStateOf` da `fix`.
 
 | Texto del Shipping charged | Cotización | Rechazo |
 |---|---|---|
 | en blanco (`''`, `'  '`) | lista, `shippingCharged` 0 | null |
 | legible por `parseShipping`, como `'0'` | lista con ese envío | null |
-| negativo, como `'-5'` | `shippingInvalid` | `shippingNotNegative` |
-| más decimales que el Money format | `shippingInvalid` | `tooManyDecimalsMessage(format)` |
-| no es un número, como `'abc'` | `shippingInvalid` | `shippingNotNegative` |
+| negativo, como `'-5'` | `fix` | `shippingNotNegative` |
+| más decimales que el Money format | `fix` | `tooManyDecimalsMessage(format)` |
+| no es un número, como `'abc'` | `fix` | `shippingNotNegative` |
 
 Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila que les den `parseShipping` y `parseMoneyInput` con cada Money format; esta capacidad no fija su resultado, solo que las dos comprobaciones coincidan.
 
@@ -57,10 +57,10 @@ Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila 
 
 ## Métricas
 
-- Test de tabla sobre `''`, `'  '`, `'0'`, `'-5'`, `'1,234'`, `'12,345'`, `'1,2345'` y `'abc'`, a 0 y a 2 decimales del Money format, que pasa en el Gate (vitest): `collectStateOf(pricedSaleOf(...))` es `shippingInvalid` exactamente cuando `shippingRefusalOf` no es null, y un texto en blanco da lista con `shippingCharged` 0.
+- Test de tabla sobre `''`, `'  '`, `'0'`, `'-5'`, `'1,234'`, `'12,345'`, `'1,2345'` y `'abc'`, a 0 y a 2 decimales del Money format, que pasa en el Gate (vitest): en una venta con todas las líneas con precio, `collectStateOf` es `fix` exactamente cuando `shippingRefusalOf` no es null, y un texto en blanco da lista con `shippingCharged` 0.
 - El caso existente de `newSalePricing.test.ts` con `''` da lista.
 - Un test con Testing Library fija que `NuevaVenta.tsx`, el formulario anterior, al que ya no se puede llegar, sigue rechazando un Shipping charged en blanco.
-- Textos en blanco que la cotización de la New sale nueva convierte en `shippingInvalid`: 0.
+- Textos en blanco que la cotización de la New sale nueva convierte en `fix`: 0.
 - Textos de la tabla en que el rechazo y la cotización discrepan: 0.
 - Claves del Copy module agregadas o cambiadas: 0; `en.baseline.json` sin cambios.
 - Cambios a `parseShipping` y a `NuevaVenta.tsx`: 0. Lugares fuera de `pricedSaleOf` que tratan un texto en blanco como $0: 0.

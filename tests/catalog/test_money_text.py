@@ -1,11 +1,12 @@
-"""`catalog.domain.text._money` (CODING_STANDARDS section 5): the catalog's own money style,
-the symbol attached to the figure, a dot every three digits and exactly the business's
+"""`catalog.domain.figures.money_figure` (CODING_STANDARDS section 5): the catalog's own money
+style, the symbol attached to the figure, a dot every three digits and exactly the business's
 decimals after a comma, from `Money` in integer arithmetic. The seam is the catalog text
 functions, so the table also runs through them."""
 
 import pytest
 
-from app.catalog.domain.text import _money, catalog_text
+from app.catalog.domain.figures import money_figure
+from app.catalog.domain.text import catalog_text
 from app.catalog.domain.words import CatalogWords
 from app.pinned_catalog.domain.bold import telegram_bold
 from app.shared.money import Money, MoneyFormat
@@ -41,7 +42,7 @@ WORDS = CatalogWords(
 def test_money_writes_the_symbol_the_dots_and_exactly_the_decimals(
     hundredths: int, symbol: str, decimals: int, expected: str
 ) -> None:
-    assert _money(Money(hundredths), MoneyFormat(symbol, decimals)) == expected
+    assert money_figure(Money(hundredths), MoneyFormat(symbol, decimals)) == expected
 
 
 @pytest.mark.parametrize("symbol", ["_", "[", "\\", "`", "*", "R$"])

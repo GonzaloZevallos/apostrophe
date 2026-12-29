@@ -32,6 +32,7 @@ import Loading from '../../components/Loading'
 import Sheet, { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
 import { SheetStackProvider, useSheet } from '../../components/useSheetStack'
+import { reportUnexpected } from '../../errorReports/report'
 import { COMMON_TEXT } from '../../copy/common'
 import { GENERIC_REFUSAL_MESSAGE, SETTINGS_TEXT } from '../../copy/settings'
 import { useViewport } from '../../shell/useViewport'
@@ -128,6 +129,7 @@ function Reasons() {
       queryClient.setQueryData(keys.withdrawalReasons(), await moveReason(reason.id, direction))
       refresh()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) refresh()
       else setMoveFailed(true)
     } finally {
@@ -143,6 +145,7 @@ function Reasons() {
       refresh()
       flash(SETTINGS_TEXT.reasonDeleted)
     } catch (caught) {
+      reportUnexpected(caught)
       setDeleting(null)
       if (caught instanceof ApiError && isGone(caught.code)) {
         refresh()
@@ -286,6 +289,7 @@ function ReasonSheet({
       else await renameReason(target.id, name)
       onSaved()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && isGone(caught.code)) {

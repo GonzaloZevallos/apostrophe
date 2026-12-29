@@ -15,6 +15,7 @@ import { NetworkError, post } from '../../api/client'
 import Boton from '../../components/Boton'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { copyText } from '../../clipboard'
 import { canShare, shareText } from '../../share'
 import { formatDateShort } from '../../format/dates'
@@ -56,6 +57,7 @@ export default function InvitePartner({
       setInvite(await post<Invite>('/invitations'))
       onLinkCreated()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setInviteOffline(true)
       } else {

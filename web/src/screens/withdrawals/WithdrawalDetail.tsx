@@ -20,6 +20,7 @@ import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
 import { deleteWithdrawal, getWithdrawal } from '../../api/stock'
+import { reportUnexpected } from '../../errorReports/report'
 import Boton from '../../components/Boton'
 import BotonLink from '../../components/BotonLink'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -84,6 +85,7 @@ export default function WithdrawalDetail() {
       flash.armAfterLeaving(STOCK_TEXT.retiroEliminado)
       back()
     } catch (caught) {
+      reportUnexpected(caught)
       setConfirmingDelete(false)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateStockAfterDeleting(queryClient, withdrawalId)
