@@ -34,3 +34,4 @@ class CatalogHeaderFooterRow(Base):
     business_id: Mapped[int] = mapped_column(ForeignKey("business.id"), unique=True)
     header: Mapped[str] = mapped_column(String(500))
     footer: Mapped[str] = mapped_column(String(500))
+    catalog_language: Mapped[str] = mapped_column(String(20))

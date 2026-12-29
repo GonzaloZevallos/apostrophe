@@ -32,6 +32,7 @@ erDiagram
     INTEGER business_id FK
     VARCHAR(500) header
     VARCHAR(500) footer
+    VARCHAR(20) catalog_language
   }
   customer {
     INTEGER id PK

@@ -109,6 +109,7 @@ def test_deleting_the_sale_clears_sale_id_and_keeps_the_key() -> None:
 def test_the_downgrade_refuses_while_a_key_is_held_and_names_only_the_table() -> None:
     engine = _engine()
     _insert_key(engine, sale_id=1)
+    downgrade_to(engine, "0038")
     before = _schema(engine)
 
     with pytest.raises(Exception, match="^sale_save_key holds rows") as refusal:

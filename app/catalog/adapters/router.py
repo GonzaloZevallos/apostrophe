@@ -221,5 +221,6 @@ def put_header_footer(
             body.header,
             body.footer,
             today,
+            body.catalog_language,
         )
         return CatalogOut.of(view)
