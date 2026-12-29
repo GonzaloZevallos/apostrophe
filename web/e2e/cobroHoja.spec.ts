@@ -230,10 +230,11 @@ async function expectReadableFill(page: Page): Promise<string> {
   return fill
 }
 
-/** The focused row on a phone, in both themes: a soft fill, no visible outline, and the box it had without focus. */
+/** The focused row on a phone, in both themes: a soft rounded fill, no visible outline, and the box it had without focus. */
 async function expectFocusedRowLook(page: Page, unfocused: { width: number; height: number }): Promise<void> {
   const row = customerRow(page)
   const light = await expectReadableFill(page)
+  await expect(row).not.toHaveCSS('border-radius', '0px')
   expect(parseColour(await row.evaluate((element) => getComputedStyle(element).outlineColor)).a).toBe(0)
   const box = await row.boundingBox()
   expect(box?.width).toBe(unfocused.width)

@@ -1,8 +1,9 @@
 /**
  * `useReturnToPlace`: brings focus back to the customer's target when Record payment was
  * saved or closed. The target is the link to the path the caller names (`targetPath`), by default
- * the customer's Record payment link; `Clientes` names the card's on a phone (payment-return.md). The hand-off (`paymentReturn.ts`) holds a customer id, written by
- * `CobroRoute` on a save or a Close: opening the link and Back leave none. The page's scroll is not this hook's: it belongs
+ * the customer's Record payment link; `Clientes` names the card's on a phone (payment-return.md).
+ * The hand-off (`paymentReturn.ts`) holds a customer id, written by `CobroRoute` on a save or a
+ * Close: opening the link and Back leave none. The page's scroll is not this hook's: it belongs
  * to `shell/ScrollSync.tsx` alone (ADR-0069), which restores the screen's place on the way
  * back; this hook never scrolls.
  *   - Under the sheet (the location is Record payment's), the mount takes nothing.

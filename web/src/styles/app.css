@@ -1780,7 +1780,7 @@ a.ajustes-tema__opcion {
   text-decoration: none;
 }
 
-/* The row with focus on a phone, as after Record payment (payment-return.md): a soft fill only,
+/* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
  * carried past both sides by shadows since the row has no side padding. The transparent outline is
  * what forced colors draws. A pressed row keeps its own fill alone. */
 @media (max-width: 899.98px) {
@@ -1789,6 +1789,7 @@ a.ajustes-tema__opcion {
   }
 
   .lista-clientes__fila:focus:not(:active) {
+    border-radius: var(--radio-campo);
     background-color: var(--fondo-foco);
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--fondo-foco),

@@ -62,10 +62,10 @@ export const SEARCHING = CUSTOMERS_TEXT.searching
 const customerCardPath = (id: number): string => pathTo(CUSTOMER, { id })
 
 /**
- * Where focus lands when the customer's row (on a phone) or "Collect" (on a computer) is gone: the "Owed to you" block, the debtors
- * notice (its button once shown, else its slot), the selected segment option (the "All" view has
- * no block). `null` leaves it to the search field (a typed query draws the flat list with no
- * segments).
+ * Where focus lands when the customer's row (on a phone) or "Collect" (on a computer) is gone:
+ * the "Owed to you" block, the debtors notice (its button once shown, else its slot), the selected
+ * segment option (the "All" view has no block). `null` leaves it to the search field (a typed query
+ * draws the flat list with no segments).
  */
 function segmentPlace(root: HTMLElement): HTMLElement | null {
   const notice = root.querySelector<HTMLElement>(`[data-place="${DEBTORS_NOTICE_PLACE}"]`)
