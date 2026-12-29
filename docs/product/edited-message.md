@@ -32,7 +32,7 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 
 ### Qué muestra
 
-- **Vista previa**: sin edición y sin estar editando, muestra el mensaje con la negrita como se ve en Telegram. Es un botón de verdad.
+- **Vista previa**: sin edición y sin estar editando, muestra el mensaje con la negrita como se ve en Telegram. Es un botón de verdad, y los nombres de Products que aparecen en él no son links: un toque en cualquier parte abre el campo.
 - **Campo de texto**: mientras se está editando o hay una edición, muestra en el mismo lugar un campo con la edición o, si no hay ninguna, con el texto plano, sin los marcadores de negrita emparejados.
 - **Estado vacío** (catalog.md): solo cuando no hay ni texto ni edición.
 - **Desactivado**: hasta que esta visita lee el Catalog con éxito, la vista previa no se abre y conserva sus colores normales.
@@ -60,26 +60,28 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 - **Sin edición**: envían lo mismo que siempre (catalog.md). Están desactivados hasta que esta visita lee el Catalog con éxito y mientras hay una lectura en curso. Después de esa primera lectura, una pausada por falta de conexión no los desactiva.
 - **Con una edición**: envían la edición exacta, `**` incluidos, aunque haya una lectura en curso. La edición queda en pantalla y se puede volver a enviar.
 - **Con un mensaje en blanco**: están desactivados.
+- **Si copiar o compartir falla**: se ve el mensaje de siempre (catalog.md) y la edición queda.
 
 ## Volver al original
 
 - "Back to the original" (`products:catalogEdit.backToTheOriginal`) se muestra solo mientras hay una edición, a la derecha de la línea "How it looks in Telegram".
 - Es un solo toque, sin confirmación: vuelve el texto de la app, se cierra el campo, la vista previa toma el foco sin mover la página y el Catalog se lee de nuevo. Es la única acción que le da el foco a la vista previa.
+- Si ya no califica nada, lleva al estado vacío, donde no hay vista previa que tome el foco.
 - Lo que se tipea durante esa lectura se conserva. Si la lectura falla, queda el último texto y no aparece ningún mensaje nuevo.
-- La línea mide al menos 44 px de alto y reserva el ancho del botón en todos los estados, así que nada salta cuando aparece. Sin edición, ese lugar no tiene texto ni nombre accesible. A 320 px la etiqueta puede ocupar dos líneas, y no hay scroll horizontal a 320 px ni a 246 px.
+- La línea mide al menos 44 px de alto y reserva el ancho del botón en todos los estados, así que nada salta cuando aparece. Sin edición, ese lugar no tiene texto ni nombre accesible. En un ancho angosto, como 320 px, la etiqueta puede ocupar más de una línea, y no hay scroll horizontal a 320 px ni a 246 px.
 
 ## Cuando el texto de la app cambia o no se puede leer
 
 - **La primera lectura de la visita falla**: la pantalla muestra su error de siempre, aunque haya un texto anterior en la caché.
-- **La primera lectura queda pausada por falta de conexión**: si hay un texto en la caché, se muestra, con el mensaje, Copy y Share desactivados.
-- **Falla una lectura posterior a una exitosa**: queda el último texto en pantalla.
+- **La primera lectura queda pausada por falta de conexión**: si hay un texto en la caché, se muestra, con el mensaje, Copy y Share desactivados. Sin nada en la caché, sigue el estado de carga hasta que vuelve la conexión.
+- **Falla una lectura posterior a una exitosa**: queda el último texto en pantalla, o la edición si hay una.
 - **Una lectura posterior trae otro texto**: no reemplaza la edición y no hay ningún aviso. "Back to the original" trae el texto actual.
 - **Una lectura posterior trae el mismo texto que la edición**: deja de haber edición, y la vieja no vuelve con una lectura siguiente.
 - **Ya no califica nada**: con una edición, el mensaje y los botones siguen ahí. Sin edición, se ve el estado vacío, un campo abierto se cierra y un texto posterior no aparece ya abierto.
 
 ## Salir con una edición
 
-- Salir por la app, también con los links de la propia pantalla, pregunta "Discard the message?" (`products:catalogEdit.discardTheMessage`), con las palabras compartidas para lo que se pierde y para las dos respuestas.
+- Salir por la app, también con los links de la propia pantalla, pregunta "Discard the message?" (`products:catalogEdit.discardTheMessage`), con las palabras compartidas para lo que se pierde y para las dos respuestas. Pregunta también si la edición ya se envió, porque sigue en pantalla.
 - "No, keep editing" se queda en la pantalla con la edición intacta; "Yes, discard it" sale y la edición se pierde.
 - Recargar no pregunta, y la edición se pierde.
 - Sin edición, salir nunca pregunta.
@@ -114,7 +116,7 @@ Se leen de los tests y del PR. La app no registra ningún uso de la edición.
 
 - **Lo que se ve es lo que sale (criterio 1)**: en los tests, Copy y Share reciben exactamente el texto del campo, `**` incluidos, y la edición sigue en pantalla después de enviar. 100% de aprobación. Vale también para Copy por el http plano de la red de casa (`web/e2e/catalogInsecureOrigin.spec.ts`).
 - **De una sola vez (criterio 2)**: editar hace 0 escrituras en el servidor y 0 en el almacenamiento del navegador. Un toque en "Back to the original" trae el texto de la app, las dos respuestas de la pregunta al salir hacen lo que dicen y la línea bajo Publish sigue a la edición.
-- **Lecturas**: los tests cubren una primera lectura fallida y una pausada con datos en la caché, una lectura que falla al volver al original, lo tipeado durante esa lectura, una lectura igual a la edición seguida de una distinta, y nada para ofrecer con una edición.
+- **Lecturas**: los tests cubren una primera lectura fallida y una pausada con datos en la caché, una pausada después de una exitosa, una posterior que falla con una edición en pantalla, una que falla al volver al original, lo tipeado durante esa lectura, una lectura igual a la edición seguida de una distinta, y nada para ofrecer con una edición y sin ella.
 - **Rápido (criterio 3)**: a 390x844 y con el foco en el campo, un toque en Copy y uno en Share funcionan, sin edición y con ella, y uno en "Back to the original" con una edición. La posición de Copy es la misma antes de abrir, con el campo abierto y después de cerrarlo sin tocar, y el campo no tiene scroll propio (`web/e2e/catalog.spec.ts`).
 - **En el teléfono**: el Mobile check recorre el mensaje editado y la pregunta al salir, sin ningún infractor nuevo.
 - **Lo que el CI no prueba**: un teléfono de verdad con el teclado abierto. El primer toque en Copy, Share y "Back to the original", que el teclado no tape lo que se tipea y que la última línea no quede oculta se declaran en el PR como no comprobados.
