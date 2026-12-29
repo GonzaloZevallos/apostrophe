@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.catalog.adapters.babel_words import BabelCatalogWords
+from app.catalog.domain.header_footer import CatalogLanguageChoice
 from app.catalog.domain.text import catalog_text, pinned_catalog_text
 from app.settings import DEFAULT_LOCALES_DIR
 from app.shared.copy import CopyCatalog, MissingCatalogKey, compile_po, read_catalog
@@ -15,6 +16,8 @@ from app.shared.language import ENGLISH, TEST_LOCALE, Language
 from app.shared.money import MoneyFormat
 from app.shared.unit import Unit
 from tests.catalog.reference_texts import CASES, Case
+from tests.catalog.spanish_reference_texts import CASES as SPANISH_CASES
+from tests.catalog.spanish_reference_texts import SpanishCase
 
 DOLLARS = MoneyFormat(symbol="$", decimals=0)
 
@@ -30,6 +33,26 @@ def test_production_english_writes_the_reference_literals(case: Case) -> None:
     assert catalog_text(words, DOLLARS, case.header, case.footer, case.entries) == case.expected
     expected = case.expected if case.expected is not None else case.expected_pinned
     assert pinned_catalog_text(words, DOLLARS, case.header, case.footer, case.entries) == expected
+
+
+@pytest.mark.parametrize("case", SPANISH_CASES, ids=lambda case: case.name)
+def test_the_spanish_choice_writes_the_spanish_reference_literals(case: SpanishCase) -> None:
+    words = production_words().words_for(CatalogLanguageChoice.SPANISH)
+
+    text = catalog_text(words, case.money, case.header, case.footer, case.entries)
+    pinned = pinned_catalog_text(words, case.money, case.header, case.footer, case.entries)
+
+    assert text == case.expected
+    assert pinned == case.expected
+
+
+def test_the_spanish_nothing_to_offer_line_is_english_with_the_test_locale_loaded() -> None:
+    words = production_words()
+
+    spanish = words.words_for(CatalogLanguageChoice.SPANISH)
+
+    assert pinned_catalog_text(spanish, DOLLARS, "", "", []) == "Nothing to offer for now."
+    assert words.words_for(TEST_LOCALE).nothing_to_offer != "Nothing to offer for now."
 
 
 @pytest.fixture

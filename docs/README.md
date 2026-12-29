@@ -29,6 +29,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Design capture](product/design-capture.md)
 - [Design direction](product/design-direction.md)
 - [Drawing as guide](product/drawing-as-guide.md)
+- [Edited message](product/edited-message.md)
 - [Error records](product/error-records.md)
 - [Expenses](product/expenses.md)
 - [Gate](product/gate.md)
