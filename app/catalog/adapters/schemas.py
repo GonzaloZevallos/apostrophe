@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.catalog.application.read_archived import ArchivedCatalogVarietyView
 from app.catalog.application.read_catalog import CatalogVarietyView, CatalogView
+from app.catalog.domain.header_footer import CatalogLanguageChoice
 from app.catalog.domain.product import CatalogState
 
 
@@ -17,6 +18,7 @@ class CatalogAttributesIn(BaseModel):
 class HeaderFooterIn(BaseModel):
     header: str
     footer: str
+    catalog_language: CatalogLanguageChoice | None = None
 
 
 class CatalogProductOut(BaseModel):
@@ -45,6 +47,7 @@ class CatalogOut(BaseModel):
     text: str | None
     header: str
     footer: str
+    catalog_language: CatalogLanguageChoice
     products: list[CatalogProductOut]
 
     @classmethod
@@ -53,6 +56,7 @@ class CatalogOut(BaseModel):
             text=view.text,
             header=view.header,
             footer=view.footer,
+            catalog_language=view.catalog_language,
             products=[CatalogProductOut.of(v) for v in view.varieties],
         )
 
