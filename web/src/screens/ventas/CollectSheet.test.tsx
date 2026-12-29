@@ -1315,6 +1315,8 @@ test('clearing the date keeps the date, makes no request and keeps the total', a
   await screen.findByRole('button', { name: 'Collect $ 2.000' })
   const asked = view.requests.length
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } })
+  // The shared date row settles the emptied input when the field is left.
+  fireEvent.blur(screen.getByLabelText('Date'))
   expect(screen.getByLabelText('Date')).toHaveValue(PAST)
   expect(screen.getByRole('button', { name: 'Collect $ 2.000' })).toBeInTheDocument()
   expect(totalRow()).toHaveTextContent('$ 2.000')
@@ -1584,4 +1586,132 @@ test('a save that fails unexpectedly after it was accepted sends one report and 
   expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
   const reports = vi.mocked(fetch).mock.calls.filter(([path]) => path === '/error-reports')
   expect(reports.map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)).toEqual(['TypeError'])
+})
+
+describe('each problem of the lines', () => {
+  const QUANTITY_WARNING = 'Rosa: Enter a quantity above 0.'
+  const LINES = [
+    { productId: 8, quantity: '1' },
+    { productId: 7, quantity: '1' },
+    { productId: 9, quantity: '1' },
+  ]
+  const ALL = [productOf(8, 'Lirio', 500), productOf(7, 'Rosa', 1000), productOf(9, 'Dalia', 700)]
+  /** `PAST` has no price for Lirio or Rosa and no longer offers Dalia. */
+  const PAST_PRODUCTS = [productOf(8, 'Lirio', null), productOf(7, 'Rosa', null)]
+  /** The Sheet's own warnings, under Total: the first status region, one child per warning. */
+  const warningTexts = () => Array.from((screen.getAllByRole('status')[0] as HTMLElement).children, (child) => child.textContent)
+  const rowExpanded = () => screen.getByRole('button', { name: ROW_TITLE }).getAttribute('aria-expanded')
+
+  async function closeRow(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    expect(rowExpanded()).toBe('false')
+  }
+
+  test.each<[string, 'held' | 'broken']>([
+    ['held', 'held'],
+    ['failed', 'broken'],
+  ])("a quantity refused after opening is fix with its sentence while the new date's Products are %s", async (_name, answer) => {
+    const user = userEvent.setup()
+    mountOn({ products: (date) => (date === PAST ? answer : rosa(1000)) })
+    await ready()
+    await setDate(user, PAST)
+    await screen.findByRole('button', { name: GETTING_TOTAL })
+    drive((draft) => draft.writeQuantity(7, '0', false))
+    const warning = await screen.findByText(QUANTITY_WARNING)
+    expect(warning.closest('[role="status"]')).not.toBeNull()
+    expect(warning.closest('[inert]')).toBeNull()
+    expectFix()
+    expect(warningTexts()).toEqual([QUANTITY_WARNING])
+    await user.click(screen.getByRole('button', { name: 'Collect' }))
+    await expectPosts(0)
+  })
+
+  test.each<[string, 'held' | 'broken', CollectSpec['settingsLater']]>([
+    ['held', 'held', undefined],
+    ['failed', 'broken', undefined],
+    ['held, with the settings then failing', 'held', 'broken'],
+    ['held, with the settings then held', 'held', 'held'],
+  ])(
+    "a missing price and a gone Product are waiting while the new date's Products are %s, and fix once they are in",
+    async (_name, answer, settingsLater) => {
+      const user = userEvent.setup()
+      const view = mountOn({
+        lines: LINES,
+        products: (date, call) => (date !== PAST ? ALL : call === 1 ? answer : PAST_PRODUCTS),
+        settingsLater,
+      })
+      await ready()
+      await setDate(user, PAST)
+      await screen.findByRole('button', { name: GETTING_TOTAL })
+      expectWaiting()
+      expect(warningTexts()).toEqual([])
+      // A held read is answered; a failed one is read again by choosing its date again.
+      if (answer === 'held') view.release(PAST)
+      else {
+        await setDate(user, OTHER)
+        await screen.findByRole('button', { name: /^Collect \$/ })
+        await setDate(user, PAST)
+      }
+      await screen.findByText(noPriceLine('Dalia'))
+      expectFix()
+      expect(warningTexts()).toEqual([noPriceLine('Lirio'), noPriceLine('Rosa'), noPriceLine('Dalia')])
+      await user.click(screen.getByRole('button', { name: 'Collect' }))
+      await expectPosts(0)
+    },
+  )
+
+  test('with the row closed every warning shows, in line order, quantity first on one Product', async () => {
+    const user = userEvent.setup()
+    mountOn({ lines: LINES, products: (date) => (date === PAST ? PAST_PRODUCTS : ALL) })
+    await ready()
+    await setDate(user, PAST)
+    await closeRow(user)
+    drive((draft) => draft.writeQuantity(7, '0', false))
+    await screen.findByText(QUANTITY_WARNING)
+    expect(warningTexts()).toEqual([
+      noPriceLine('Lirio'),
+      QUANTITY_WARNING,
+      noPriceLine('Rosa'),
+      noPriceLine('Dalia'),
+    ])
+    expectFix()
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument()
+  })
+
+  test('a date change away from a date with no price is waiting until the new Products are in', async () => {
+    const user = userEvent.setup()
+    const view = mountOn({
+      products: (date, call) => (date === PAST ? rosa(null) : date === OTHER && call === 1 ? 'held' : rosa(1000)),
+    })
+    await ready()
+    await setDate(user, PAST)
+    await screen.findByText(noPriceLine('Rosa'))
+    await setDate(user, OTHER)
+    await screen.findByRole('button', { name: GETTING_TOTAL })
+    expectWaiting()
+    expect(warningTexts()).toEqual([])
+    view.release(OTHER)
+    expect(await screen.findByRole('button', { name: 'Collect $ 1.000' })).toBeInTheDocument()
+  })
+
+  test('once everything is fixed the total is back, with the shipping, the Note and the payment choice kept', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: rosa(1000) })
+    await ready()
+    await pickMethod(user, 'Owes it')
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    await user.clear(screen.getByLabelText('Shipping charged'))
+    await user.type(screen.getByLabelText('Shipping charged'), '300')
+    await user.type(screen.getByLabelText('Note'), 'Leave at the door')
+    drive((draft) => draft.writeQuantity(7, '0', false))
+    await screen.findByText(QUANTITY_WARNING)
+    await user.click(screen.getByRole('button', { name: 'Collect' }))
+    drive((draft) => draft.writeQuantity(7, '2', false))
+    expect(await screen.findByRole('button', { name: 'Collect $ 2.300' })).toBeInTheDocument()
+    expect(warningTexts()).toEqual([])
+    expect(screen.getByLabelText('Shipping charged')).toHaveValue('300')
+    expect(screen.getByLabelText('Note')).toHaveValue('Leave at the door')
+    expect(field()).toHaveAccessibleName(/Owes it/)
+    await expectPosts(0)
+  })
 })

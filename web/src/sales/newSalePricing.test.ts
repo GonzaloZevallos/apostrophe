@@ -10,6 +10,9 @@ import {
   collectStateOf,
   collectViewOf,
   type CompletePricing,
+  type LineProblem,
+  lineProblemsOf,
+  type LineRead,
   newSaleReady,
   pricedDraftLines,
   pricedSaleOf,
@@ -211,11 +214,12 @@ describe('a pending Customer type', () => {
     // Product 9 is not offered, so its line is refused; product 2 has no price that day.
     const lines = [draftLineOf(9), draftLineOf(1), { ...draftLineOf(3), specialPrice: 700 }, draftLineOf(2)]
     const result = pricedSaleOf({ ...PENDING, products: THREE, lineRead: lineReadOf(lines), shipping: '0', format: FORMAT, draftIds: [9, 1, 3, 2] })
-    expect(stateOf(result, { name: (id) => `product ${id}` })).toEqual({
+    const lineProblems = lineProblemsOf({ lines, lineRead: lineReadOf(lines), dateProducts: THREE })
+    expect(stateOf(result, { name: (id) => `product ${id}`, lineProblems })).toEqual({
       kind: 'fix',
       warnings: [
-        { id: 9, name: 'product 9' },
-        { id: 2, name: 'product 2' },
+        { productId: 9, name: 'product 9', cause: 'noPrice' },
+        { productId: 2, name: 'product 2', cause: 'noPrice' },
       ],
     })
   })
@@ -255,10 +259,19 @@ const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIR
 /** `collectStateOf` as Collect calls it: `shipping` is the text the pricing was built with. */
 function stateOf(
   pricing: NewSalePricing,
-  { name = nameOf, shipping = '0', format = FORMAT }: { name?: (id: number) => string; shipping?: string; format?: typeof FORMAT } = {},
+  {
+    lineProblems = [],
+    name = nameOf,
+    shipping = '0',
+    format = FORMAT,
+  }: { lineProblems?: LineProblem[]; name?: (id: number) => string; shipping?: string; format?: typeof FORMAT } = {},
 ) {
-  return collectStateOf({ pricing, shipping, format, nameOf: name })
+  return collectStateOf({ pricing, lineProblems, shipping, format, nameOf: name })
 }
+
+/** The problems of `lines` once the date's Products (`dateProducts`) are in. */
+const problemsFor = (lines: DraftLine[], dateProducts: Variety[] | null = PRODUCTS_WITH_THIRD) =>
+  lineProblemsOf({ lines, lineRead: lineReadOf(lines), dateProducts })
 
 describe('collectStateOf', () => {
   test('a Gift line and a Special price line on a no-price date stay priced', () => {
@@ -271,11 +284,11 @@ describe('collectStateOf', () => {
 
   test('the unpriced lines are named by nameOf, in draft order', () => {
     const lines = [draftLineOf(3), draftLineOf(1), draftLineOf(2)]
-    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD))).toEqual({
+    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD), { lineProblems: problemsFor(lines) })).toEqual({
       kind: 'fix',
       warnings: [
-        { id: 3, name: 'Otra sin precio' },
-        { id: 2, name: 'Sin precio' },
+        { productId: 3, name: 'Otra sin precio', cause: 'noPrice' },
+        { productId: 2, name: 'Sin precio', cause: 'noPrice' },
       ],
     })
   })
@@ -284,21 +297,21 @@ describe('collectStateOf', () => {
     // Product 9 has no Product (refused), product 2 has no price, product 3 has no price: draft order 3, 9, 1, 2.
     const lines = [draftLineOf(3), draftLineOf(9), draftLineOf(1), draftLineOf(2)]
     const names = (id: number) => (id === 9 ? 'Gone' : nameOf(id))
-    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD), { name: names })).toEqual({
+    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD), { name: names, lineProblems: problemsFor(lines) })).toEqual({
       kind: 'fix',
       warnings: [
-        { id: 3, name: 'Otra sin precio' },
-        { id: 9, name: 'Gone' },
-        { id: 2, name: 'Sin precio' },
+        { productId: 3, name: 'Otra sin precio', cause: 'noPrice' },
+        { productId: 9, name: 'Gone', cause: 'noPrice' },
+        { productId: 2, name: 'Sin precio', cause: 'noPrice' },
       ],
     })
   })
 
   test('a refused line with a readable shipping gives fix with its name', () => {
     const lines = [draftLineOf(1), draftLineOf(9)]
-    expect(stateOf(pricedOf(lines, '0'), { name: () => 'Gone' })).toEqual({
+    expect(stateOf(pricedOf(lines, '0'), { name: () => 'Gone', lineProblems: problemsFor(lines) })).toEqual({
       kind: 'fix',
-      warnings: [{ id: 9, name: 'Gone' }],
+      warnings: [{ productId: 9, name: 'Gone', cause: 'noPrice' }],
     })
   })
 
@@ -338,9 +351,9 @@ describe('collectStateOf', () => {
   })
 
   test('two causes at once are fix, with the line named and the shipping left to its own refusal', () => {
-    expect(stateOf(pricedOf(WITH_UNPRICED, 'abc'), { shipping: 'abc' })).toEqual({
+    expect(stateOf(pricedOf(WITH_UNPRICED, 'abc'), { shipping: 'abc', lineProblems: problemsFor(WITH_UNPRICED) })).toEqual({
       kind: 'fix',
-      warnings: [{ id: 2, name: 'Sin precio' }],
+      warnings: [{ productId: 2, name: 'Sin precio', cause: 'noPrice' }],
     })
   })
 
@@ -356,13 +369,155 @@ describe('collectStateOf', () => {
   test('a pending Customer type with an unpriced line is fix', () => {
     const pending = pricedSaleOf({ ...READY, customerTypeId: 'pending', lineRead: lineReadOf(WITH_UNPRICED), shipping: '0', format: FORMAT })
     expect(pending.kind).toBe('typePending')
-    expect(stateOf(pending)).toEqual({ kind: 'fix', warnings: [{ id: 2, name: 'Sin precio' }] })
+    expect(stateOf(pending, { lineProblems: problemsFor(WITH_UNPRICED) })).toEqual({
+      kind: 'fix',
+      warnings: [{ productId: 2, name: 'Sin precio', cause: 'noPrice' }],
+    })
   })
 
   test('a complete sale gives ready with that complete pricing', () => {
     const priced = pricedOf(PRICED_LINES, '0')
     const state = stateOf(priced)
     expect(state.kind === 'ready' && state.complete).toBe(priced.complete)
+  })
+
+  const REFUSED_ROSA: DraftLine = { ...draftLineOf(1), quantityText: '0' }
+  const QUANTITY = { productId: 1, name: 'Rosa', cause: 'quantity', refusal: 'Enter a quantity above 0.' }
+
+  test('one Product with a refused quantity and no price has both warnings, quantity first', () => {
+    const lines: DraftLine[] = [{ ...draftLineOf(2), quantityText: '0' }]
+    expect(stateOf(pricedOf(lines, '0'), { lineProblems: problemsFor(lines) })).toEqual({
+      kind: 'fix',
+      warnings: [
+        { productId: 2, name: 'Sin precio', cause: 'quantity', refusal: 'Enter a quantity above 0.' },
+        { productId: 2, name: 'Sin precio', cause: 'noPrice' },
+      ],
+    })
+  })
+
+  test('a refused shipping and line problems are one fix, with every line warning', () => {
+    const lines = [REFUSED_ROSA, draftLineOf(2)]
+    expect(stateOf(NOT_READY_PRICING, { shipping: 'abc', lineProblems: problemsFor(lines) })).toEqual({
+      kind: 'fix',
+      warnings: [QUANTITY, { productId: 2, name: 'Sin precio', cause: 'noPrice' }],
+    })
+  })
+
+  /** The state table of `docs/product/collect-total.md`: `dateProducts` null is "pending or failed". */
+  describe('each case of the state table', () => {
+    const WITHOUT_PRODUCTS_READ = { lines: [REFUSED_ROSA], lineRead: null, dateProducts: null }
+
+    test('a refused quantity with the new date\'s Products pending or failed is fix', () => {
+      expect(stateOf(NOT_READY_PRICING, { lineProblems: problemsFor([REFUSED_ROSA], null) })).toEqual({
+        kind: 'fix',
+        warnings: [QUANTITY],
+      })
+    })
+
+    test('a refused quantity with no Products ever read is waiting', () => {
+      expect(stateOf(NOT_READY_PRICING, { lineProblems: lineProblemsOf(WITHOUT_PRODUCTS_READ) })).toEqual({
+        kind: 'waiting',
+      })
+    })
+
+    test.each<[string, DraftLine]>([
+      ['a gone Product', draftLineOf(9)],
+      ['a line with no price', draftLineOf(2)],
+    ])('%s with the Products pending or failed is waiting', (_name, line) => {
+      expect(stateOf(NOT_READY_PRICING, { lineProblems: problemsFor([line], null) })).toEqual({ kind: 'waiting' })
+    })
+
+    test.each<[string, DraftLine]>([
+      ['a gone Product', draftLineOf(9)],
+      ['a gone Product with a Gift', { ...draftLineOf(9), gift: true }],
+      ['a gone Product with a Special price', { ...draftLineOf(9), specialPrice: 700 }],
+      ['a line with no price', draftLineOf(2)],
+    ])('%s with the Products in is fix, whatever the other reads do', (_name, line) => {
+      const state = stateOf(NOT_READY_PRICING, { name: () => 'Rosa', lineProblems: problemsFor([line]) })
+      expect(state).toEqual({ kind: 'fix', warnings: [{ productId: line.productId, name: 'Rosa', cause: 'noPrice' }] })
+    })
+  })
+})
+
+describe('lineProblemsOf', () => {
+  /** Products 1 and 2 are offered in grams (1 has a price, 2 none); 8 has a Unit nobody knows; 9 is gone. */
+  const OFFERED: Variety[] = [...PRODUCTS, aProduct({ id: 8, name: 'Unidad rara', unit: 'grams' as Variety['unit'], current_price: price })]
+  const problemsOf = (lines: DraftLine[], dateProducts: Variety[] | null = OFFERED, lineRead: LineRead | null = lineReadOf(lines)) =>
+    lineProblemsOf({ lines, lineRead, dateProducts })
+  const refused: DraftLine = { ...draftLineOf(1), quantityText: '0' }
+
+  test('a refused quantity text is a quantity problem, with the sentence unchanged', () => {
+    expect(problemsOf([refused])).toEqual([{ productId: 1, cause: 'quantity', refusal: 'Enter a quantity above 0.' }])
+  })
+
+  test('a line whose Product has no price on the date is a noPrice problem', () => {
+    expect(problemsOf([draftLineOf(1), draftLineOf(2)])).toEqual([{ productId: 2, cause: 'noPrice' }])
+  })
+
+  test.each<[string, DraftLine]>([
+    ['a Gift', { ...draftLineOf(2), gift: true }],
+    ['a Special price', { ...draftLineOf(2), specialPrice: 700 }],
+  ])('%s on an available Product with no price gives nothing', (_name, line) => {
+    expect(problemsOf([line])).toEqual([])
+  })
+
+  test.each<[string, number]>([
+    ['a gone Product', 9],
+    ['an unknown Unit', 8],
+  ])('%s is a noPrice problem, with a Gift, a Special price or neither', (_name, id) => {
+    const lines = [draftLineOf(id), { ...draftLineOf(id), gift: true }, { ...draftLineOf(id), specialPrice: 700 }]
+    for (const line of lines) expect(problemsOf([line])).toEqual([{ productId: id, cause: 'noPrice' }])
+  })
+
+  test('one Product with a refused quantity and no price has both, quantity first', () => {
+    expect(problemsOf([{ ...draftLineOf(2), quantityText: '0' }])).toEqual([
+      { productId: 2, cause: 'quantity', refusal: 'Enter a quantity above 0.' },
+      { productId: 2, cause: 'noPrice' },
+    ])
+  })
+
+  test('several lines keep draft order, whatever their causes', () => {
+    const lines = [draftLineOf(9), refused, draftLineOf(2)]
+    expect(problemsOf(lines).map((problem) => [problem.productId, problem.cause])).toEqual([
+      [9, 'noPrice'],
+      [1, 'quantity'],
+      [2, 'noPrice'],
+    ])
+  })
+
+  test("without the date's Products no line has a noPrice problem, and a refused quantity still shows", () => {
+    const lines = [draftLineOf(9), draftLineOf(2), refused]
+    expect(problemsOf(lines, null).map((problem) => [problem.productId, problem.cause])).toEqual([[1, 'quantity']])
+  })
+
+  test('without a line read there is no quantity problem', () => {
+    expect(problemsOf([{ ...draftLineOf(2), quantityText: '0' }], OFFERED, null)).toEqual([{ productId: 2, cause: 'noPrice' }])
+    expect(lineProblemsOf({ lines: [refused], lineRead: null, dateProducts: null })).toEqual([])
+  })
+})
+
+describe('an unpriced line always has a line problem', () => {
+  const LINE_SETS: [string, DraftLine[]][] = [
+    ['every line priced', PRICED_LINES],
+    ['a no-price line', WITH_UNPRICED],
+    ['a gone Product', [draftLineOf(1), draftLineOf(9)]],
+    ['a gone Product with a Gift', [{ ...draftLineOf(9), gift: true }]],
+    ['a refused quantity on a priced Product', [{ ...draftLineOf(1), quantityText: '0' }]],
+    ['a Gift and a Special price on no-price Products', [{ ...draftLineOf(2), gift: true }, { ...draftLineOf(3), specialPrice: 700 }]],
+    ['all causes', [{ ...draftLineOf(1), quantityText: 'abc' }, draftLineOf(2), draftLineOf(9)]],
+  ]
+  const CASES = LINE_SETS.flatMap(([name, lines]) =>
+    (['priced', 'typePending'] as const).map((kind) => [name, kind, lines] as const),
+  )
+
+  test.each(CASES)('%s, %s', (_name, kind, lines) => {
+    const lineRead = lineReadOf(lines)
+    const customerTypeId = kind === 'priced' ? null : 'pending'
+    const result = pricedSaleOf({ ...READY_WITH_THIRD, customerTypeId, lineRead, shipping: '0', format: FORMAT })
+    if (result.kind !== kind) throw new Error(`expected ${kind}`)
+    const problems = lineProblemsOf({ lines, lineRead, dateProducts: PRODUCTS_WITH_THIRD })
+    if (result.unpricedIds.length > 0) expect(problems).not.toEqual([])
+    expect(new Set(problems.map((problem) => problem.productId))).toEqual(new Set(result.unpricedIds))
   })
 })
 
@@ -376,7 +531,10 @@ describe('collectViewOf', () => {
   const SNAPSHOT = { date: '2026-10-01', total: complete(100).sale.totals.goods }
   const view = (collectState: CollectState, date = SNAPSHOT.date) => collectViewOf({ collectState, snapshot: SNAPSHOT, date })
   const readyOf = (hundredths: number, shipping = '0'): CollectState => ({ kind: 'ready', complete: complete(hundredths, shipping) })
-  const WARNINGS = [{ id: 2, name: 'Sin precio' }]
+  const WARNINGS = [
+    { productId: 2, name: 'Sin precio', cause: 'quantity' as const, refusal: 'Enter a quantity above 0.' },
+    { productId: 2, name: 'Sin precio', cause: 'noPrice' as const },
+  ]
   const NOT_SENDABLE: CollectState[] = [{ kind: 'waiting' }, { kind: 'fix', warnings: WARNINGS }, { kind: 'fix', warnings: [] }]
 
   test.each<[string, CollectState, ReturnType<typeof view>]>([

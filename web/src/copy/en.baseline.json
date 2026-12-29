@@ -725,6 +725,7 @@
   {"source":"sales.ts:SALES_TEXT.lineGift","args":["2"],"text":"Line 2 gift"},
   {"source":"sales.ts:SALES_TEXT.lineGrams","args":["2"],"text":"Line 2 grams"},
   {"source":"sales.ts:SALES_TEXT.lineLabel","args":["2","Rosa"],"text":"Line 2: Rosa"},
+  {"source":"sales.ts:SALES_TEXT.lineQuantityRefused","args":["Rosa","Enter a quantity above 0."],"text":"Rosa: Enter a quantity above 0."},
   {"source":"sales.ts:SALES_TEXT.lineSpecialPrice","args":["2"],"text":"Line 2 special price"},
   {"source":"sales.ts:SALES_TEXT.lineVariety","args":["2"],"text":"Line 2 product"},
   {"source":"sales.ts:SALES_TEXT.noCustomer","args":null,"text":"No customer"},

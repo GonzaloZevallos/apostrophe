@@ -17,11 +17,19 @@ from app.shared.money import MoneyFormat
 from app.shared.quantity import Quantity
 from app.shared.unit import Unit
 
-__all__ = ["CatalogEntry", "catalog_entry_text", "catalog_text", "pinned_catalog_text"]
+__all__ = [
+    "CatalogEntry",
+    "LayoutWords",
+    "catalog_entry_text",
+    "catalog_text",
+    "pinned_catalog_text",
+]
+
+LayoutWords = CatalogWords | SpanishWords
 
 
 def catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -35,9 +43,7 @@ def catalog_text(
     return _join(header, _blocks(words, money, entries), footer)
 
 
-def catalog_entry_text(
-    words: CatalogWords | SpanishWords, money: MoneyFormat, entry: CatalogEntry
-) -> str:
+def catalog_entry_text(words: LayoutWords, money: MoneyFormat, entry: CatalogEntry) -> str:
     """One Product's block alone, with no header or footer and without the app's marks
     around the name (docs/product/product-catalog-text.md)."""
     if isinstance(words, SpanishWords):
@@ -46,7 +52,7 @@ def catalog_entry_text(
 
 
 def pinned_catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -62,15 +68,13 @@ def pinned_catalog_text(
     return _join(header, _empty_blocks(words, header, footer), footer)
 
 
-def _blocks(
-    words: CatalogWords | SpanishWords, money: MoneyFormat, entries: Sequence[CatalogEntry]
-) -> list[str]:
+def _blocks(words: LayoutWords, money: MoneyFormat, entries: Sequence[CatalogEntry]) -> list[str]:
     if isinstance(words, SpanishWords):
         return spanish_blocks(words, money, entries)
     return [_block(words, money, entry, name_mark="**") for entry in entries]
 
 
-def _empty_blocks(words: CatalogWords | SpanishWords, header: str, footer: str) -> list[str]:
+def _empty_blocks(words: LayoutWords, header: str, footer: str) -> list[str]:
     """English always says there is nothing to offer. The Spanish layout has no line of its
     own for it, so it writes the English one only when Telegram would get no text at all."""
     if isinstance(words, SpanishWords) and (header != "" or footer != ""):

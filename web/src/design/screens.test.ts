@@ -25,7 +25,7 @@ import { formatDateShort } from '../format/dates'
 import { formatGrams, formatQuantity, moneyFormatter } from '../format/money'
 import { isKeyShaped } from '../i18n/keyShape'
 import type { Bundle } from '../i18n/resolve'
-import { isConvertedRow, rowProblems } from '../i18n/step'
+import { isConvertedRow, resolveStep, rowProblems } from '../i18n/step'
 import { loadBundle } from '../../scripts/i18n/loadBundle'
 
 type CopyFile = Record<string, unknown>
@@ -540,9 +540,80 @@ describe('the registry step rule', () => {
   })
 })
 
-describe('the real screens.json and the sample names carry no key yet', () => {
-  it('converts no row', () => {
-    expect((screens.screens as StepRow[]).filter((row) => isConvertedRow(row)).map((row) => row.screen)).toEqual([])
+/** The registry rows converted to keys, by screen: the `[field, text]` pairs each row held in
+ * English, in step order, `fill.value` left out. The diff that converts a row adds it here. */
+const CONVERTED_ROWS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {}
+
+/** The `[field, text]` pairs of one step that are texts of the page. */
+function namedPairs(step: object): [string, unknown][] {
+  const pairs: [string, unknown][] = []
+  for (const field of ['click', 'press', 'wait', 'scroll_top']) if (field in step) pairs.push([field, Reflect.get(step, field)])
+  const fill: unknown = Reflect.get(step, 'fill')
+  if (typeof fill === 'object' && fill !== null && 'label' in fill) pairs.push(['fill.label', fill.label])
+  return pairs
+}
+
+/** The converted rows must be exactly the listed ones, and each must read in `bundle` as the
+ * English it held. A problem names the screen and the pair index, never a text. */
+function convertedRowProblems(rows: StepRow[], listed: typeof CONVERTED_ROWS, bundle: Bundle): string[] {
+  const converted = rows.filter((row) => isConvertedRow(row))
+  const problems = converted.filter((row) => !Object.hasOwn(listed, row.screen)).map((row) => `${row.screen}: converted and not listed`)
+  for (const [screen, pairs] of Object.entries(listed)) {
+    const row = converted.find((candidate) => candidate.screen === screen)
+    if (row === undefined) {
+      problems.push(`${screen}: listed and not converted`)
+      continue
+    }
+    const held = (row.steps ?? []).flatMap((step): ([string, unknown] | null)[] => {
+      try {
+        return namedPairs(resolveStep(step, bundle))
+      } catch {
+        return namedPairs(step).map(() => null)
+      }
+    })
+    for (let index = 0; index < Math.max(held.length, pairs.length); index += 1) {
+      const got = held[index]
+      const want = pairs[index]
+      if (got === null) problems.push(`${screen}: pair ${index} does not resolve`)
+      else if (got === undefined) problems.push(`${screen}: pair ${index} is missing`)
+      else if (want === undefined) problems.push(`${screen}: pair ${index} is not listed`)
+      else if (got[0] !== want[0] || got[1] !== want[1]) problems.push(`${screen}: pair ${index} is not what the row held`)
+    }
+  }
+  return problems
+}
+
+describe('the converted rows of screens.json', () => {
+  const bundle: Bundle = { x: { save: 'Save', name: 'Name', done: 'Done' } }
+  const row: StepRow = { screen: 'A', steps: [{ click: 'x:save' }, { fill: { label: 'x:name', value: 'Ana' } }, { offline: true }, { wait: 'x:done' }] }
+  const held = [['click', 'Save'], ['fill.label', 'Name'], ['wait', 'Done']] as const
+
+  it('are the listed ones, each reading as the English it held', () => {
+    expect(convertedRowProblems(screens.screens as StepRow[], CONVERTED_ROWS, en)).toEqual([])
+  })
+
+  it('accepts a listed row whose keys read as its literals', () => {
+    expect(convertedRowProblems([row, { screen: 'B', steps: [{ click: 'Save' }] }], { A: held }, bundle)).toEqual([])
+  })
+
+  it('rejects a wrong literal, a wrong field, a missing pair and an extra one, by screen and index', () => {
+    expect(convertedRowProblems([row], { A: [['click', 'Keep'], ['press', 'Name'], ['wait', 'Done']] }, bundle)).toEqual([
+      'A: pair 0 is not what the row held',
+      'A: pair 1 is not what the row held',
+    ])
+    expect(convertedRowProblems([row], { A: [...held, ['click', 'Save']] }, bundle)).toEqual(['A: pair 3 is missing'])
+    expect(convertedRowProblems([row], { A: held.slice(0, 2) }, bundle)).toEqual(['A: pair 2 is not listed'])
+  })
+
+  it('rejects an unlisted converted row and a listed row that is not converted', () => {
+    expect(convertedRowProblems([row], {}, bundle)).toEqual(['A: converted and not listed'])
+    expect(convertedRowProblems([{ screen: 'B', steps: [{ click: 'Save' }] }], { B: [['click', 'Save']] }, bundle)).toEqual(['B: listed and not converted'])
+  })
+
+  it('reports a key that does not resolve instead of throwing', () => {
+    const typo: StepRow = { screen: 'A', steps: [{ click: 'x:absent' }] }
+
+    expect(convertedRowProblems([typo], { A: [['click', 'Save']] }, bundle)).toEqual(['A: pair 0 does not resolve'])
   })
 
   it('has no key-shaped sample name', () => {

@@ -373,6 +373,15 @@ describe('exceptionProblems', () => {
     expect(exceptionProblems([entry], committed, [], COUNTED, plural)).toEqual(['entry 0 (a.ts:sales): source is not mapped'])
   })
 
+  test('a source mapped by rows takes no exception, said before the key is compared', () => {
+    const items = committed.map(() => ({ key: 'x:sales', params: ['count'] }))
+    const rows: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:sales': { rows: items } } }]
+    const raw = [{ ...entry, key: 'x:other' }]
+
+    expect(exceptionProblems(raw, committed, rows, COUNTED, plural)).toEqual(['entry 0 (a.ts:sales): source is mapped by rows, which takes no exception'])
+    expect([...exceptedRows([entry], committed, rows, COUNTED, plural)]).toEqual([])
+  })
+
   test('a key without both plural forms in en', () => {
     expect(check([entry], COUNTED, { x: { sales_other: '{{count}} sales!' } })).toEqual([NO_FORMS])
     expect(check([entry], COUNTED, { x: { sales_one: '{{count}} sale' } })).toEqual([NO_FORMS])

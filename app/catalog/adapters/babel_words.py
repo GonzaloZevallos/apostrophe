@@ -1,12 +1,19 @@
 """`CatalogWordsSource` over the copy module's gettext catalogs (docs/adr/0050). Built once
 per language when the app is created, so each catalog read is a dict lookup; the domain
-gets plain strings and callables and never sees Babel.
+gets plain strings and callables and never sees Babel. The Spanish layout's words are the
+domain's own literals, except the nothing-to-offer line, which is the English copy's.
 """
 
 from __future__ import annotations
 
+from typing import Literal, overload
+
 from babel.support import Translations
 
+from app.catalog.application.ports import CatalogTextLanguage
+from app.catalog.domain.header_footer import CatalogLanguageChoice
+from app.catalog.domain.spanish_layout import SpanishWords
+from app.catalog.domain.text import LayoutWords
 from app.catalog.domain.words import CatalogWords
 from app.shared.copy import CopyCatalog, required_text
 from app.shared.language import ENGLISH, Language
@@ -53,8 +60,17 @@ class BabelCatalogWords:
             language: _words(copy_catalog.translations_or_english(language))
             for language in languages
         }
+        self._spanish = SpanishWords(nothing_to_offer=self._words[ENGLISH].nothing_to_offer)
 
-    def words_for(self, language: Language) -> CatalogWords:
+    @overload
+    def words_for(self, language: Language) -> CatalogWords: ...
+
+    @overload
+    def words_for(self, language: Literal[CatalogLanguageChoice.SPANISH]) -> LayoutWords: ...
+
+    def words_for(self, language: CatalogTextLanguage) -> LayoutWords:
+        if language is CatalogLanguageChoice.SPANISH:
+            return self._spanish
         if language not in self._words:
             # A language the copy had no catalog for when this was built: the copy
             # module decides what it renders (English), not this adapter.

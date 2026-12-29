@@ -9,7 +9,7 @@ for the catalog, per the plan).
 """
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -63,3 +63,31 @@ def test_a_variety_with_no_row_reads_as_the_default(client: TestClient, engine: 
         repo = SqlCatalogAttributes(session, BUSINESS_ID)
 
         assert variety_id not in repo.all()
+
+
+def test_put_over_a_row_with_a_description_leaves_the_description_as_it_was(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety_id(client)
+    with Session(engine) as session:
+        repo = SqlCatalogAttributes(session, BUSINESS_ID)
+        repo.put(variety_id, CatalogAttributes.of(True, "🌿", 50, "cítrico"))
+        session.commit()
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": "Primera línea\nSegunda", "id": variety_id},
+        )
+        assert written.rowcount == 1
+
+    with Session(engine) as session:
+        repo = SqlCatalogAttributes(session, BUSINESS_ID)
+        repo.put(variety_id, CatalogAttributes.of(False, None, 100, "dulce"))
+        session.commit()
+
+    with Session(engine) as session:
+        row = session.scalars(
+            select(CatalogAttributeRow).where(CatalogAttributeRow.variety_id == variety_id)
+        ).one()
+        assert (row.is_shown, row.emoji, row.indica_share, row.aroma) == (False, None, 100, "dulce")
+        assert row.description == "Primera línea\nSegunda"
