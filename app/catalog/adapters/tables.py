@@ -25,6 +25,7 @@ class CatalogAttributeRow(Base):
     emoji: Mapped[str | None] = mapped_column(String(64))
     indica_share: Mapped[int | None]
     aroma: Mapped[str | None] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(String(500))
 
 
 class CatalogHeaderFooterRow(Base):
