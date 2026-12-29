@@ -2,6 +2,8 @@
 
 **Cuando** un Customer me pregunta por un Product, o se lo quiero ofrecer, **quiero** mandarle su foto junto con su descripción y los precios de hoy directo desde la app, **para** contestarle en el momento sin buscar en mi galería ni escribir un precio de memoria.
 
+**Cuando** agrego o reemplazo la foto de un Product con cualquier imagen que tengo en mi dispositivo, **quiero** que la app la tome tal como está, **para** tenerla lista para mandarle a un Customer sin achicar ni convertir nada antes.
+
 La situación principal es una sola persona que vende, con el celular, contestando u ofreciendo **un** Product. No es mantener el Catalog, y el **Pinned catalog** no cambia. La miniatura de la lista es secundaria: ayuda a reconocer el Product y a ver cuáles todavía no tienen foto. Vale para cualquier negocio, venda lo que venda (**Assume nothing**).
 
 Supuesto: antes, la foto estaba en la galería del celular o en un chat viejo, y el precio se tipeaba o se copiaba a mano del Catalog.
@@ -16,15 +18,17 @@ Criterios de éxito:
 2. **El precio es el correcto.** El texto lleva los precios vigentes en el momento de compartir, los mismos que muestra el Catalog, y nunca el **VIP price**.
 3. **Mantenerla al día es rápido.** Agregar o reemplazar la foto lleva menos de un minuto con una conexión normal.
 4. **La foto nunca le cuesta nada a quien vende.** No revela dónde se sacó, y una foto que falta, tarda o falla nunca tapa ni frena los precios ni el Stock.
+5. **Cualquier imagen sirve tal como está.** Se acepta toda imagen fija que el navegador del dispositivo pueda abrir, sin achicarla antes ni ver un límite de tamaño. La foto sale entera, derecha y dentro de los límites, y un archivo que no sirve termina siempre en un mensaje simple, nunca en un error sin atrapar ni en una espera sin fin.
 
 Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. Por ahora existen dos piezas, sin ruta ni pantalla que las use: la que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`) y la que representa una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`).
+- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. Por ahora existen tres piezas, sin ruta ni pantalla que las use: la que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`), la que representa una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`) y la que achica en el dispositivo la imagen elegida (`web/src/photo/reducePhoto.ts`).
 - Una foto lista para guardar es la foto y su miniatura, las dos ya reescritas: no se puede representar una con metadatos ni una que pase estos límites. El lado largo de la foto, hasta 1600 px; la miniatura, cuadrada, hasta 256 px de lado y 15.360 bytes; la foto y la miniatura sumadas, hasta 307.200 bytes. Se miden sobre los archivos ya reescritos, y un valor justo en el límite se acepta.
 - Lo que no es un JPEG legible, los bytes que la reescritura cambiaría al armar la foto directamente y una miniatura que no es cuadrada se rechazan con `product_photo.not_an_image`; pasar un límite, con `product_photo.too_big`. Su `checksum` se calcula siempre a partir de sus propios bytes: el SHA-256, en hexadecimal y minúsculas, de la miniatura seguida de la foto.
-- El máximo de 65 fotos por Business y el de 460.800 bytes para el cuerpo del pedido están solo declarados: todavía nada los aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, que el front todavía no lee.
+- El máximo de 65 fotos por Business y el de 460.800 bytes para el cuerpo del pedido están solo declarados: todavía nada los aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, de donde los lee la pieza que achica la imagen.
+- Los textos de los dos rechazos ya existen en el **Copy module**, pero todavía ninguna pantalla los muestra: "This file does not work as a photo. Choose another one." (`photoUnreadable`) y "The limit is 65 photos. Remove another product's photo to add one." (`photoLimit`, que recibe el 65 como `count`).
 - Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses. El presupuesto todavía no está probado: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
 
 ## La foto
@@ -35,6 +39,19 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 - El servidor comprueba el tipo y el tamaño. Una foto guardada pesa como máximo 300 KB y no conserva ningún metadato, tampoco la ubicación.
 - Nunca se sirve a otro **Business** ni sin una **Session**, y su dirección no se puede adivinar.
 - Un archivo que no se puede leer como imagen no se sube, y la página dice que no sirve como foto y que se elija otro.
+
+### Cómo se achica en el dispositivo
+
+De la imagen elegida salen siempre las dos cosas, la foto y su miniatura en JPEG, o un solo rechazo. Nunca sale una sola de las dos ni una que pase un límite.
+
+- **La foto** conserva sus proporciones, con cada lado redondeado al píxel y de 1 px como mínimo. **La miniatura** es un recorte cuadrado y centrado.
+- Las dos salen derechas, según la orientación de la imagen, y con las zonas transparentes en blanco.
+- Una imagen chica nunca se agranda, así que su miniatura puede medir menos de 256 px.
+- **Si pesa demasiado**, primero baja la calidad, hasta un mínimo, y recién después bajan las dimensiones, hasta que entra. Así la foto queda más chica antes que borrosa o con bloques. La miniatura sigue la misma regla con su propio límite y sigue siendo cuadrada.
+- El mínimo de calidad nunca justifica pasar un límite ni rechazar una imagen por pesada. La búsqueda siempre termina; si algo no entrara ni en el tamaño más chico posible, el resultado es el rechazo.
+- **De una imagen en movimiento** queda un solo cuadro fijo, el que da el navegador, sin ningún mensaje y sin poder elegirlo.
+- **El rechazo es uno solo**: vale para un archivo que el navegador no puede abrir y para cualquier falla posterior, como la de un celular sin memoria suficiente. La salida es la misma, elegir otra imagen.
+- Ni el archivo, ni su nombre, su tamaño o su tipo quedan en ningún registro, y no se crea ninguna dirección `blob:` ni `data:`.
 
 ## Límite por Business
 
@@ -120,6 +137,7 @@ Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
 ## Lo que no hace
 
 - No guarda varias fotos por Product, ni las ordena ni las edita.
+- No deja elegir el recorte de la miniatura ni el cuadro de una imagen en movimiento.
 - No manda fotos por el bot.
 - No comparte el texto solo de un Product sin foto.
 - No registra cuántas veces se comparte.
@@ -134,5 +152,7 @@ No se registra ningún dato de uso.
 - **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
 - **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0.
 - **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
+- **Cualquier imagen sirve (criterio 5)**: tests con imágenes grandes, chicas, muy altas, rotadas, transparentes y pesadas: 0 resultados fuera de un límite, medidos en bytes, y 0 errores sin atrapar o búsquedas sin fin con un archivo que no sirve.
+- **Aspecto de la foto achicada (criterio 5)**: a ojo, con imágenes reales y en un celular real, cuando exista el formulario: derecha, con fondo blanco donde era transparente y limpia al verla en un chat.
 - **Aislamiento**: fotos servidas a otro Business, sin Session o después de quitarlas: 0.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.
