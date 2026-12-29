@@ -32,6 +32,7 @@ import { keys } from '../../api/keys'
 import { readPinnedCatalog } from '../../api/pinnedCatalog'
 import type { PinnedCatalog, PublishBlockedBy } from '../../api/pinnedCatalog'
 import type { SuccessToast } from '../../components/AvisoExito'
+import { reportUnexpected } from '../../errorReports/report'
 import { SETTINGS_INTEGRATIONS } from '../../routes'
 import { usePublishCatalog } from '../usePublishCatalog'
 import type { PublishOutcome } from '../usePublishCatalog'
@@ -152,6 +153,7 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     try {
       read = await queryClient.fetchQuery({ ...readinessQuery, staleTime: 0 })
     } catch (caught) {
+      reportUnexpected(caught)
       if (!mounted.current) return
       setTapState(
         caught instanceof NetworkError

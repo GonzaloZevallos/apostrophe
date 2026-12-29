@@ -18,6 +18,7 @@ import { PINNED_CATALOG_REFUSAL_OVERRIDES, resolveOverride } from '../api/refusa
 import type { SuccessToast } from '../components/AvisoExito'
 import { PINNED_CATALOG_TEXT } from '../copy/pinnedCatalog'
 import { GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
+import { reportUnexpected } from '../errorReports/report'
 import { refusalText } from '../i18n/refusalKeys'
 
 export type PublishResult = 'published' | 'refused' | 'offline' | 'failed'
@@ -58,6 +59,7 @@ export function usePublishCatalog(): PublishCatalog {
       setToast(PUBLISHED_TOAST)
       return 'published'
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError) {
         const refusal = resolveOverride(PINNED_CATALOG_REFUSAL_OVERRIDES, caught.code)
         setOutcome({
