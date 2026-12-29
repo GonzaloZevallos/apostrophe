@@ -177,3 +177,18 @@ files that hold the checks do change, because the keyed check lives in them:
   there and a later GH-316 front part removes them.
 - English output, formats (`$ 11.000`, `$11.000`, dd/mm, `3,5 g`), routes, API field names,
   error codes and database names do not change.
+
+## Amendment (2026-12-28): the Spanish Catalog literals live in the domain (GH-2315)
+
+**Narrows** "texts are keyed by id" for one text only: the Catalog's Spanish layout.
+
+- **Where.** Every Spanish Catalog literal is in
+  `app/catalog/domain/spanish_layout.py`, as the defaults of a frozen words value. There is
+  no `es` locale under `app/shared/copy/locales/`.
+- **Why.** These literals are not a translation of the product. They are one layout the
+  Business sends its Customers, with its own wording, order and grouping, which will become
+  a per-Business template, so they are kept together. An `es` locale would instead start a
+  product language: Spanish must not become selectable for the app.
+- **What does not change.** The English Catalog lines still come from the copy module, and
+  the domain still imports no translation library. The English nothing-to-offer line is
+  passed into the Spanish value by whoever builds it, so it is not written twice.

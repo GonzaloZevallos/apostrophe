@@ -33,6 +33,7 @@ import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
 import { useTranslation } from 'react-i18next'
 import { messageText, type Refusal } from '../../i18n/refusalKeys'
+import { reportUnexpected } from '../../errorReports/report'
 
 const RENAME_OVERRIDES: Partial<Record<RefusalCode, Refusal | string>> = {
   'variety.name_taken': VARIETIES_TEXT.yaExisteUnaVariedad,
@@ -86,6 +87,7 @@ export default function RenameForm({ variety, hasPrices, onDone, onCancel, onDir
       else invalidateResource(queryClient, 'varieties')
       onDone(VARIETIES_TEXT.variedadGuardada)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'varieties')
         onGone()

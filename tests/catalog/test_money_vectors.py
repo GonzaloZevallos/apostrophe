@@ -1,4 +1,4 @@
-"""The Catalog's `_money` and `round_half_up` against `web/src/format/money.vectors.json`,
+"""The Catalog's `money_figure` and `round_half_up` against `web/src/format/money.vectors.json`,
 the file the front's `moneyFormatter` is checked against too (no locale library on either
 side): the same figures, written the same way."""
 
@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.catalog.domain.text import _money
+from app.catalog.domain.figures import money_figure
 from app.shared.money import Money, MoneyFormat, round_half_up
 
 VECTORS: list[dict[str, Any]] = json.loads(
@@ -37,7 +37,7 @@ def _id(row: dict[str, Any]) -> str:
 def test_money_writes_the_attached_form_of_the_vectors(row: dict[str, Any]) -> None:
     money = MoneyFormat(symbol=row["symbol"], decimals=row["decimals"])
 
-    assert _money(Money.of_units(int(row["amount"])), money) == row["attached"]
+    assert money_figure(Money.of_units(int(row["amount"])), money) == row["attached"]
 
 
 @pytest.mark.parametrize("row", VECTORS, ids=_id)
@@ -50,5 +50,7 @@ def test_round_half_up_agrees_with_the_vectors(row: dict[str, Any]) -> None:
 
 
 def test_money_pads_a_whole_amount_to_the_decimals_and_never_divides_it() -> None:
-    assert _money(Money.of_units(11000), MoneyFormat(symbol="US$", decimals=2)) == "US$11.000,00"
-    assert _money(Money.of_units(0), MoneyFormat(symbol="$", decimals=0)) == "$0"
+    two_decimals = MoneyFormat(symbol="US$", decimals=2)
+
+    assert money_figure(Money.of_units(11000), two_decimals) == "US$11.000,00"
+    assert money_figure(Money.of_units(0), MoneyFormat(symbol="$", decimals=0)) == "$0"

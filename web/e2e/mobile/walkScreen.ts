@@ -68,12 +68,19 @@ export async function walkScreen(
       if (expectation === null) found.push(pageViolation(cell, 'unreachable'))
       else found.push(...(await runChrome(page, cell, expectation)))
       if (refetch !== undefined) {
-        // A later GET held across the refetch's steps: only its release is judged (the form stays drawn).
+        // A later GET held across the refetch's steps. The form stays drawn, so it is no held first load: only the release
+        // is judged, unless `heldVisible` names what the held screen owes, which the `loaded` collectors then read.
         refetchHold = await holdReads(page.context(), refetch.holds)
         if (!(await runSteps(page, { ...screen, steps: refetch.steps }, facts, bundle))) {
           return [...found, pageViolation(cell, 'unreachable')]
         }
         if (!(await refetchHold.whenHeld(FETCH_WAIT_MS))) return [...found, pageViolation(cell, 'unreachable')]
+        if (refetch.heldVisible !== undefined) {
+          if (!(await runSteps(page, { ...screen, steps: [{ wait: refetch.heldVisible }] }, facts, bundle))) {
+            return [...found, pageViolation(cell, 'unreachable')]
+          }
+          found.push(...(await collect(page, 'loaded', cell)))
+        }
         await page.evaluate(() => {
           if (window.__phone !== undefined) window.__phone.releasedAt = performance.now()
         })

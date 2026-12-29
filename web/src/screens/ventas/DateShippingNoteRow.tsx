@@ -129,7 +129,7 @@ export default function DateShippingNoteRow({
             {(expanded || state.date !== noteHold.openingDate) && (
               // The span stays inline inside a plain block, as the sentence does in the status: same line box.
               <div>
-                <span className="campo__ayuda cobro__repreciado-medida" aria-hidden="true" data-sizer={noteHold.sentence} />
+                <span className="campo__ayuda text-sizer cobro__repreciado-medida" aria-hidden="true" data-sizer={noteHold.sentence} />
               </div>
             )}
           </div>

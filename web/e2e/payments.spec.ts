@@ -166,9 +166,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
       name: `Delete the sale of $ 8.000 from ${today}? 8${NBSP}g go back to stock.`,
     }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Yes, void' }).click()
+  await expectToast(page, 'Sale deleted', () => page.getByRole('button', { name: 'Yes, void' }).click())
   await expectPath(page, SALES)
-  await expect(page.getByText('Sale deleted')).toBeVisible()
 
   // Nothing left owing: the debt that sale carried is gone with it, never a
   // credit (recording never creates one, and this sale took no payment with it).
@@ -196,9 +195,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
 
   await page.goto(creditSaleUrl)
   await page.getByRole('button', { name: 'Void' }).click()
-  await page.getByRole('button', { name: 'Yes, void' }).click()
+  await expectToast(page, 'Sale deleted', () => page.getByRole('button', { name: 'Yes, void' }).click())
   await expectPath(page, SALES)
-  await expect(page.getByText('Sale deleted')).toBeVisible()
 
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)

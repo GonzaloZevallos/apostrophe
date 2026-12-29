@@ -32,6 +32,7 @@ import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGen
 import { LANGUAGES } from '../../components/fixedSets'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
+import { reportUnexpected } from '../../errorReports/report'
 import {
   BUSINESS_NAME_INVALID_MESSAGE,
   GENERIC_REFUSAL_MESSAGE,
@@ -141,6 +142,7 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
         setName(updated.name)
         invalidateResource(queryClient, 'business')
       } catch (caught) {
+        reportUnexpected(caught)
         if (caught instanceof ApiError) {
           const refusal = resolveOverride(RENAME_OVERRIDES, caught.code)
           if (refusal === undefined) {
@@ -154,6 +156,7 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
       }
       setSaved(true)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else {
@@ -247,6 +250,7 @@ function LanguageControl({ language, selectable }: { language: StoredLanguage; s
       )
       void queryClient.invalidateQueries({ queryKey: keys.me() })
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError) {

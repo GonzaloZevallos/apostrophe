@@ -10,7 +10,7 @@ from datetime import date
 from typing import Protocol
 
 from app.catalog.domain.attributes import CatalogAttributes
-from app.catalog.domain.header_footer import CatalogHeaderFooter
+from app.catalog.domain.header_footer import CatalogHeaderFooter, CatalogLanguageChoice
 from app.catalog.domain.product import ArchivedCatalogProduct, CatalogProduct, StockStatus
 from app.catalog.domain.words import CatalogWords
 from app.shared.language import Language
@@ -56,7 +56,16 @@ class CatalogAttributesRepository(Protocol):
 class CatalogHeaderFooterRepository(Protocol):
     def get(self) -> CatalogHeaderFooter: ...
 
-    def put(self, header_footer: CatalogHeaderFooter) -> None: ...
+    def get_language(self) -> CatalogLanguageChoice:
+        """The stored Catalog language. A stored value outside the enum raises."""
+        ...
+
+    def put(
+        self, header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice | None
+    ) -> None:
+        """Replaces the header and footer. `language` replaces the stored Catalog
+        language; `None` keeps the stored value, and raises if it is outside the enum."""
+        ...
 
 
 class CatalogPricingSettings(Protocol):

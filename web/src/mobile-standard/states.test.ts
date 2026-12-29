@@ -9,7 +9,7 @@ import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { PENDING_TAPS } from './pending.ts'
 import { offendersAsProblems, stateNameProblems, type WalkState } from './states.ts'
 import { isConvertedRow } from '../i18n/step.ts'
-import { NO_PRICE_HINT } from '../copy/sales.ts'
+import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
 import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
 import {
@@ -119,11 +119,12 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos, the failed Sign out, as ConfiguracionCuenta', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
       ['new-sale/date-change-refetching', 'NuevaVenta'],
+      ['new-sale/collect-getting-total', 'NuevaVenta'],
       ['sales/empty', 'Ventas'],
       ['sales/unknown-payment', 'Ventas'],
       ['sale/payment-unpaid', 'VentaDetalle'],
@@ -151,6 +152,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['products/search-no-match', 'Productos'],
       ['products/stock-search-filled', 'Productos'],
       ['products/stock-search-no-match', 'Productos'],
+      ['ConfiguracionCuentaCerrarSesionError', 'ConfiguracionCuenta'],
       ['ClientesSinCifras', 'Clientes'],
     ])
   })
@@ -175,9 +177,10 @@ describe('a state that lists its offenders as a registry row', () => {
 describe('a walked state that holds a refetch after its steps', () => {
   const refetching = STATES.filter((state) => state.refetch !== undefined)
 
-  it('is only the Customers search held, new-sale/date-change-refetching and the Products publish tap', () => {
+  it('is only the Customers search held, the two Collect date changes and the Products publish tap', () => {
     expect(refetching.map((state) => state.screen)).toEqual([
       'new-sale/date-change-refetching',
+      'new-sale/collect-getting-total',
       'customer/search-held',
       'products/publish-pending',
     ])
@@ -205,6 +208,26 @@ describe('a walked state that holds a refetch after its steps', () => {
     expect(refetch?.holds.test('/api/products')).toBe(true)
     expect(refetch?.holds.test('/api/settings')).toBe(false)
     expect(refetch?.steps).toEqual([{ fill: { label: 'Date', value: DAY_BEFORE_PIN } }])
+  })
+
+  it('judges Collect while it gets the total, over the same steps and date change as the date change', () => {
+    const refetched = STATES.find((state) => state.screen === 'new-sale/date-change-refetching')
+    const waiting = STATES.find((state) => state.screen === 'new-sale/collect-getting-total')
+    expect(waiting?.refetch?.heldVisible).toBe(SALES_TEXT.collectGettingTotal)
+    expect(waiting?.refetch?.holds.test('/api/products')).toBe(true)
+    expect(waiting?.refetch?.holds.test('/api/settings')).toBe(false)
+    expect(waiting?.route).toBe(refetched?.route)
+    expect(waiting?.steps).toEqual(refetched?.steps)
+    expect(waiting?.visible).toBe(refetched?.visible)
+    expect(waiting?.refetch?.steps).toEqual(refetched?.refetch?.steps)
+  })
+
+  it('judges only the release of the date change, the Customers search and the publish tap', () => {
+    for (const name of ['new-sale/date-change-refetching', 'customer/search-held', 'products/publish-pending']) {
+      const found = refetching.find((state) => state.screen === name)
+      expect(found, name).toBeDefined()
+      expect(found?.refetch?.heldVisible, name).toBeUndefined()
+    }
   })
 
   it('walks the nothing-priced hint on arrival, with no step of its own', () => {

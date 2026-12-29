@@ -4,12 +4,25 @@ refusal never echoes what was typed (CODING_STANDARDS §9), and that a new busin
 opens with its default header and footer already there.
 """
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
 
+from app.catalog.application.ports import (
+    CatalogLanguage,
+    CatalogMoneyFormat,
+    CatalogPricingSettings,
+    CatalogWordsSource,
+)
+from app.clock import business_day
+from app.pinned_catalog.adapters.publishable_catalog import publishable_text
+from tests.conftest import MovableClock
 from tests.fakes.archive import archive_by_hand
 
 TODAY = "2026-10-02"
@@ -152,6 +165,193 @@ def test_a_too_long_header_or_footer_is_refused_without_echoing_it(
 
     assert response.status_code == 422, response.text
     assert needle not in response.text
+
+
+def _save_header_footer(client: TestClient, **extra: str | None) -> dict[str, Any]:
+    response = client.put(
+        "/catalog/header-footer", json={"header": "Hola", "footer": "Chau", **extra}
+    )
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_the_catalog_language_is_stored_kept_when_not_given_and_switched_back(
+    client: TestClient,
+) -> None:
+    assert _save_header_footer(client, catalog_language="spanish")["catalog_language"] == "spanish"
+    assert _save_header_footer(client)["catalog_language"] == "spanish"
+    assert _save_header_footer(client, catalog_language=None)["catalog_language"] == "spanish"
+    assert client.get("/catalog").json()["catalog_language"] == "spanish"
+
+    assert _save_header_footer(client, catalog_language="english")["catalog_language"] == "english"
+    assert client.get("/catalog").json()["catalog_language"] == "english"
+
+
+def _qualifying_variety(client: TestClient, name: str) -> int:
+    variety_id = _variety(client, name)
+    _price(client, variety_id)
+    _stock(client, variety_id, "50")
+    return variety_id
+
+
+def _stored_header_footer(engine: Engine) -> tuple[str, str, str]:
+    with engine.connect() as connection:
+        header, footer, language = connection.execute(
+            text("SELECT header, footer, catalog_language FROM catalog_header_footer")
+        ).one()
+    return header, footer, language
+
+
+def _store_by_hand(engine: Engine, catalog_language: str) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE catalog_header_footer SET catalog_language = :value"),
+            {"value": catalog_language},
+        )
+
+
+def _publishable(app: FastAPI, engine: Engine, clock: MovableClock) -> str:
+    with engine.connect() as connection:
+        business_id = connection.execute(text("SELECT id FROM business")).scalar_one()
+    state = app.state
+    with Session(engine) as session:
+        return publishable_text(
+            session,
+            business_id,
+            business_day(clock()),
+            cast(Callable[[Session, int], CatalogPricingSettings], state.catalog_pricing_settings),
+            cast(Callable[[Session, int], CatalogMoneyFormat], state.catalog_money_format),
+            cast(CatalogWordsSource, state.catalog_words),
+            cast(Callable[[Session], CatalogLanguage], state.catalog_language),
+        )
+
+
+def test_every_answer_that_returns_the_catalog_carries_the_catalog_language(
+    client: TestClient,
+) -> None:
+    variety_id = _variety(client, "Carries it")
+    saved = _save_header_footer(client, catalog_language="spanish")
+
+    read = client.get("/catalog")
+    product = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+    )
+
+    assert product.status_code == 200, product.text
+    assert [
+        saved["catalog_language"],
+        read.json()["catalog_language"],
+        product.json()["catalog_language"],
+    ] == ["spanish", "spanish", "spanish"]
+
+
+def test_an_unknown_catalog_language_is_refused_and_changes_nothing(
+    client: TestClient, engine: Engine
+) -> None:
+    _save_header_footer(client, catalog_language="spanish")
+
+    response = client.put(
+        "/catalog/header-footer",
+        json={"header": "Otro", "footer": "Otro", "catalog_language": "french"},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "RequestInvalid"
+    assert _stored_header_footer(engine) == ("Hola", "Chau", "spanish")
+
+
+@pytest.mark.parametrize(
+    ("header", "footer", "code"),
+    [
+        ("x" * 501, "", "catalog.header_too_long"),
+        ("", "y" * 501, "catalog.footer_too_long"),
+    ],
+    ids=["header_too_long", "footer_too_long"],
+)
+def test_a_refused_header_or_footer_leaves_the_stored_catalog_language(
+    client: TestClient, engine: Engine, header: str, footer: str, code: str
+) -> None:
+    _save_header_footer(client, catalog_language="spanish")
+
+    response = client.put(
+        "/catalog/header-footer",
+        json={"header": header, "footer": footer, "catalog_language": "english"},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == code
+    assert _stored_header_footer(engine) == ("Hola", "Chau", "spanish")
+
+
+def test_saving_the_catalog_language_never_changes_another_businesss(
+    client: TestClient, other_client: TestClient
+) -> None:
+    _save_header_footer(client, catalog_language="spanish")
+
+    assert client.get("/catalog").json()["catalog_language"] == "spanish"
+    assert other_client.get("/catalog").json()["catalog_language"] == "english"
+
+
+def test_the_catalog_text_is_identical_under_both_catalog_languages(
+    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
+) -> None:
+    _qualifying_variety(client, "Same words")
+
+    texts = []
+    published = []
+    for catalog_language in ("english", "spanish"):
+        saved = _save_header_footer(client, catalog_language=catalog_language)
+        assert saved["catalog_language"] == catalog_language
+        texts.append(client.get("/catalog").json()["text"])
+        published.append(_publishable(app, engine, clock))
+
+    assert texts[0] is not None and "Same words" in texts[0]
+    assert "Same words" in published[0]
+    assert texts[0] == texts[1]
+    assert published[0] == published[1]
+
+
+def test_reading_the_catalog_over_a_corrupt_catalog_language_raises(
+    client: TestClient, engine: Engine
+) -> None:
+    _store_by_hand(engine, "klingon")
+
+    with pytest.raises(ValueError, match="'klingon' is not a valid CatalogLanguageChoice"):
+        client.get("/catalog")
+
+
+def test_a_save_without_a_language_over_a_corrupt_one_raises_and_changes_nothing(
+    client: TestClient, engine: Engine
+) -> None:
+    _save_header_footer(client)
+    _store_by_hand(engine, "klingon")
+
+    with pytest.raises(ValueError, match="'klingon' is not a valid CatalogLanguageChoice"):
+        client.put("/catalog/header-footer", json={"header": "Otro", "footer": "Otro"})
+
+    assert _stored_header_footer(engine) == ("Hola", "Chau", "klingon")
+
+
+def test_a_save_naming_a_language_replaces_a_corrupt_one(
+    client: TestClient, engine: Engine
+) -> None:
+    _store_by_hand(engine, "klingon")
+
+    saved = _save_header_footer(client, catalog_language="spanish")
+
+    assert saved["catalog_language"] == "spanish"
+    assert _stored_header_footer(engine) == ("Hola", "Chau", "spanish")
+
+
+def test_the_published_text_never_reads_the_catalog_language(
+    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
+) -> None:
+    _qualifying_variety(client, "Still published")
+    _store_by_hand(engine, "klingon")
+
+    assert "Still published" in _publishable(app, engine, clock)
 
 
 def test_an_invalid_emoji_is_refused_without_echoing_the_aroma(client: TestClient) -> None:

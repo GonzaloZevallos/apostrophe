@@ -25,6 +25,7 @@ import { SAVE_OVERRIDES } from './varietyForms'
 import { COMMON_TEXT } from '../../copy/common'
 import { useTranslation } from 'react-i18next'
 import { messageText } from '../../i18n/refusalKeys'
+import { reportUnexpected } from '../../errorReports/report'
 
 export interface VarietyNameFormProps {
   onSaved: (saved: Pick<Variety, 'id' | 'name'>) => void
@@ -58,6 +59,7 @@ export default function VarietyNameForm({ onSaved, onDirtyChange, sheet = false 
       invalidateResource(queryClient, 'varieties')
       onSaved({ id: saved.id, name: saved.name })
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError) {
         const message = resolveOverride(SAVE_OVERRIDES, caught.code)
         if (message !== undefined) setError(messageText(t, message))

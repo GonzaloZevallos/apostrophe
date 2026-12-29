@@ -16,11 +16,17 @@ classDiagram
   }
   class emoji {
   }
+  class entry {
+  }
   class errors {
+  }
+  class figures {
   }
   class header_footer {
   }
   class product {
+  }
+  class spanish_layout {
   }
   class text {
   }
@@ -29,10 +35,15 @@ classDiagram
   attributes --> emoji
   attributes --> errors
   emoji --> errors
+  entry --> attributes
+  entry --> product
   header_footer --> errors
   product --> attributes
-  text --> attributes
-  text --> product
+  spanish_layout --> entry
+  spanish_layout --> figures
+  text --> entry
+  text --> figures
+  text --> spanish_layout
   text --> words
 ```
 
@@ -107,6 +118,9 @@ classDiagram
     header : str
     of(header: str, footer: str) CatalogHeaderFooter
   }
+  class CatalogLanguageChoice {
+    name
+  }
   class CatalogPrice {
     bulk_minimum : Quantity #124; None
     bulk_price : Money #124; None
@@ -145,6 +159,16 @@ classDiagram
   }
   class PriceLine {
   }
+  class SpanishWords {
+    bulk_from : str
+    hybrid_heading : str
+    indica_heading : str
+    nothing_to_offer : str
+    per_measure : str
+    per_unit : str
+    sativa_heading : str
+    unit_abbr : Mapping~Unit, str~
+  }
   AromaTooLong --|> CatalogRuleBroken
   CatalogEntry --> CatalogAttributes : attributes
   CatalogEntry --> CatalogPrice : price
@@ -174,7 +198,8 @@ classDiagram
   }
   class CatalogHeaderFooterRepository {
     get() CatalogHeaderFooter
-    put(header_footer: CatalogHeaderFooter) None
+    get_language() CatalogLanguageChoice
+    put(header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice #124; None) None
   }
   class CatalogLanguage {
     language_of(business_id: int) Language
@@ -209,6 +234,7 @@ classDiagram
     state : Literal
   }
   class CatalogView {
+    catalog_language : CatalogLanguageChoice
     footer : str
     header : str
     text : str #124; None

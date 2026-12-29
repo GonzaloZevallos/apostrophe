@@ -32,6 +32,7 @@ import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGen
 import SinConexion from '../../components/SinConexion'
 import { useRevealRefusal } from '../../components/useRevealRefusal'
 import Loading from '../../components/Loading'
+import { reportUnexpected } from '../../errorReports/report'
 import {
   CATALOG_SAVED,
   FOOTER_TOO_LONG_MESSAGE,
@@ -136,6 +137,7 @@ function MessageForm({ initial, onSaved, onDirtyChange, submitLabel = SUBMIT_LAB
       setSaved(true)
       onSaved?.()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (caught instanceof ApiError) refuse(caught.code)
       else setGenericError(ERROR_GENERICO_MENSAJE)
