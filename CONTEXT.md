@@ -808,3 +808,7 @@ _Avoid_: Stored language, Shown language, Selectable language, locale, translati
 **Product photo**:
 La única foto de un Product, que se agrega, se reemplaza, se quita y se comparte desde su página y se ve en miniatura en la lista de Products; se guarda entera y sin metadatos, y nunca se ve desde otro Business. Se comparte junto con el bloque de ese Product en el Catalog, no es uno de los Catalog attributes ni cuenta como Product history, y su regla completa vive en `docs/product/product-photo.md`. _In the app_: Photo.
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
+
+**Product description**:
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes y no reemplaza al Aroma; se nombra siempre con las dos palabras. Por ahora solo se guarda y sale en el Business export: ninguna ruta ni pantalla la acepta, ninguna lectura la devuelve y el Catalog no la muestra (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+_Avoid_: Aroma, Note, detail, "description" a secas

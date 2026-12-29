@@ -117,5 +117,7 @@ speaks of its shape. The single author stands.
   `app/catalog/domain/entry.py`, still importable from `text.py`.
 - **The Spanish layout adds no markers.** It does not wrap the name in `**`, and adds no
   `__` or backtick. Markers the seller typed still pass through.
-- **Nothing selects it yet.** No module outside the Catalog's domain builds `SpanishWords`
-  (`tests/architecture/test_spanish_catalog_words.py`).
+- **The words source builds them (GH-2367).** `BabelCatalogWords` is the only module outside
+  the Catalog's domain that builds `SpanishWords`
+  (`tests/architecture/test_spanish_catalog_words.py`). What the `CatalogLanguage` port answers
+  decides who receives them, and today it answers only app languages.

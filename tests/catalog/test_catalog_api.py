@@ -136,6 +136,30 @@ def test_only_in_varieties_qualify_for_the_text(client: TestClient) -> None:
     assert "Hidden one" not in catalog["text"]
 
 
+def test_a_stored_description_leaves_the_catalog_text_byte_identical(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _price(client, variety_id)
+    _stock(client, variety_id, "50")
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": True, "emoji": None, "indica_share": 50, "aroma": "dulce"},
+    )
+    assert saved.status_code == 200, saved.text
+    before = client.get("/catalog").json()["text"]
+    assert before is not None
+
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": "First line\nSecond line", "id": variety_id},
+        )
+        assert written.rowcount == 1
+
+    assert client.get("/catalog").json()["text"] == before
+
+
 def test_nothing_qualifies_answers_a_null_text(client: TestClient) -> None:
     catalog = client.get("/catalog").json()
 
