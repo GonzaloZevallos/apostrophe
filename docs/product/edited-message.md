@@ -1,85 +1,120 @@
 ## Jobs
 
-- **Cuando** estoy por mandar a mano el Catalog de hoy desde el teléfono y este envío en particular necesita algo distinto (una línea agregada para ese cliente, algo que se saca), **quiero** retocar el mensaje ahí mismo donde lo estoy leyendo y copiar o compartir exactamente eso, **para que** salga bien a la primera, sin cambiar mis precios, mi Stock, mi header y mi footer ni el Pinned catalog que ven los demás clientes. (GH-2355. La parte 1 solo prepara las dos piezas y no le da nada a quien vende; el job se completa cuando la parte 2 las monte en la pantalla del Catalog.)
+- **Cuando** estoy por mandar a mano el Catalog de hoy y este envío en particular necesita algo distinto (una línea agregada para ese cliente, algo que se saca), **quiero** retocar el mensaje ahí mismo donde lo estoy leyendo y copiar o compartir exactamente eso, **para que** salga bien a la primera, sin cambiar mis precios, mi Stock, mi header y mi footer ni el Pinned catalog que ven los demás clientes. (GH-2355. La parte 1 preparó las piezas y la parte 2 las montó en la pantalla del Catalog, con lo que el job queda completo. El teléfono es la situación principal; la computadora conserva la capacidad entera.)
 
 # Mensaje editado del Catalog
 
 ## Qué es
 
-La forma de retocar, para un solo envío a mano, el texto del **Catalog** (catalog.md) en el mismo lugar donde se lee. La edición es de una sola vez: no se guarda, no se publica y no cambia ningún precio, Stock, Catalog attribute ni el Catalog header and footer. **Publish** sigue enviando el texto de la app (pinned-catalog.md).
+La forma de retocar, para un solo envío a mano, el texto del **Catalog** (catalog.md) en el mismo lugar donde se lee, en la pantalla del Catalog (`/varieties/catalog`). La edición es de una sola vez: no se guarda, no se publica y no cambia ningún precio, Stock, Catalog attribute ni el Catalog header and footer. **Publish** sigue enviando el texto de la app (pinned-catalog.md).
+
+Funciona en el teléfono y en la computadora, con el texto en cualquier idioma.
 
 No es Settings → Catalog message, que edita el header y el footer guardados del Business.
 
-Supuesto, no observado: hoy quien vende copia o comparte el mensaje, lo pega en un chat o en una nota y lo corrige ahí, de nuevo en cada envío.
+Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pega en un chat o en una nota y lo corrige ahí, de nuevo en cada envío.
 
-## Estado
+![Pantalla del Catalog](../assets/screens/Catalogo.webp)
 
-Existen dos piezas (parte 1 de GH-2355), y **todavía ninguna se puede alcanzar desde la app**:
+## Criterios de éxito
 
-- el componente del mensaje, `CatalogMessage` (`web/src/components/CatalogMessage.tsx`), que ninguna pantalla importa. `web/scripts/docs/front-exclude.json` lo registra como no montado, y la parte 2 saca esa entrada (D-62e6dc23);
-- la línea bajo Publish, en `PinPublish`, apagada por defecto y que la pantalla del Catalog todavía no prende.
+1. **Lo que se ve es lo que sale**: con una edición, Copy y Share envían exactamente el texto del campo, `**` incluidos, y la edición queda después de enviar.
+2. **De una sola vez, y sin perderla por sorpresa**: la edición nunca se guarda ni se publica. Un toque vuelve al texto de la app. Salir por la app con una edición pregunta antes. Mientras hay una edición, la pantalla dice que Publish envía el texto de la app.
+3. **Enviar sigue siendo rápido**: un mensaje sin tocar envía el mismo texto de siempre, sin ningún toque de más. Con el foco en el campo, un solo toque en Copy o en Share alcanza, con edición o sin ella.
 
-La pantalla del Catalog se ve y se comporta igual que antes, en el teléfono y en la computadora.
+## Qué cuenta como edición
 
-## El componente del mensaje
+- Hay una edición cuando el texto del campo es distinto del texto plano de la app, sin contar cómo se escriben los saltos de línea.
+- Volver a tipear el texto original deja de ser una edición.
+- Un mensaje en blanco (nada, o solo espacios y saltos de línea) es una edición: borrar todo no trae de vuelta el original.
+
+## El mensaje
 
 ### Qué muestra
 
 - **Vista previa**: sin edición y sin estar editando, muestra el mensaje con la negrita como se ve en Telegram. Es un botón de verdad.
-- **Campo de texto**: mientras se está editando o hay una edición, muestra en el mismo lugar un campo con la edición o, si no hay ninguna, con el texto plano.
-- **Una edición vacía sigue siendo una edición**: borrar todo el mensaje no trae de vuelta el original.
-- **Sin mensaje y sin edición**: no inventa ningún texto. El estado vacío es de la pantalla (catalog.md).
-- **Desactivado**: la vista previa no se abre y conserva sus colores normales.
+- **Campo de texto**: mientras se está editando o hay una edición, muestra en el mismo lugar un campo con la edición o, si no hay ninguna, con el texto plano, sin los marcadores de negrita emparejados.
+- **Estado vacío** (catalog.md): solo cuando no hay ni texto ni edición.
+- **Desactivado**: hasta que esta visita lee el Catalog con éxito, la vista previa no se abre y conserva sus colores normales.
 
 ### Abrir y salir
 
-- Un toque en la vista previa abre el campo listo para tipear, con el teclado a la vista y el cursor al principio, no en el punto tocado.
+- Un toque en la vista previa abre el campo listo para tipear, con el cursor al principio, no en el punto tocado.
 - Salir de un campo sin tocar vuelve a la vista previa. Salir de uno con una edición lo deja como campo, con la edición intacta.
 - Salir del campo nunca mueve el foco ni lo devuelve a la vista previa.
 - Volver a tipear el texto original no hace desaparecer el campo mientras tiene el foco.
 
 ### Nombres
 
-- La vista previa y el campo llevan el nombre de la etiqueta de la pantalla, y la vista previa se describe con el propio mensaje.
+- La vista previa y el campo llevan el nombre de la etiqueta de la pantalla, "How it looks in Telegram", y la vista previa se describe con el propio mensaje.
 - No hay etiqueta "Edit", ayuda ni texto de ejemplo dentro del campo.
 
 ### Disposición
 
-- La vista previa y el campo ocupan el mismo lugar, con el mismo texto de 16 px, y el alto es el del más alto de los dos, para que nada se mueva al abrir y el campo no tenga scroll propio.
-- Eso **todavía no está probado**: los tests de la parte 1 no miden disposición. La parte 2 lo prueba en la pantalla real.
+- La vista previa y el campo ocupan el mismo lugar, con el mismo texto de 16 px, y el alto es el del más alto de los dos.
+- Abrir y cerrar un campo sin tocar no mueve Copy, y el campo no tiene scroll propio, tampoco después de un Enter al final ni en blanco. En blanco mide al menos 44 px de alto.
+- El texto de 16 px es una diferencia declarada con los dibujos, que tienen 13 px.
+
+## Copy y Share
+
+- **Sin edición**: envían lo mismo que siempre (catalog.md). Están desactivados hasta que esta visita lee el Catalog con éxito y mientras hay una lectura en curso. Después de esa primera lectura, una pausada por falta de conexión no los desactiva.
+- **Con una edición**: envían la edición exacta, `**` incluidos, aunque haya una lectura en curso. La edición queda en pantalla y se puede volver a enviar.
+- **Con un mensaje en blanco**: están desactivados.
+
+## Volver al original
+
+- "Back to the original" (`products:catalogEdit.backToTheOriginal`) se muestra solo mientras hay una edición, a la derecha de la línea "How it looks in Telegram".
+- Es un solo toque, sin confirmación: vuelve el texto de la app, se cierra el campo, la vista previa toma el foco sin mover la página y el Catalog se lee de nuevo. Es la única acción que le da el foco a la vista previa.
+- Lo que se tipea durante esa lectura se conserva. Si la lectura falla, queda el último texto y no aparece ningún mensaje nuevo.
+- La línea mide al menos 44 px de alto y reserva el ancho del botón en todos los estados, así que nada salta cuando aparece. Sin edición, ese lugar no tiene texto ni nombre accesible. A 320 px la etiqueta puede ocupar dos líneas, y no hay scroll horizontal a 320 px ni a 246 px.
+
+## Cuando el texto de la app cambia o no se puede leer
+
+- **La primera lectura de la visita falla**: la pantalla muestra su error de siempre, aunque haya un texto anterior en la caché.
+- **La primera lectura queda pausada por falta de conexión**: si hay un texto en la caché, se muestra, con el mensaje, Copy y Share desactivados.
+- **Falla una lectura posterior a una exitosa**: queda el último texto en pantalla.
+- **Una lectura posterior trae otro texto**: no reemplaza la edición y no hay ningún aviso. "Back to the original" trae el texto actual.
+- **Una lectura posterior trae el mismo texto que la edición**: deja de haber edición, y la vieja no vuelve con una lectura siguiente.
+- **Ya no califica nada**: con una edición, el mensaje y los botones siguen ahí. Sin edición, se ve el estado vacío, un campo abierto se cierra y un texto posterior no aparece ya abierto.
+
+## Salir con una edición
+
+- Salir por la app, también con los links de la propia pantalla, pregunta "Discard the message?" (`products:catalogEdit.discardTheMessage`), con las palabras compartidas para lo que se pierde y para las dos respuestas.
+- "No, keep editing" se queda en la pantalla con la edición intacta; "Yes, discard" sale y la edición se pierde.
+- Recargar no pregunta, y la edición se pierde.
+- Sin edición, salir nunca pregunta.
 
 ## La línea bajo Publish
 
 - Dice "Publish sends the app's text, not your edit." (`products:publish.sendsTheAppsText`).
-- Está apagada por defecto. Prendida, se ve siempre bajo el botón Publish de la pantalla del Catalog, nunca detrás de More info.
+- Se ve solo mientras hay una edición, bajo el botón Publish de la pantalla del Catalog, nunca detrás de More info.
 - Si Publish no está disponible, va después del motivo que ya se muestra. El resultado de un toque (una negativa, una falla o el Offline notice) queda debajo de ella.
 - Publish no cambia: ni cuándo está disponible, ni qué envía.
 
 ## Restricciones
 
-- El texto editado vive solo en el estado de la pantalla y sale solo por Copy o Share: nunca va a un pedido, la caché de consultas, el almacenamiento del navegador, el historial, un log ni la consola.
-- `CatalogMessage` no guarda ninguna copia del texto, no importa ningún módulo de textos y no conoce la consulta del Catalog.
-- Si el mensaje está editado se decide una sola vez, en la pantalla del Catalog, y las demás piezas leen ese valor.
-- La vista previa lleva `touch-action: manipulation` y `user-select: none`; en el campo el texto se puede seleccionar.
+- El texto editado vive solo en el estado de la pantalla y sale solo por Copy o Share: nunca va a un pedido, la caché de consultas, el almacenamiento del navegador, el historial, un log ni la consola (ADR-0005).
+- Si el mensaje está editado se decide una sola vez, en la pantalla del Catalog (`web/src/screens/Catalogo.tsx`), y las demás piezas leen ese valor.
+- El componente `CatalogMessage` (`web/src/components/CatalogMessage.tsx`) no guarda ninguna copia del texto, no importa ningún módulo de textos y no conoce la consulta del Catalog.
+- `copyText` y `shareText` se llaman antes de cualquier espera, para que alcance un solo toque.
+- La pregunta al salir usa `useLeaveGuard`, el único módulo que llama a `useBlocker`.
+- La vista previa y "Back to the original" llevan `touch-action: manipulation` y `user-select: none`; en el campo el texto se puede seleccionar.
 
 ## Fuera de alcance
 
-- Guardar o publicar una edición.
+- Guardar o publicar una edición, o conservarla después de salir o recargar.
 - Cambiar desde acá precios, Stock, Catalog attributes o el header y el footer.
 - Poner el cursor en el punto tocado.
-- Queda para la parte 2 de GH-2355: montar las dos piezas, que Copy y Share envíen la edición, volver al original, preguntar al salir con una edición y quitar el estilo viejo de la vista previa.
+- Avisar que el texto de la app cambió debajo de una edición.
+- Registrar algún uso de la edición.
 
 ## Métricas
 
 Se leen de los tests y del PR. La app no registra ningún uso de la edición.
 
-### Parte 1
-
-- **M1. Nada cambia en pantalla**: 0 pantallas importan `CatalogMessage`, la pantalla del Catalog no prende la línea y sus tests pasan sin editarse.
-- **M2. Lista para que lo que se ve sea lo que sale**: en los tests, entrar al campo o salir de él pierde una edición 0 veces, y salir devuelve el foco a la vista previa 0 veces. El componente guarda 0 copias del texto.
-- **M3. Lista para que la edición sea de una sola vez**: la línea no está por defecto, aparece cuando se la pide y va después del motivo cuando Publish no está disponible. Los tests de Publish que ya existían siguen pasando.
-
-### Con las piezas montadas (parte 2)
-
-- Quien vende edita el mensaje y copia o comparte exactamente lo que ve.
-- En la pantalla real, nada se mueve al abrir el campo y no hay scroll interno.
+- **Lo que se ve es lo que sale (criterio 1)**: en los tests, Copy y Share reciben exactamente el texto del campo, `**` incluidos, y la edición sigue en pantalla después de enviar. 100% de aprobación. Vale también para Copy por el http plano de la red de casa (`web/e2e/catalogInsecureOrigin.spec.ts`).
+- **De una sola vez (criterio 2)**: editar hace 0 escrituras en el servidor y 0 en el almacenamiento del navegador. Un toque en "Back to the original" trae el texto de la app, las dos respuestas de la pregunta al salir hacen lo que dicen y la línea bajo Publish sigue a la edición.
+- **Lecturas**: los tests cubren una primera lectura fallida y una pausada con datos en la caché, una lectura que falla al volver al original, lo tipeado durante esa lectura, una lectura igual a la edición seguida de una distinta, y nada para ofrecer con una edición.
+- **Rápido (criterio 3)**: a 390x844 y con el foco en el campo, un toque en Copy y uno en Share funcionan, sin edición y con ella, y uno en "Back to the original" con una edición. La posición de Copy es la misma antes de abrir, con el campo abierto y después de cerrarlo sin tocar, y el campo no tiene scroll propio (`web/e2e/catalog.spec.ts`).
+- **En el teléfono**: el Mobile check recorre el mensaje editado y la pregunta al salir, sin ningún infractor nuevo.
+- **Lo que el CI no prueba**: un teléfono de verdad con el teclado abierto. El primer toque en Copy, Share y "Back to the original", que el teclado no tape lo que se tipea y que la última línea no quede oculta se declaran en el PR como no comprobados.
