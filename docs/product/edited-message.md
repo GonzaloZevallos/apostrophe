@@ -23,7 +23,7 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 2. **De una sola vez, y sin perderla por sorpresa**: la edición nunca se guarda ni se publica. Un toque vuelve al texto de la app. Salir por la app con una edición pregunta antes. Mientras hay una edición, la pantalla dice que Publish envía el texto de la app.
 3. **Enviar sigue siendo rápido**: un mensaje sin tocar envía el mismo texto de siempre, sin ningún toque de más. Con el foco en el campo, un solo toque en Copy o en Share alcanza, con edición o sin ella.
 4. **Un toque para tipear ahí**: donde el navegador informa el punto tocado, un solo toque deja el cursor en ese punto, sin un segundo toque ni scroll a mano.
-5. **La línea queda a la vista**: cuando el teclado del teléfono se abre antes de tipear, la línea tocada termina visible por encima de él.
+5. **La línea queda a la vista**: cuando el teclado del teléfono se abre antes de tipear, la línea tocada termina visible por encima de él, salvo en los límites aceptados de "La línea tocada y el teclado".
 
 ## Qué cuenta como edición
 
@@ -60,12 +60,14 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 - Si el área visible se achica después de abrir y antes de tipear, la línea tocada va al medio del área visible, una sola vez por apertura.
 - Un cambio que no achica el área visible no mueve nada ni gasta esa única vez.
 - La página no se mueve si nada achica la pantalla, si ya se tipeó algo o si el campo perdió el foco. Tampoco si se abrió con un teclado, porque no hay línea tocada, ni donde el navegador no informa los cambios del área visible.
-- Un toque cuyo punto el navegador no informa igual tiene una línea tocada: esa línea queda a la vista, aunque el cursor esté al principio.
+- Un toque cuyo punto el navegador no informa igual tiene una línea tocada: la app lleva esa línea a la vista, aunque el cursor esté al principio.
 
 Límites aceptados:
 
 - El doble toque de un lector de pantalla puede llegar como un clic en el centro del mensaje, y el cursor queda ahí.
 - La negrita y el texto plano pueden cortar las líneas en lugares distintos, así que la línea centrada puede quedar corrida unas pocas líneas. El cursor no se ve afectado.
+- Si el navegador no informa el punto tocado, puede mostrar por su cuenta el principio del mensaje, donde está el cursor, en lugar de la línea tocada. La app no vuelve a mover la página para corregirlo.
+- Cerca del final de la página, la línea sube solo hasta donde la página puede hacer scroll, así que en un iPhone puede quedar baja o tapada en parte hasta que se hace scroll o se tipea. No se agrega espacio vacío abajo, porque abrir un mensaje sin tocar no mueve nada. No está confirmado en un teléfono de verdad.
 
 ### Nombres
 
@@ -132,6 +134,7 @@ Límites aceptados:
 - Cambiar desde acá precios, Stock, Catalog attributes o el header y el footer.
 - Mover el cursor o la página después del primer carácter tipeado, o mantener la línea a la vista cuando el teclado se vuelve a abrir o la pantalla cambia más tarde.
 - Hacer que la negrita y el texto plano corten las líneas en los mismos lugares.
+- Agregar espacio al final de la página para que las últimas líneas suban más.
 - Avisar que el texto de la app cambió debajo de una edición.
 - Registrar algún uso de la edición.
 
@@ -146,4 +149,7 @@ Se leen de los tests y del PR. La app no registra ningún uso de la edición.
 - **Un toque para tipear ahí (criterio 4)**: en los tests del componente, el cursor queda en el punto que informa el navegador, y al principio si se abre con un teclado o si no se informa nada. A 390x844, un toque en una línea del medio de un mensaje largo deja el cursor dentro de esa línea (`web/e2e/catalog.spec.ts`).
 - **La línea queda a la vista (criterio 5)**: en los tests del componente, la primera vez que se achica el área visible la página se mueve exactamente una vez. No se mueve sin un cambio, con uno que no la achica, después de tipear, después de perder el foco, si se abrió con un teclado ni donde los cambios no se pueden observar. A 390x844, después de achicar el alto, la línea tocada está dentro de la pantalla y por encima de la barra de abajo (`web/e2e/catalog.spec.ts`).
 - **En el teléfono**: el Mobile check recorre el mensaje editado y la pregunta al salir, sin ningún infractor nuevo.
-- **Lo que el CI no prueba**: un teléfono de verdad con el teclado abierto. El primer toque en Copy, Share y "Back to the original", que el teclado no tape lo que se tipea y que la última línea no quede oculta se declaran en el PR como no comprobados. El criterio 5 se prueba solo donde se achica la página entera, como en Android. Quedan pendientes de mirar en un iPhone y en un Android de verdad, con el teclado abierto, que el cursor caiga en la línea tocada y que esa línea quede por encima del teclado.
+- **Lo que el CI no prueba**: un teléfono de verdad con el teclado abierto. El primer toque en Copy, Share y "Back to the original", que el teclado no tape lo que se tipea y que la última línea no quede oculta se declaran en el PR como no comprobados. El criterio 5 se prueba solo donde se achica la página entera, como en Android. Quedan pendientes de mirar, con el teclado abierto:
+  - en un iPhone y en un Android de verdad, que el cursor caiga en la línea tocada y que esa línea quede por encima del teclado;
+  - en los dos, si el navegador informa el punto de un toque común y, si no lo informa, qué parte del mensaje queda a la vista;
+  - en el iPhone, un toque en una de las últimas líneas del mensaje: hasta dónde sube y si queda tapada.
