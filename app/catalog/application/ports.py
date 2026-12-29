@@ -7,15 +7,20 @@ one, the only place in the catalog allowed to import `app.products`, `app.stock`
 from __future__ import annotations
 
 from datetime import date
-from typing import Protocol
+from typing import Literal, Protocol, overload
 
 from app.catalog.domain.attributes import CatalogAttributes
 from app.catalog.domain.header_footer import CatalogHeaderFooter, CatalogLanguageChoice
 from app.catalog.domain.product import ArchivedCatalogProduct, CatalogProduct, StockStatus
+from app.catalog.domain.text import LayoutWords
 from app.catalog.domain.words import CatalogWords
 from app.shared.language import Language
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
+
+CatalogTextLanguage = Language | Literal[CatalogLanguageChoice.SPANISH]
+"""What a catalog text is written in: Spanish, with its own layout, or the language the lines
+of the English layout are written in."""
 
 
 class CatalogVarieties(Protocol):
@@ -89,15 +94,22 @@ class HeaderFooterDefaults(Protocol):
 
 
 class CatalogWordsSource(Protocol):
-    def words_for(self, language: Language) -> CatalogWords:
-        """The fixed lines of the catalog text in `language`, English for a language the
-        copy has no catalog for."""
+    @overload
+    def words_for(self, language: Language) -> CatalogWords: ...
+
+    @overload
+    def words_for(self, language: Literal[CatalogLanguageChoice.SPANISH]) -> LayoutWords: ...
+
+    def words_for(self, language: CatalogTextLanguage) -> LayoutWords:
+        """The words of the catalog text in `language`: those of the Spanish layout for
+        Spanish, else the English layout's fixed lines in that language, English for a
+        language the copy has no catalog for."""
         ...
 
 
 class CatalogLanguage(Protocol):
-    def language_of(self, business_id: int) -> Language:
-        """The language the business's catalog texts are shown in: the operator's forced
-        language when set, else the business's stored one. English for a business that
-        no longer exists."""
+    def language_of(self, business_id: int) -> CatalogTextLanguage:
+        """What the business's catalog texts are written in: Spanish, or the language the
+        English layout's lines are written in. The adapter decides which. English for a
+        business that no longer exists."""
         ...
