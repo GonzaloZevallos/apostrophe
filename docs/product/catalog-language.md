@@ -73,6 +73,7 @@ El Business sale de la Session, nunca de la solicitud. La elección de un Busine
 - La base de datos rechaza una fila sin Catalog language; no hay un valor por defecto que complete el hueco.
 - Un valor guardado distinto de `english` y `spanish` nunca se lee como `english`: `GET /catalog`, Test it, Publish y la Upkeep fallan. No se hace ninguna llamada a Telegram, y ningún texto del Catalog va a los logs ni a los mensajes de error. El guardado que disparó la Upkeep igual tiene éxito.
 - Con ese valor también fallan `GET /pinned-catalog` y su estado, así que el Pinned catalog no se muestra como Out of date. Es una consecuencia aceptada.
+- También falla Find my chat cuando no hay un token tipeado y tiene que usar el guardado; con un token tipeado sigue funcionando. Es otra consecuencia aceptada: ninguna ruta puede guardar un valor así, e Integrations ya no puede cargar su formulario en ese caso, así que solo se llega desde una página que ya estaba abierta o por la API. La falla no guarda nada y deja el campo "Your chat" como estaba.
 - El Business export copia ese valor tal como está.
 
 ## Volver a la versión anterior
@@ -88,6 +89,7 @@ Para volver más atrás de una revisión que puede negarse, como la `0038`, el O
 - Una línea en español para cuando no hay nada para ofrecer.
 - Editar el texto antes de Copy o Share.
 - Traducir la app o el texto propio de quien vende.
+- Que Find my chat siga usando el token guardado cuando el Catalog language guardado es desconocido.
 
 ## Métricas
 
