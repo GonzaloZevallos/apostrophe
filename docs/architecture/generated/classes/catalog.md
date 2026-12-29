@@ -198,7 +198,8 @@ classDiagram
   }
   class CatalogHeaderFooterRepository {
     get() CatalogHeaderFooter
-    put(header_footer: CatalogHeaderFooter) None
+    get_language() CatalogLanguageChoice
+    put(header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice #124; None) None
   }
   class CatalogLanguage {
     language_of(business_id: int) Language
@@ -233,6 +234,7 @@ classDiagram
     state : Literal
   }
   class CatalogView {
+    catalog_language : CatalogLanguageChoice
     footer : str
     header : str
     text : str #124; None

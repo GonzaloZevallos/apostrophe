@@ -146,7 +146,7 @@ Criterios de éxito:
 
 ### La disposición en español
 
-**Todavía ningún Business puede recibir este texto** (GH-2301, parte 1): el dominio del Catalog lo sabe escribir, pero nada lo elige. Guardar la elección, aplicarla y mostrarla en Settings son otras partes de GH-2301. Que exista no hace del español un Selectable language de la app.
+**Todavía ningún Business puede recibir este texto** (GH-2301, parte 1): el dominio del Catalog lo sabe escribir, pero nada lo elige. La elección ya se guarda (catalog-language.md); aplicarla y mostrarla en Settings son otras partes de GH-2301. Que exista no hace del español un Selectable language de la app.
 
 Es la disposición aprobada por el dueño. La primera y la última línea son el header y el footer propios del Business: la app no las escribe ni las traduce.
 
@@ -268,7 +268,7 @@ $500 c/u · desde 5: $400
   - El dominio del Catalog no importa ninguna biblioteca de traducción. Las líneas fijas de la disposición de siempre le llegan como un valor `CatalogWords` simple a través de `CatalogWordsSource`, un puerto en la capa de aplicación del Catalog.
   - El idioma del Business le llega al Catalog solo a través de `CatalogLanguage`, implementado en el adaptador propio del Catalog sobre accounts. Ese adaptador es el único lugar donde se aplica el reemplazo forzado.
   - La Upkeep lee el idioma en su propia sesión, después del commit que la dispara.
-  - Ninguna ruta, consulta ni cuerpo nombra un Business o un idioma, y ningún dato de una solicitud elige `en-XA`.
+  - Ninguna ruta, consulta ni cuerpo nombra un Business. El único idioma que viaja en un cuerpo es la Catalog language (catalog-language.md), que todavía no cambia el texto, y ningún dato de una solicitud elige `en-XA`.
 
 ## Métricas
 
@@ -363,7 +363,7 @@ $500 c/u · desde 5: $400
 - Restaurar el header o el footer por defecto.
 - Reescribir el header o el footer guardados de un Business cuando cambia su idioma, o completar valores por defecto para Businesses existentes.
 - Traducir los datos propios del vendedor.
-- Guardar, aplicar o mostrar en Settings la elección de la disposición en español: otras partes de GH-2301.
+- Guardar la elección de la disposición en español (catalog-language.md), o aplicarla o mostrarla en Settings (otras partes de GH-2301).
 - Hacer del español un Selectable language de la app.
 - Una línea vacía en español para el Pinned catalog.
 - Cifras de Stock en el texto.

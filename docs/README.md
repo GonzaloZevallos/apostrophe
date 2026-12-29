@@ -51,6 +51,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Pricing settings](product/pricing-settings.md)
 - [Product language](product/product-language.md)
 - [Unit de un Product](product/product-unit.md)
+- [Product photo](product/product-photo.md)
 - [Products search](product/products-search.md)
 - [Product description](product/product-description.md)
 - [Cantidad](product/quantity.md)

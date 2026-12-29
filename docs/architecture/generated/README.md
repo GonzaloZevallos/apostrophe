@@ -19,6 +19,7 @@ A diagram shows only its own package: classes of other packages, and the edges t
 - [classes/payments.md](classes/payments.md)
 - [classes/pinned_catalog.md](classes/pinned_catalog.md)
 - [classes/pricing_settings.md](classes/pricing_settings.md)
+- [classes/product_photo.md](classes/product_photo.md)
 - [classes/products.md](classes/products.md)
 - [classes/results.md](classes/results.md)
 - [classes/sales.md](classes/sales.md)

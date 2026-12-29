@@ -471,7 +471,11 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "indica_share": 50,
         "aroma": "another aroma",
     },
-    ("PUT", "/catalog/header-footer"): {"header": "another header", "footer": "another footer"},
+    ("PUT", "/catalog/header-footer"): {
+        "header": "another header",
+        "footer": "another footer",
+        "catalog_language": "spanish",
+    },
     ("POST", "/pinned-catalog/test"): {
         "token": "999999:another-token",
         "own_chat": "another own chat",
