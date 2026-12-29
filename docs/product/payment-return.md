@@ -4,7 +4,7 @@
 
 # Volver de Record payment
 
-La regla sobre qué elemento recibe el foco al volver de **Record payment** a la pantalla desde la que se abrió. La posición de la página no es parte de esta regla: la define navigation.md, "Scroll al cambiar de pantalla (GH-480)", y su excepción es el **Payment reveal** (payment-reveal.md).
+La regla sobre qué elemento recibe el foco al volver de **Record payment** a la pantalla desde la que se abrió, y cómo se ve en el teléfono la fila de Customers que lo tiene. La posición de la página no es parte de esta regla: la define navigation.md, "Scroll al cambiar de pantalla (GH-480)", y su excepción es el **Payment reveal** (payment-reveal.md).
 
 Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el teléfono ahora va a la fila. Es una base para las partes siguientes de GH-1834, no el arreglo de una queja.
 
@@ -14,6 +14,7 @@ Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el telé
 2. **Nunca en "Collect".** En el teléfono, ninguna vuelta a Customers deja el foco en un "Collect".
 3. **Sin fila, como siempre.** Si la fila ya no está, el foco va al mismo lugar que antes de esta regla.
 4. **Lo demás, igual.** La computadora, Home y la ficha del Customer no cambian.
+5. **Se ve en qué Customer estaba.** En el teléfono, la fila de Customers que tiene el foco se distingue de un vistazo por un relleno verde suave, en claro y en oscuro.
 
 ## Comportamiento
 
@@ -31,6 +32,17 @@ Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el telé
 - Vale en "Owed to you", en "All", con una búsqueda tipeada y en la lista plana que se ve cuando falla la lectura de deudores.
 - **Si el Customer pagó todo y sigue en la lista** (por ejemplo, en "All"), su fila ya no tiene "Collect", pero el foco va igual a la fila.
 - **Si la fila ya no está** (por ejemplo, pagó todo y salió de "Owed to you"), vale el orden de abajo.
+
+### Cómo se ve la fila con foco, en el teléfono
+
+Decisión del humano en GH-2344 (Design 1: B).
+
+- Vale para toda fila de un Customer en Customers cuyo link tiene el foco, no solo al volver de Record payment.
+- La fila muestra un relleno verde suave de la paleta Yerba, en claro y en oscuro. Es solo un relleno: sin contorno visible y sin un bloque fuerte.
+- El tamaño y el lugar de la fila no cambian.
+- El relleno sale de un único token compartido, el mismo que #2246 va a usar en las demás listas, así el resaltado es igual en todas.
+- El relleno de la fila presionada, y "Collect" con su propio foco, quedan como estaban.
+- En la computadora, la fila con foco se ve como antes.
 
 ### El orden de Customers cuando el destino no está
 
@@ -52,24 +64,29 @@ Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el telé
 - `useReturnToPlace` recibe el destino en un parámetro opcional. Quien no lo pasa se comporta como antes.
 - El hook no lee el ancho de la pantalla: lo decide Customers, con `useViewport`.
 - `ScrollSync` sigue siendo el único dueño del scroll de la página (ADR-0069).
+- El relleno de la fila con foco nunca se escribe como valor hex fuera de los archivos de tokens. Los textos y los íconos con significado de la fila llegan a 4.5:1 sobre él, en los dos temas (theme-choice.md, "Contraste").
 - Si un test e2e esperaba el foco en "Collect" al volver a Customers en el teléfono, se migra en el mismo cambio, sin volver a poner ningún elemento (D-69509906).
 
 ## Fuera de esta capacidad
 
-- Deslizar la fila, y el aspecto de la fila y de "Collect" (las otras partes de GH-1834).
+- Deslizar la fila, y el aspecto de "Collect" (las otras partes de GH-1834).
+- Llevar el resaltado de la fila con foco a las demás listas (#2246).
 - El lugar de la página al volver (navigation.md) y el Payment reveal (payment-reveal.md).
 - Cuándo queda pendiente una vuelta.
 - Qué muestra cada vista de Customers (customers.md) y cómo se registra un Payment (payments.md).
 
 ## Métricas
 
-Se miden en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate.
+El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate. Los tests de componente no ven el relleno: se comprueba en el navegador y a ojo en el PR.
 
 - **Teléfono (criterios 1 y 2)**: en los cuatro estados de la lista ("Owed to you", "All", búsqueda tipeada y lectura de deudores fallida), el foco queda en el link de la fila en 4 de 4 y en "Collect" en 0.
 - **Pagó todo y sigue en la lista (criterio 1)**: el foco queda en el link de su fila.
 - **La fila ya no está (criterio 3)**: el foco sigue el orden de Customers.
-- **Computadora (criterio 4)**: en los mismos cuatro estados, el foco queda en "Collect".
+- **Computadora (criterio 4)**: en los mismos cuatro estados, el foco queda en "Collect". Cambios en el aspecto de la fila con foco: 0.
 - **Home y la ficha (criterio 4)**: sus tests de vuelta pasan con 0 aserciones editadas.
+- **Fila con foco en el teléfono (criterio 5)**: en claro y en oscuro, muestra el relleno del token compartido y 0 contornos visibles. Diferencias de tamaño o de lugar entre la fila con foco y sin foco: 0 px.
+- **Contraste (criterio 5)**: pares de texto o de ícono con significado de la fila por debajo de 4.5:1 sobre el relleno, en los dos temas: 0.
+- **Un solo token (criterio 5)**: tokens que definen el relleno de la fila con foco: 1.
 - **Scroll**: movimientos de la página causados por el foco: 0.
 - **e2e**: usos que todavía esperan el foco en "Collect" al volver a Customers en el teléfono: 0.
 - No hay medición de uso en la app.
