@@ -34,8 +34,8 @@ class SpanishWords:
     nothing_to_offer: str
     """The English line, handed over by whoever builds this value: the layout has no Spanish
     one, and Telegram needs some text when the header and the footer are both blank."""
-    sativa_heading: str = "☀️ SATIVA"
-    hybrid_heading: str = "⚖️ HÍBRIDA"
+    sativa_heading: str = "\u2600\ufe0f SATIVA"
+    hybrid_heading: str = "\u2696\ufe0f HÍBRIDA"
     indica_heading: str = "\U0001f319 ÍNDICA"
     per_measure: str = "x"
     per_unit: str = "c/u"

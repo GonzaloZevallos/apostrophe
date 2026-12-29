@@ -1,8 +1,8 @@
-"""The one entry point to the catalog text (CONTEXT.md: Catalog; ADR-0022): no other module,
-front included, formats an attached amount such as `$11.000`, a catalog quantity or assembles
-a variety block. The figures live in `figures.py`, the Spanish layout in `spanish_layout.py`,
-and the English one here. The layout follows from the type of the words value handed over.
-The symbol and decimals are the business's own `MoneyFormat`; none is written here.
+"""The one entry point to the catalog text (CONTEXT.md: Catalog; ADR-0022): callers, front
+included, get the text from here and never assemble it. The figures, such as `$11.000`, live
+in `figures.py`, the Spanish layout in `spanish_layout.py` and the English one here. The layout
+follows from the type of the words value handed over. The symbol and decimals are the
+business's own `MoneyFormat`; none is written here.
 """
 
 from __future__ import annotations

@@ -1,8 +1,9 @@
 """Nothing outside the Catalog's domain builds the Spanish words value, so no Business can
 receive the Spanish text (docs/product/catalog.md): no module of `app/` outside
 `app/catalog/domain/` imports the Spanish layout or `SpanishWords`. The part that applies a
-Business's choice widens this on purpose, to one named adapter. The scan is static, so a
-dynamic import would pass it."""
+Business's choice widens this on purpose, to one named adapter. The scan reads import
+statements only, so a dynamic import would pass it, and so would `text.SpanishWords` through an
+imported module, which strict mypy refuses because `text.__all__` does not list the name."""
 
 from __future__ import annotations
 

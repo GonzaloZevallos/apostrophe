@@ -16,8 +16,8 @@ from tests.catalog.reference_texts import entry
 
 DOLLARS = MoneyFormat(symbol="$", decimals=0)
 
-SATIVA = "☀️ SATIVA"
-HIBRIDA = "⚖️ HÍBRIDA"
+SATIVA = "\u2600\ufe0f SATIVA"
+HIBRIDA = "\u2696\ufe0f HÍBRIDA"
 INDICA = "\U0001f319 ÍNDICA"
 
 HEADER = "\U0001f33f CATÁLOGO \U0001f33f"
