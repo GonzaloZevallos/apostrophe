@@ -216,7 +216,7 @@ test.describe('several warnings on the narrowest phone', () => {
     await setSaleDate(page, past)
     await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
 
-    const list = collectDialog(page).getByRole('status').first()
+    const list = collectDialog(page).getByRole('status').filter({ hasText: 'has no price on' })
     const warnings = list.locator(':scope > *')
     const onDate = `has no price on ${past.slice(8, 10)}/${past.slice(5, 7)}`
     await expect(warnings).toHaveText([
