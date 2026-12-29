@@ -12,7 +12,7 @@
  * search list's own.
  */
 
-import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, pathTo } from '../../routes'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, pathTo, type Viewport } from '../../routes'
 import { inAppState } from '../../components/inAppState'
 import { consumePaymentReturn, peekPaymentReturn, setPaymentReturn } from '../../paymentReturn'
 import { toast } from '../../components/feedback'
@@ -34,7 +34,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { keys } from '../../api/keys'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import customerFixture from '../../api/fixtures/customer.json'
@@ -593,6 +593,19 @@ async function openCustomerRow() {
   await userEvent.click(links.find((link) => link.getAttribute('href') === ANA)!)
 }
 
+/** Ana's row link, the one that opens her card; her "Collect" has another href. */
+async function anaRow(): Promise<HTMLElement> {
+  const links = await screen.findAllByRole('link', { name: /Ana Pérez/ })
+  return links.find((link) => link.getAttribute('href') === ANA)!
+}
+
+async function anaCollect(): Promise<HTMLElement> {
+  return (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
+}
+
+/** Where a return lands while Ana's row is on screen: her row on the phone, her "Collect" on the computer. */
+const returnTarget = (viewport: Viewport): Promise<HTMLElement> => (viewport === 'phone' ? anaRow() : anaCollect())
+
 const BEFORE = '/antes'
 
 function renderApp(entries: string[] = [CUSTOMERS]) {
@@ -925,7 +938,7 @@ test('on a phone, a customer\'s card is alone, with no list behind it', async ()
 
 // After a save the list focuses its control (PM option a): the hand-off the save left is
 // applied once the data has rendered, then taken.
-test('after a save the list focuses that customer\'s "Collect" (the scroll is ScrollSync\'s)', async () => {
+test('on a phone, after a save the list focuses that customer\'s row (the scroll is ScrollSync\'s)', async () => {
   vi.mocked(fetch).mockImplementation(fetchApp)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const router = renderApp()
@@ -935,8 +948,8 @@ test('after a save the list focuses that customer\'s "Collect" (the scroll is Sc
   setPaymentReturn(customerFixture.id)
   await act(() => router.navigate(-1))
 
-  const collect = (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
-  await waitFor(() => expect(collect).toHaveFocus())
+  const row = await anaRow()
+  await waitFor(() => expect(row).toHaveFocus())
 })
 
 test('when the customer owes nothing any more the list focuses the "Owed to you" block instead', async () => {
@@ -1521,28 +1534,27 @@ test('the notice button is added only once the main area has stopped being busy'
   expect(busyWhenAdded.every((busy) => busy !== 'true')).toBe(true)
 })
 
-test('after a save and a failed debtors read focus lands on the notice when the customer row is gone', async () => {
-  let paid = false
-  vi.mocked(fetch).mockImplementation((input) => {
-    const url = typeof input === 'string' ? input : input.toString()
-    if (paid && isDebtorsRead(url)) return Promise.resolve(new Response('boom', { status: 500 }))
-    if (paid && url === '/customers') return Promise.resolve(jsonResponse(200, [{ ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }]))
-    return fetchApp(input)
-  })
+/** The list answered once Ana has paid, per width. On the phone her row would take the focus
+ * wherever it is listed, so it is gone and another settled customer keeps rows on screen. */
+const LIST_AFTER_PAYMENT: Record<Viewport, unknown[]> = {
+  phone: [LU_SETTLED],
+  computer: [{ ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }],
+}
+
+test.each<Viewport>(['phone', 'computer'])('on a %s, after a save and a failed debtors read focus lands on the notice when the customer row or "Collect" is gone', async (viewport) => {
+  stubViewport(viewport)
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state, () => Promise.resolve(new Response('boom', { status: 500 })), LIST_AFTER_PAYMENT[viewport]))
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const router = renderApp()
 
-  await userEvent.click((await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!)
-  await screen.findByRole('button', { name: 'Save' })
-  paid = true
-  setPaymentReturn(customerFixture.id)
-  await act(() => router.navigate(-1))
+  await collectAndReturn(router, state)
 
   const notice = await screen.findByRole('button', { name: DEBTORS_NOTICE })
   await waitFor(() => expect(notice).toHaveFocus())
 })
 
-test('after a save and a failed debtors read focus lands on the customer\'s Collect in the flat list', async () => {
+test('on a phone, after a save and a failed debtors read focus lands on the customer\'s row in the flat list', async () => {
   let paid = false
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
@@ -1559,22 +1571,26 @@ test('after a save and a failed debtors read focus lands on the customer\'s Coll
   await act(() => router.navigate(-1))
 
   await screen.findByRole('button', { name: DEBTORS_NOTICE })
-  const collect = (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
-  await waitFor(() => expect(collect).toHaveFocus())
+  const row = await anaRow()
+  await waitFor(() => expect(row).toHaveFocus())
 })
 
-// GH-942: where the return lands. The customer's "Collect" is the first place; once that row
-// owes nothing any more (the customer paid), focus falls to the owed block, else the selected
-// segment option, else the search field.
+// GH-942: where the return lands. The customer's row on the phone, their "Collect" on the computer,
+// is the first place; once that is gone (the customer paid), focus falls to the owed block, else
+// the selected segment option, else the search field.
 const SETTLED_ANA = { ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }
 
 /** The app after a payment: the debtors read and the customers list answer as if Ana had paid. */
-function fetchAfterPayment(state: { paid: boolean }, debtors: () => Promise<Response> = () => Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))) {
+function fetchAfterPayment(
+  state: { paid: boolean },
+  debtors: () => Promise<Response> = () => Promise.resolve(jsonResponse(200, EMPTY_DEBTORS)),
+  list: unknown[] = [SETTLED_ANA],
+) {
   return (input: RequestInfo | URL): Promise<Response> => {
     const url = typeof input === 'string' ? input : input.toString()
     if (state.paid && isDebtorsRead(url)) return debtors()
     if (state.paid && url.startsWith('/customers') && !url.includes('/preview') && !/^\/customers\/\d/.test(url)) {
-      return Promise.resolve(jsonResponse(200, [SETTLED_ANA]))
+      return Promise.resolve(jsonResponse(200, list))
     }
     return fetchApp(input)
   }
@@ -1602,9 +1618,10 @@ test('leaving from Owed to you, the return lands on the owed block with the segm
   expect(screen.getByRole('radio', { name: /^Owed to you/ })).toBeChecked()
 })
 
-test('leaving from All, the return lands on the All option, still selected', async () => {
+test.each<Viewport>(['phone', 'computer'])('on a %s, leaving from All, the return lands on the All option, still selected', async (viewport) => {
+  stubViewport(viewport)
   const state = { paid: false }
-  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state, undefined, LIST_AFTER_PAYMENT[viewport]))
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const router = renderApp()
   await showAll()
@@ -1616,9 +1633,10 @@ test('leaving from All, the return lands on the All option, still selected', asy
   expect(all).toBeChecked()
 })
 
-test('leaving with a query typed, the return lands on the search field with its text', async () => {
+test.each<Viewport>(['phone', 'computer'])('on a %s, leaving with a query typed, the return lands on the search field with its text', async (viewport) => {
+  stubViewport(viewport)
   const state = { paid: false }
-  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state, undefined, LIST_AFTER_PAYMENT[viewport]))
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const router = renderApp()
   await userEvent.type(await screen.findByLabelText('Search customer'), 'ana')
@@ -1658,25 +1676,65 @@ test('after a save the return waits for the debtors refetch the save triggers: f
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(router.state.location.pathname).toBe(CUSTOMERS))
 
-  const collect = (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
+  const row = await anaRow()
   await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(collect).not.toHaveFocus()
+  expect(row).not.toHaveFocus()
   expect(peekPaymentReturn()).not.toBeNull()
 
   await act(async () => {
     release(jsonResponse(200, DEBTORS_FIXTURE))
     await held
   })
-  await waitFor(() => expect(collect).toHaveFocus())
+  await waitFor(() => expect(row).toHaveFocus())
   expect(peekPaymentReturn()).toBeNull()
 })
 
-test('with the debtors read failing and a query typed the return lands on the search field and the hand-off is consumed', async () => {
+// GH-2344: the return's target in each of the list's states, per width (payment-return.md).
+describe.each<Viewport>(['phone', 'computer'])('back from Record payment on a %s', (viewport) => {
+  test.each<[string, () => Promise<unknown>, number]>([
+    ['Owed to you', () => screen.findByRole('radio', { name: /^Owed to you/ }), 200],
+    ['All', showAll, 200],
+    ['a typed search', async () => userEvent.type(await screen.findByLabelText('Search customer'), 'Ana'), 200],
+    ['the flat list of a failed debtors read', () => screen.findByRole('button', { name: DEBTORS_NOTICE }), 500],
+  ])('in %s focus lands on the row on a phone and on "Collect" on a computer', async (_state, arrange, debtorsStatus) => {
+    stubViewport(viewport)
+    vi.mocked(fetch).mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (debtorsStatus !== 200 && isDebtorsRead(url)) return Promise.resolve(new Response('boom', { status: debtorsStatus }))
+      return fetchApp(input)
+    })
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    const router = renderApp()
+    await arrange()
+
+    await collectAndReturn(router, { paid: false })
+
+    await waitFor(async () => expect(await returnTarget(viewport)).toHaveFocus())
+    expect(peekPaymentReturn()).toBeNull()
+  })
+})
+
+test('on a phone, a customer paid in full and still listed in All gets focus on the row', async () => {
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+  await showAll()
+
+  await collectAndReturn(router, state)
+
+  await waitFor(() => expect(screen.queryByRole('link', { name: `Collect from ${customerFixture.name}` })).not.toBeInTheDocument())
+  const row = await anaRow()
+  await waitFor(() => expect(row).toHaveFocus())
+})
+
+test.each<Viewport>(['phone', 'computer'])('on a %s, with the debtors read failing and a query typed the return lands on the search field and the hand-off is consumed', async (viewport) => {
+  stubViewport(viewport)
   const state = { paid: false }
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
     if (isDebtorsRead(url)) return Promise.resolve(jsonResponse(500, {}))
-    return fetchAfterPayment(state)(input)
+    return fetchAfterPayment(state, undefined, LIST_AFTER_PAYMENT[viewport])(input)
   })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const router = renderApp()
