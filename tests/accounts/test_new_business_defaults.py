@@ -81,6 +81,16 @@ def test_a_business_opened_in_german_stores_the_german_defaults(
     )
 
 
+def test_a_business_opened_in_german_writes_its_catalog_in_english(
+    anonymous_client: TestClient, engine: Engine, clock: MovableClock
+) -> None:
+    _accept(anonymous_client, engine, clock, email="a@example.com", name="Uno", language="de")
+
+    with engine.connect() as connection:
+        stored = connection.execute(text("select catalog_language from catalog_header_footer"))
+        assert stored.scalars().all() == ["english"]
+
+
 def test_a_language_change_leaves_the_stored_defaults_as_they_were(
     anonymous_client: TestClient, engine: Engine, clock: MovableClock
 ) -> None:
