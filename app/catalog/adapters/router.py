@@ -11,6 +11,7 @@ from app.catalog.adapters.schemas import (
     CatalogAttributesIn,
     CatalogOut,
     HeaderFooterIn,
+    ProductTextOut,
 )
 from app.catalog.adapters.sql_attributes import SqlCatalogAttributes
 from app.catalog.adapters.sql_catalog_varieties import SqlCatalogVarieties
@@ -27,6 +28,7 @@ from app.catalog.application.ports import (
 )
 from app.catalog.application.read_archived import read_archived
 from app.catalog.application.read_catalog import read_catalog
+from app.catalog.application.read_product_text import read_product_text
 from app.catalog.domain.errors import (
     AromaTooLong,
     EmojiInvalid,
@@ -37,9 +39,10 @@ from app.catalog.domain.errors import (
 from app.clock import get_today
 from app.db import get_session
 from app.http_errors import TranslateErrors
-from app.products.application.errors import ProductArchived
+from app.products.application.errors import ProductArchived, ProductNotFound
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
+product_text_router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 TodayDep = Annotated[date, Depends(get_today)]
@@ -109,7 +112,7 @@ LanguageDep = Annotated[CatalogLanguage, Depends(get_language)]
 
 as_http = TranslateErrors(
     [
-        (404, (CatalogVarietyNotFound, ProductArchived)),
+        (404, (CatalogVarietyNotFound, ProductNotFound, ProductArchived)),
         (422, (EmojiInvalid, IndicaShareInvalid, AromaTooLong, HeaderTooLong, FooterTooLong)),
     ]
 )
@@ -224,3 +227,37 @@ def put_header_footer(
             body.catalog_language,
         )
         return CatalogOut.of(view)
+
+
+@product_text_router.get("/products/{product_id}/text")
+def get_product_text(
+    product_id: int,
+    varieties: VarietiesDep,
+    stock: StockDep,
+    attributes: AttributesDep,
+    pricing_settings: PricingSettingsDep,
+    money_format: MoneyFormatDep,
+    words: WordsDep,
+    language: LanguageDep,
+    business_id: CurrentBusinessId,
+    today: TodayDep,
+) -> ProductTextOut:
+    with as_http:
+        try:
+            view = read_product_text(
+                varieties,
+                stock,
+                attributes,
+                pricing_settings,
+                money_format,
+                words,
+                language,
+                business_id,
+                product_id,
+                today,
+            )
+        except CatalogVarietyNotFound as exc:
+            raise ProductNotFound(product_id) from exc
+        except CatalogVarietyArchived as exc:
+            raise ProductArchived(product_id) from exc
+        return ProductTextOut.of(view)
