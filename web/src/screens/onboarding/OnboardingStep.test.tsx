@@ -37,8 +37,8 @@ function render(ui: ReactElement) {
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
-const DISCARD_WORDS = resolveKey(englishBundle(), 'onboarding:discardDetail')
-const PARTLY_SAVED_WORDS = resolveKey(englishBundle(), 'onboarding:partlySavedDetail')
+const discardWords = () => resolveKey(englishBundle(), 'onboarding:discardDetail')
+const partlySavedWords = () => resolveKey(englishBundle(), 'onboarding:partlySavedDetail')
 
 function progress(canSkipRest: boolean): OnboardingProgress {
   const states: StepState[] = ['done', 'done', 'pending', 'pending', 'pending', 'pending']
@@ -240,12 +240,12 @@ test('a plain dirty body asks with the discard detail before "Close" and "Skip"'
 
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   let dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(DISCARD_WORDS)).toBeInTheDocument()
+  expect(within(dialog).getByText(discardWords())).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: 'No, keep typing' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
   dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(DISCARD_WORDS)).toBeInTheDocument()
+  expect(within(dialog).getByText(discardWords())).toBeInTheDocument()
   expect(calls).toEqual([])
 })
 
@@ -255,13 +255,13 @@ test('a body that reports part of its work saved asks with the partly-saved deta
 
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   let dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(PARTLY_SAVED_WORDS)).toBeInTheDocument()
-  expect(within(dialog).queryByText(DISCARD_WORDS)).not.toBeInTheDocument()
+  expect(within(dialog).getByText(partlySavedWords())).toBeInTheDocument()
+  expect(within(dialog).queryByText(discardWords())).not.toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: 'No, keep typing' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
   dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(PARTLY_SAVED_WORDS)).toBeInTheDocument()
+  expect(within(dialog).getByText(partlySavedWords())).toBeInTheDocument()
   expect(calls).toEqual([])
 })
 
