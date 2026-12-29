@@ -67,6 +67,8 @@ Cada fila supone que no hay otro problema conocido; si lo hay, es fix. "Products
 
 - El aspecto de no disponible sale solo del estilo compartido del botón; Collect no tiene ninguno propio. En waiting su contraste es de al menos 4,5 en claro y en oscuro.
 - El botón conserva su ancho, su alto y su lugar dentro de las acciones de la Sheet en los tres estados. En el teléfono conserva además su posición en la pantalla.
+- La fecha es el campo de fecha compartido ([shared-controls.md](shared-controls.md), "Fechas"): una fila con "Date" y el día elegido ("Today dd/mm", `dd/mm` o `dd/mm/aaaa`).
+- El borde de foco de los campos y botones de Collect, y de la lista de How they pay, es la línea de acento de la app, nunca la del navegador. Esa línea y el papel de las filas fijas que la tapa al desplazar valen solo para Collect.
 
 ## Límites conocidos
 
@@ -75,7 +77,9 @@ Cada fila supone que no hay otro problema conocido; si lo hay, es fix. "Products
 - En el teléfono, cerrar Collect con un Shipping charged rechazado deja la venta sin campo de envío y sin Collect, y solo se puede descartar. Hay que corregir el envío antes de Close. En la computadora se corrige en el New sale register.
 - Un Product que ya no está se explica con la misma oración que una línea sin precio en la fecha.
 - Si el total llega antes que la lista de Payment methods, Collect queda deshabilitado (`disabled`) hasta que la lista llegue, y el navegador puede sacarle el foco. No se pierde nada de lo tipeado ni se manda nada.
-- Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea. Las diferencias visibles con el dibujo `NuevaVentaCobrar` en el aviso de cantidad o en varios avisos a la vez las decide el dueño.
+- Al escribir la fecha con un teclado, la fila muestra el último día aceptado hasta que lo tipeado se acepta, y nada marca si se está editando el día, el mes o el año. Elegir en el calendario no tiene ese límite.
+- La fecha se ve distinta en Collect y en el New sale register, que en la misma fila Date, shipping and note conserva el campo de fecha del navegador.
+- Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea. Tampoco vio todavía la fila de fecha de Collect, que el dibujo no muestra. Las diferencias visibles con el dibujo `NuevaVentaCobrar` en el aviso de cantidad o en varios avisos a la vez las decide el dueño.
 
 ## Mirada en la app
 
