@@ -255,6 +255,9 @@ function cssProblems(source: string): string[] {
     ['.catalog-message__field', 'overflow: hidden;'],
     ['.catalog-message__field', 'resize: none;'],
     ['.catalog-message__field', 'display: block;'],
+    ['.catalog-message__field', 'height: 100%;'],
+    ['.catalog-message__preview:focus-visible', 'outline: 2px solid var(--acento);'],
+    ['.catalog-message__field:focus-visible', 'outline: 2px solid var(--acento);'],
   ] as const) {
     if (!bodyOf(selector).includes(declaration)) problems.push(`${selector} lacks ${declaration}`)
   }
@@ -293,6 +296,14 @@ describe('the rules in app.css', () => {
     ],
   ])('rejects %s', (rule, problem) => {
     expect(cssProblems(`${css}\n${rule}`)).toContain(problem)
+  })
+
+  test.each([
+    '.catalog-message__preview:focus-visible lacks outline: 2px solid var(--acento);',
+    '.catalog-message__field:focus-visible lacks outline: 2px solid var(--acento);',
+    '.catalog-message__field lacks height: 100%;',
+  ])('rejects a sheet where %s', (problem) => {
+    expect(cssProblems('')).toContain(problem)
   })
 
   test('rejects a sheet without the rules, or with font-size before the shorthand', () => {
