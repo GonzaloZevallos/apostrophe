@@ -51,22 +51,22 @@ class CatalogView:
 
 
 def qualify_product(
-    variety: CatalogProduct,
+    product: CatalogProduct,
     attributes: CatalogAttributes,
     status: StockStatus,
     is_bulk_pricing: bool,
 ) -> tuple[CatalogState, CatalogEntry | None]:
-    """One variety's catalog state, and its entry when "in". The one rule the Catalog,
+    """One Product's catalog state, and its entry when "in". The one rule the Catalog,
     the pinned text and the single-Product text share."""
-    state = catalog_state(attributes, variety.price, status)
+    state = catalog_state(attributes, product.price, status)
     if state != "in":
         return state, None
-    assert variety.price is not None, "a variety 'in' the catalog has a price"
+    assert product.price is not None, "a Product 'in' the catalog has a price"
     entry = CatalogEntry(
-        name=variety.name,
+        name=product.name,
         attributes=attributes,
-        price=_shown_price(variety.price, is_bulk_pricing),
-        unit=variety.unit,
+        price=_shown_price(product.price, is_bulk_pricing),
+        unit=product.unit,
     )
     return state, entry
 

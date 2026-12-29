@@ -43,15 +43,15 @@ def read_product_text(
     today: date,
 ) -> ProductTextView:
     """A Hidden product is qualified as if shown; its stored mark stays as it is."""
-    variety = next((each for each in varieties.on(today) if each.id == product_id), None)
-    if variety is None:
+    product = next((each for each in varieties.on(today) if each.id == product_id), None)
+    if product is None:
         if not varieties.exists(product_id):
             raise CatalogVarietyNotFound(product_id)
         raise CatalogVarietyArchived(product_id)
     attributes = attributes_repo.all().get(product_id, CatalogAttributes.default())
     status = stock.statuses(today).get(product_id, "no_entries")
     state, entry = qualify_product(
-        variety,
+        product,
         replace(attributes, shown=True),
         status,
         pricing_settings.current().is_bulk_pricing,
