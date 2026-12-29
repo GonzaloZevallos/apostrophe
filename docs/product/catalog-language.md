@@ -2,13 +2,15 @@
 
 ## Jobs
 
-- Cuando mis Customers leen un idioma distinto del que uso yo en la app, quiero que mi Business recuerde en qué idioma se escribe su Catalog, para que el Catalog de cada día salga listo para mandar sin que yo reescriba ni traduzca nada.
+- Cuando mis Customers leen un idioma distinto del que uso yo en la app, quiero que el Catalog de mi Business se escriba en el de ellos, tanto en lo que mando como en lo que queda fijado, para que el Catalog de cada día salga listo para ellos sin que yo reescriba ni traduzca nada.
 
-Por ahora el idioma se puede guardar y leer solo por la API. El job todavía no está completo: ninguna pantalla lo ofrece y el Catalog no se escribe en él. Las dos cosas son otras partes de GH-2301.
+"Se escriba en el de ellos" vale para el texto que escribe la app. El Catalog header and footer, los nombres de los Products y todo lo que tipeó quien vende son datos propios, y la app nunca los traduce.
+
+El job todavía no está completo: el Catalog ya se escribe en el idioma elegido, pero ninguna pantalla ofrece la elección, que se guarda y se lee solo por la API. Mostrarla es otra parte de GH-2301.
 
 ## Qué es
 
-El Catalog language es el idioma en que la app va a escribir el Catalog de un Business para sus Customers. Cada Business tiene uno solo, `english` o `spanish`.
+El Catalog language es el idioma en que la app escribe el Catalog de un Business para sus Customers. Cada Business tiene uno solo, `english` o `spanish`.
 
 Es una elección propia del Business, separada de su Stored language, que es el idioma de la app. No hace del español un Selectable language.
 
@@ -17,7 +19,23 @@ Es una elección propia del Business, separada de su Stored language, que es el 
 - Todo Business arranca con `english`: los que ya existían lo recibieron con la actualización, y uno nuevo se abre con ese valor sea cual sea su Stored language.
 - El Business export lo incluye como `catalog_language`, tal como está guardado y solo para ese Business.
 - Ninguna pantalla lo ofrece ni lo muestra.
-- Ningún código lo lee para armar un texto. El Catalog y el Pinned catalog salen idénticos byte a byte con `english` o con `spanish`, y sus líneas fijas siguen el Shown language del Business.
+
+### Qué texto da cada valor
+
+| Catalog language | Texto del Catalog |
+|---|---|
+| `spanish` | La disposición en español, definida en [Catalog](catalog.md) |
+| `english` | La disposición de siempre. Sus líneas fijas siguen el Shown language del Business: la Forced language del Operator cuando hay una, si no el Stored language |
+
+- El valor decide el texto en todos los lugares donde se usa el Catalog: `GET /catalog`, la pantalla del Catalog, Copy, Share, Test it, Publish y el Pinned catalog. Con los mismos datos, todos dan el mismo texto; la única diferencia es cuando no hay nada para ofrecer.
+- Con `spanish`, la Forced language no cambia nada: ni el texto ni lo que recibe Telegram cuando no hay nada para ofrecer.
+- Con `english`, el texto es idéntico byte a byte al de antes de que `spanish` tuviera efecto.
+- Este es el único documento que dice de dónde sale el idioma del texto con `english`. Los demás enlazan acá.
+
+### Cuando no hay nada para ofrecer, con `spanish`
+
+- `GET /catalog` no trae texto.
+- Telegram recibe solo el header y el footer de quien vende. Si los dos están en blanco, recibe "Nothing to offer for now.", en inglés.
 
 ### Guardarlo
 
@@ -32,18 +50,30 @@ Solo lo acepta el guardado del Catalog header and footer, `PUT /catalog/header-f
 
 Un Spreadsheet import conserva el valor guardado.
 
+### Qué pasa con el Pinned catalog al guardarlo
+
+Un guardado dispara la Upkeep de siempre ([Pinned catalog](pinned-catalog.md)):
+
+- Si el texto cambia, el Pinned catalog recibe exactamente 1 edición en el lugar, sin ningún mensaje nuevo y sin pedir otro Test send.
+- Un solo guardado que cambia el header, el footer y el idioma juntos también hace exactamente 1 edición.
+- Si el texto queda idéntico, no hay ninguna edición.
+
+Un Business que ya tenía guardado `spanish` cuando el valor empezó a tener efecto ve el español en la pantalla del Catalog enseguida. Su Pinned catalog cambia con la Upkeep normal: en el próximo cambio que la dispare o, a más tardar, al comenzar el día siguiente. No hay ningún paso especial.
+
 ### Leerlo
 
 Lo devuelve, como `catalog_language`, toda respuesta de la API que trae el Catalog: `GET /catalog`, `PUT /catalog/header-footer` y `PUT /catalog/products/{product_id}`.
 
 ### Los Businesses nunca se mezclan
 
-El Business sale de la Session, nunca de la solicitud. La elección de un Business nunca cambia ni revela la de otro.
+El Business sale de la Session, nunca de la solicitud. La elección de un Business nunca cambia ni revela la de otro. En una misma corrida de comienzo del día, dos Businesses con Catalog languages distintos reciben cada uno su propio texto.
 
 ## El valor nunca se supone
 
 - La base de datos rechaza una fila sin Catalog language; no hay un valor por defecto que complete el hueco.
-- Un valor guardado distinto de `english` y `spanish` nunca se lee como `english`: leer el Catalog por la API falla. Publicar en Telegram no lo lee, así que no se ve afectado, y el Business export lo copia tal como está.
+- Un valor guardado distinto de `english` y `spanish` nunca se lee como `english`: `GET /catalog`, Test it, Publish y la Upkeep fallan. No se hace ninguna llamada a Telegram, y ningún texto del Catalog va a los logs ni a los mensajes de error. El guardado que disparó la Upkeep igual tiene éxito.
+- Con ese valor también fallan `GET /pinned-catalog` y su estado, así que el Pinned catalog no se muestra como Out of date. Es una consecuencia aceptada.
+- El Business export copia ese valor tal como está.
 
 ## Volver a la versión anterior
 
@@ -54,15 +84,20 @@ Para volver más atrás de una revisión que puede negarse, como la `0038`, el O
 ## Fuera de alcance por ahora
 
 - Elegir o mostrar el Catalog language en una pantalla.
-- Escribir el Catalog en el idioma elegido. La disposición en español ya está definida en [Catalog](catalog.md), pero ningún Business puede recibirla.
+- Cambiar el texto con `english`, o de dónde sale su idioma.
+- Una línea en español para cuando no hay nada para ofrecer.
+- Editar el texto antes de Copy o Share.
 - Traducir la app o el texto propio de quien vende.
 
 ## Métricas
 
 Todavía no hay un uso que medir, porque ninguna pantalla ofrece la elección. Se juzga con los tests:
 
+- **Listo para mandar**: con `spanish` y los mismos datos, `GET /catalog`, Test it, Publish y la Upkeep dan el mismo texto en español, sin el Bulk price cuando está desactivado y sin cambios con la Forced language activada. Sin nada para ofrecer, `GET /catalog` no trae texto y Telegram recibe solo el header y el footer, o "Nothing to offer for now." si los dos están en blanco.
+- **Sin trabajo extra**: un guardado que cambia el texto hace exactamente 1 edición, 0 mensajes nuevos y no pide otro Test send; uno que lo deja idéntico hace 0 ediciones.
+- **Nadie más lo nota**: con `english`, el texto es idéntico byte a byte al de antes; dos Businesses con idiomas distintos reciben cada uno el suyo en la misma corrida de comienzo del día.
+- **Nunca se adivina**: con un valor desconocido, `GET /catalog`, Test it, Publish y la Upkeep fallan, con 0 llamadas a Telegram y ningún texto del Catalog en el log.
 - **La elección se recuerda**: un guardado con `spanish` lo guarda y las tres respuestas lo devuelven; uno posterior sin el campo o con null, o un Spreadsheet import, lo conserva; uno con `english` lo vuelve a cambiar.
-- **Nadie ve una diferencia todavía**: el texto del Catalog y el que se publica en Telegram son idénticos byte a byte con los dos valores.
 - **Nada queda a medias**: un idioma desconocido, o un header o un footer inválido, no cambia ni el idioma ni el header y el footer.
 - **Nada se filtra**: el guardado de un Business nunca cambia el valor de otro.
 - **El contrato de la API solo suma**: el campo nuevo de la respuesta no rompe a ningún cliente.
@@ -70,4 +105,4 @@ Todavía no hay un uso que medir, porque ninguna pantalla ofrece la elección. S
 - El Business export muestra el valor guardado, solo para ese Business.
 - Ningún registro perdido al volver a la versión anterior, salvo la elección del Catalog language.
 
-Supuesto que nadie observó: quienes tienen Customers que leen español reescriben el texto a mano fuera de la app, o lo mandan mezclado.
+Supuesto que nadie observó: quienes tienen Customers que leen español reescriben el texto a mano fuera de la app, o lo mandan mezclado. Una versión reescrita a mano nunca llega al Pinned catalog, porque la Upkeep edita ese mensaje a partir del texto de la app.
