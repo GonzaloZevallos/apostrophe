@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { LIMITED_COPY } from '../../src/copy/photoRefusals.ts'
 import { parseBaseline } from './baseline.ts'
 import { loadMappingFiles } from './baselineKeys.ts'
 import { loadBundle } from './loadBundle.ts'
@@ -23,7 +24,9 @@ const fixtureMap = { 'refusals.ts:A': { key: 'refusals:alpha' }, 'refusals.ts:B'
 describe('the real refusals mapping', () => {
   test('maps every refusals.ts source, uses every leaf and renders each byte-equal in en', () => {
     expect(Object.keys(refusals).length).toBeGreaterThan(100)
-    expect(refusalWalkProblems(committed, refusals, en)).toEqual([])
+    const bornAsKeys = new Set(LIMITED_COPY.flatMap((copy) => ('key' in copy ? [copy.key] : [])))
+
+    expect(refusalWalkProblems(committed, refusals, en, bornAsKeys)).toEqual([])
   })
 })
 
@@ -38,6 +41,20 @@ describe('the walk on fixtures', () => {
     expect(refusalWalkProblems(fixtureBaseline, rest, fixtureEn)).toEqual([
       'refusals.ts:B: not mapped',
       'refusals:beta: no source uses it',
+    ])
+  })
+
+  test('accepts a leaf registered as born as a key', () => {
+    const born = { refusals: { ...fixtureEn.refusals, gamma: 'Gamma text' } }
+
+    expect(refusalWalkProblems(fixtureBaseline, fixtureMap, born, new Set(['refusals:gamma']))).toEqual([])
+  })
+
+  test('rejects a leaf neither mapped nor born as a key, beside a registered one', () => {
+    const born = { refusals: { ...fixtureEn.refusals, gamma: 'Gamma text', delta: 'Delta text' } }
+
+    expect(refusalWalkProblems(fixtureBaseline, fixtureMap, born, new Set(['refusals:gamma']))).toEqual([
+      'refusals:delta: no source uses it',
     ])
   })
 

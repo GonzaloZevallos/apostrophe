@@ -472,6 +472,7 @@
   {"source":"payments.ts:PAYMENTS_TEXT.stillOwes","args":null,"text":"They still owe "},
   {"source":"payments.ts:PAYMENTS_TEXT.takenFromOldestDebt","args":null,"text":"Taken from the oldest debt"},
   {"source":"payments.ts:PAYMENTS_TEXT.toTheSaleOf","args":null,"text":" to the sale of "},
+  {"source":"photoRefusals.ts:LANGUAGE","args":null,"text":"en"},
   {"source":"pinnedCatalog.ts:CHANNEL_MISSING_LEAD","args":null,"text":"The channel is missing: enter it in "},
   {"source":"pinnedCatalog.ts:CHANNEL_MISSING_LINE","args":null,"text":"The channel is missing: enter it in Integrations"},
   {"source":"pinnedCatalog.ts:INTEGRATIONS_LINK_WORD","args":null,"text":"Integrations"},
