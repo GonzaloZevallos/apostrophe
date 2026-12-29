@@ -27,7 +27,7 @@ Es una elección propia del Business, separada de su Stored language, que es el 
 | `spanish` | La disposición en español, definida en [Catalog](catalog.md) |
 | `english` | La disposición de siempre. Sus líneas fijas siguen el Shown language del Business: la Forced language del Operator cuando hay una, si no el Stored language |
 
-- El valor decide el texto en todos los lugares donde se usa el Catalog: `GET /catalog`, la pantalla del Catalog, Copy, Share, Test it, Publish y el Pinned catalog. Con los mismos datos, todos dan el mismo texto; la única diferencia es cuando no hay nada para ofrecer.
+- El valor decide el texto en todos los lugares donde se usa el Catalog: `GET /catalog`, la pantalla del Catalog, Copy, Share, Test it, Publish, el Pinned catalog y el [texto de Catalog de un Product](product-catalog-text.md). Con los mismos datos, todos dan el mismo texto; la única diferencia es cuando no hay nada para ofrecer.
 - Con `spanish`, la Forced language no cambia nada: ni el texto ni lo que recibe Telegram cuando no hay nada para ofrecer.
 - Con `english`, el texto es idéntico byte a byte al de antes de que `spanish` tuviera efecto.
 - Este es el único documento que dice de dónde sale el idioma del texto con `english`. Los demás enlazan acá.
@@ -72,7 +72,7 @@ El Business sale de la Session, nunca de la solicitud. La elección de un Busine
 
 - La base de datos rechaza una fila sin Catalog language; no hay un valor por defecto que complete el hueco.
 - Un valor guardado distinto de `english` y `spanish` nunca se lee como `english`: `GET /catalog`, Test it, Publish y la Upkeep fallan. No se hace ninguna llamada a Telegram, y ningún texto del Catalog va a los logs ni a los mensajes de error. El guardado que disparó la Upkeep igual tiene éxito.
-- Con ese valor también fallan `GET /pinned-catalog` y su estado, así que el Pinned catalog no se muestra como Out of date. Es una consecuencia aceptada.
+- Con ese valor también fallan `GET /pinned-catalog` y su estado, así que el Pinned catalog no se muestra como Out of date. Es una consecuencia aceptada. También falla el texto de Catalog de un Product que entra en el Catalog.
 - También falla Find my chat cuando no hay un token tipeado y tiene que usar el guardado; con un token tipeado sigue funcionando. Es otra consecuencia aceptada: ninguna ruta puede guardar un valor así, e Integrations ya no puede cargar su formulario en ese caso, así que solo se llega desde una página que ya estaba abierta o por la API. La falla no guarda nada y deja el campo "Your chat" como estaba.
 - El Business export copia ese valor tal como está.
 
