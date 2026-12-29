@@ -10,7 +10,11 @@ import json
 import random
 from pathlib import Path, PurePosixPath
 
+import pytest
+
 from scripts.docs.front import (
+    FrontExcludeError,
+    entry_name,
     excluded,
     front_folders,
     imports_test_libraries,
@@ -256,6 +260,176 @@ def test_subfolders_are_found_one_level_down_with_their_nested_files(tmp_path: P
     ]
 
 
+# --- the entry files --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("pattern", "name"),
+    [
+        (r"^src/api/search\.ts$", "api-search-ts.json"),
+        (r"\.test\.tsx?$", "test-tsx.json"),
+        (r"^src/test/", "test.json"),
+        (r"^src/test-[^/]+\.ts$", "test-ts.json"),
+    ],
+)
+def test_an_entry_file_is_named_after_its_pattern(pattern: str, name: str) -> None:
+    assert entry_name(pattern) == name
+
+
+ENTRIES = "web/scripts/docs/front-exclude"
+ARRAY = "web/scripts/docs/front-exclude.json"
+
+
+def _entry(root: Path, name: str, content: str | bytes) -> None:
+    target = root / ENTRIES / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content.encode() if isinstance(content, str) else content)
+
+
+def _array(root: Path, content: str | bytes) -> None:
+    target = root / ARRAY
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content.encode() if isinstance(content, str) else content)
+
+
+def test_the_patterns_are_the_entries_by_file_name_and_then_the_array(tmp_path: Path) -> None:
+    _entry(tmp_path, "b.json", '"^src/b/"\n')
+    _entry(tmp_path, "a.json", '"^src/z/"\n')
+    _array(tmp_path, '["^src/array/"]')
+    assert load_patterns(tmp_path) == ["^src/z/", "^src/b/", "^src/array/"]
+
+
+def test_without_the_array_the_patterns_are_the_entries(tmp_path: Path) -> None:
+    _entry(tmp_path, "a.json", '"^src/a/"\n')
+    assert load_patterns(tmp_path) == ["^src/a/"]
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (b"", "is empty"),
+        (b"[", "cannot be read: Expecting value"),
+        (b"\xff\xfe", "cannot be read: 'utf-8' codec can't decode byte 0xff"),
+        (b"[" * 100_000, "cannot be read: maximum recursion depth exceeded"),
+        (b"3", "must hold one JSON string that is not blank"),
+        (b'["^src/a/"]', "must hold one JSON string that is not blank"),
+        (b'""', "must hold one JSON string that is not blank"),
+        (b'"   "', "must hold one JSON string that is not blank"),
+        (b'"("', "is not a regex: missing ), unterminated subpattern"),
+        (b'"a{4294967296}"', "is not a regex: the repetition number is too large"),
+    ],
+    ids=[
+        "empty",
+        "malformed",
+        "not-utf8",
+        "too-deep",
+        "number",
+        "list",
+        "blank",
+        "spaces",
+        "no-compile",
+        "overflow",
+    ],
+)
+def test_a_bad_entry_file_fails_with_its_path(tmp_path: Path, content: bytes, reason: str) -> None:
+    _entry(tmp_path, "good.json", '"^src/a/"\n')
+    _entry(tmp_path, "bad.json", content)
+    assert _refusal(tmp_path).startswith(f"{ENTRIES}/bad.json: {reason}")
+
+
+def _refusal(root: Path) -> str:
+    with pytest.raises(FrontExcludeError) as caught:
+        load_patterns(root)
+    return str(caught.value)
+
+
+@pytest.mark.parametrize("stray", ["notes.txt", ".hidden.json", ".json", ".DS_Store"])
+def test_a_stray_file_in_the_directory_fails_with_its_path(tmp_path: Path, stray: str) -> None:
+    _entry(tmp_path, "good.json", '"^src/a/"\n')
+    _entry(tmp_path, stray, '"^src/b/"\n')
+    assert _refusal(tmp_path) == f"{ENTRIES}/{stray}: is not a .json entry file"
+
+
+@pytest.mark.parametrize("folder", ["sub", "folder.json"])
+def test_a_subdirectory_fails_with_its_path(tmp_path: Path, folder: str) -> None:
+    _entry(tmp_path, "good.json", '"^src/a/"\n')
+    (tmp_path / ENTRIES / folder).mkdir()
+    assert _refusal(tmp_path) == f"{ENTRIES}/{folder}: is not a .json entry file"
+
+
+def test_an_entry_that_cannot_be_read_fails_with_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _entry(tmp_path, "locked.json", '"^src/a/"\n')
+
+    def refuse(self: Path, encoding: str | None = None) -> str:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    assert _refusal(tmp_path) == (
+        f"{ENTRIES}/locked.json: cannot be read: [Errno 13] Permission denied"
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "where"),
+    [
+        ("is_dir", ENTRIES),
+        ("is_file", f"{ENTRIES}/locked.json"),
+        ("exists", ARRAY),
+    ],
+)
+def test_a_path_that_cannot_be_looked_up_fails_with_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, where: str
+) -> None:
+    """A directory that lists but cannot be entered makes the lookup itself raise."""
+    _entry(tmp_path, "locked.json", '"^src/a/"\n')
+
+    def refuse(self: Path) -> bool:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, method, refuse)
+    assert _refusal(tmp_path) == f"{where}: cannot be read: [Errno 13] Permission denied"
+
+
+@pytest.mark.parametrize(
+    ("present", "reason"),
+    [(False, "the directory is missing"), (True, "the directory is empty")],
+    ids=["missing", "empty"],
+)
+def test_a_missing_or_empty_directory_fails_with_its_path(
+    tmp_path: Path, present: bool, reason: str
+) -> None:
+    _array(tmp_path, '["^src/a/"]')
+    if present:
+        (tmp_path / ENTRIES).mkdir()
+    assert _refusal(tmp_path) == f"{ENTRIES}: {reason}"
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (b"[", "cannot be read: Expecting value"),
+        (b"\xff", "cannot be read: 'utf-8' codec can't decode byte 0xff"),
+        (b'{"a": 1}', "must be a JSON list of strings"),
+        (b"[1]", "must be a JSON list of strings"),
+        (b'[""]', "holds a blank string"),
+        (b'["("]', "'(' is not a regex: missing ), unterminated subpattern"),
+    ],
+    ids=["malformed", "not-utf8", "not-a-list", "not-strings", "blank", "no-compile"],
+)
+def test_a_bad_array_fails_with_its_own_path(tmp_path: Path, content: bytes, reason: str) -> None:
+    _entry(tmp_path, "good.json", '"^src/a/"\n')
+    _array(tmp_path, content)
+    assert _refusal(tmp_path).startswith(f"{ARRAY}: {reason}")
+
+
+def test_an_array_that_is_not_a_file_fails_with_its_own_path(tmp_path: Path) -> None:
+    _entry(tmp_path, "good.json", '"^src/a/"\n')
+    (tmp_path / ARRAY).mkdir()
+    assert _refusal(tmp_path).startswith(f"{ARRAY}: cannot be read: [Errno 21]")
+
+
 # --- the resolver -----------------------------------------------------------------------
 
 
@@ -369,8 +543,8 @@ def test_split_cruises_each_subfolder_and_the_files_directly_in_the_folder() -> 
 
 def _write_front(root: Path) -> None:
     (root / "app").mkdir()
-    (root / "web/scripts/docs").mkdir(parents=True)
-    (root / "web/scripts/docs/front-exclude.json").write_text(json.dumps(PATTERNS))
+    for pattern in PATTERNS:
+        _entry(root, entry_name(pattern), json.dumps(pattern) + "\n")
     _touch(
         root / "web",
         "src/main.tsx",
@@ -496,6 +670,22 @@ def test_a_linkstyle_line_in_a_cruise_fails_the_run_and_writes_nothing(tmp_path:
     assert not (tmp_path / "docs").exists()
 
 
+def test_a_bad_entry_fails_the_run_with_one_line_and_writes_nothing(tmp_path: Path) -> None:
+    _write_front(tmp_path)
+    _entry(tmp_path, "bad.json", "")
+    lines: list[str] = []
+    code = run(
+        tmp_path,
+        run_tool=FakeTools(SMALL),
+        validate=lambda files: ParseReport((), 0),
+        openapi=lambda: "{}\n",
+        report=lines.append,
+    )
+    assert code == 1
+    assert lines == [f"{ENTRIES}/bad.json: is empty"]
+    assert not (tmp_path / "docs").exists()
+
+
 def test_produce_links_every_front_file_from_the_index(tmp_path: Path) -> None:
     _write_front(tmp_path)
     _touch(tmp_path, "app/__init__.py")
@@ -518,20 +708,31 @@ def _real_sources() -> dict[str, str]:
     }
 
 
-def test_every_exclusion_pattern_compiles_in_python() -> None:
-    import re
+def test_every_real_entry_is_named_after_its_pattern() -> None:
+    entries = sorted((REPO_ROOT / ENTRIES).glob("*.json"))
+    assert entries
+    for path in entries:
+        name = entry_name(json.loads(path.read_text(encoding="utf-8")))
+        assert path.name == name, f"{ENTRIES}/{path.name} must be named {name}"
 
-    patterns = load_patterns(REPO_ROOT)
-    assert patterns
-    for pattern in patterns:
-        re.compile(pattern)
+
+def test_the_real_array_gains_no_entry() -> None:
+    array = REPO_ROOT / ARRAY
+    lines = json.loads(array.read_text(encoding="utf-8")) if array.exists() else []
+    assert len(lines) <= 49, f"do not add to {ARRAY}: add a file to {ENTRIES}/ instead"
 
 
 def test_no_non_excluded_source_imports_a_test_library() -> None:
     offenders = imports_test_libraries(_real_sources(), load_patterns(REPO_ROOT))
-    assert offenders == [], f"test-only files missing from front-exclude.json: {offenders}"
+    assert offenders == [], (
+        f"test-only files with no exclusion, add one file per pattern to {ENTRIES}/, "
+        f"named by scripts.docs.front.entry_name: {offenders}"
+    )
 
 
 def test_no_non_excluded_source_is_imported_only_by_excluded_files() -> None:
     orphans = orphans_of_excluded(_real_sources(), load_patterns(REPO_ROOT))
-    assert orphans == [], f"files only tests import, add them to front-exclude.json: {orphans}"
+    assert orphans == [], (
+        f"files only tests import, add one file per pattern to {ENTRIES}/, "
+        f"named by scripts.docs.front.entry_name: {orphans}"
+    )

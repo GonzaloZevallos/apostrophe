@@ -51,3 +51,66 @@
   flex: none;
   scroll-snap-align: end;
 }
+
+/* The revealed action (owner's Design 1: A). Every action selector starts with the row and its
+ * actions group, so it beats .boton and .boton-icono whatever the import order. 80px, 20px, 13px,
+ * weight 600 and the 3px ring have no token and are literal on purpose. */
+.sliding-row .sliding-row__actions > .sliding-row__action {
+  flex: none;
+  width: 80px;
+  min-width: var(--alto-tocable);
+  min-height: var(--alto-tocable);
+  height: auto;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: var(--espacio-sm) var(--espacio-xs);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--espacio-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+  background-color: var(--boton);
+  color: var(--boton-texto);
+  touch-action: manipulation;
+}
+
+/* Boton wraps a plain-text word in this span, a nowrap row in app.css. */
+.sliding-row .sliding-row__actions > .sliding-row__action .boton__contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-xs);
+  white-space: normal;
+}
+
+.sliding-row .sliding-row__actions > .sliding-row__action svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+}
+
+/* Fill and text colour repeat on purpose: app.css gives some pressed button kinds a --superficie
+ * fill that beats the resting rule, which would show white on white. */
+.sliding-row .sliding-row__actions > .sliding-row__action:active:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--boton);
+  color: var(--boton-texto);
+  box-shadow: inset 0 0 0 3px var(--papel);
+  transform: none;
+  transition: none;
+}
+
+/* A disabled main .boton takes these same three values from its own, more specific rule in app.css. */
+.sliding-row .sliding-row__actions > .sliding-row__action:disabled,
+.sliding-row .sliding-row__actions > .sliding-row__action[aria-disabled='true'] {
+  background-color: var(--acento-suave);
+  color: var(--acento);
+  opacity: 1;
+}

@@ -280,7 +280,6 @@ src_screens_Analisis_tsx-->src_screens_analisis_marks_ts
 src_screens_Analisis_tsx-->src_screens_analisis_pendingSuffix_ts
 src_screens_Catalogo_tsx-->src_screens_PinPublish_tsx
 src_screens_Catalogo_tsx-->src_screens_catalogCopy_ts
-src_screens_Catalogo_tsx-->src_screens_telegramPreview_ts
 src_screens_EntradaStock_tsx-->src_screens_StockEntryForm_tsx
 src_screens_Entrar_tsx-->src_screens_ForgotSheet_tsx
 src_screens_EntriesList_tsx-->src_screens_Variedades_tsx

@@ -192,6 +192,13 @@ docs:
   generate: uv run --no-project python -m scripts.docs.generate
   paths: ["docs/architecture/generated/**", "docs/api/**", "docs/architecture/decisiones.md"]
   mode: validate
+# `generated`: script output, so these files do not count against a task's size budget. Both
+# writers are scripts of web/package.json: `npm run i18n:pseudo` writes the en-XA catalogues and
+# `npm run i18n:types` writes the resource types. web/src/copy/locales/en/*.json is written by hand
+# and stays out. Read at a task's base, like every key here.
+generated:
+  - web/src/copy/locales/en-XA/*.json
+  - web/src/i18n/resources.generated.d.ts
 # `ci`: the check-run name of ci.yml that gates a merge (agentic-system ADR-0045, GH-216
 # amendment): with it, `agentic merge` decides from GitHub's CI on the reviewed head instead of
 # rerunning every check locally. Only `ci-ok` is named: it `needs` every other job (changes,

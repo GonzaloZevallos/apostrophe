@@ -60,7 +60,7 @@ Criterios de éxito:
 2. **Hoy, solo lo que se puede vender**: un Product aparece solo cuando no está archivado, se muestra, tiene un Current price en la fecha de hoy en Argentina y tiene Stock mayor que cero en este momento.
    - Los Products archivados, ocultos, sin precio, agotados y que nunca tuvieron Stock quedan afuera.
    - El Stock bajo sigue adentro.
-3. **Rápido, desde el teléfono**: desde la pantalla del Catalog, el vendedor comparte o copia el texto de hoy en unos segundos sin tipear nada. Share le pasa a la hoja nativa de compartir exactamente la versión plana de Copy; sin hoja de compartir, queda Copy. Una hoja de compartir que nunca termina nunca deja la pantalla trabada: Share y Copy siguen usables. Esto incluye el teléfono en la red de la casa por http plano. No hay ninguna llamada a la API a mano.
+3. **Rápido, desde el teléfono**: desde la pantalla del Catalog, el vendedor comparte o copia el texto de hoy en unos segundos sin tipear nada. Share le pasa a la hoja nativa de compartir exactamente la versión plana de Copy; sin hoja de compartir, queda Copy. Una hoja de compartir que nunca termina nunca deja la pantalla trabada: Share y Copy siguen usables. Esto incluye el teléfono en la red de la casa por http plano. No hay ninguna llamada a la API a mano. Con una edición del mensaje, envían exactamente la edición (edited-message.md).
 4. **Sin adivinar por qué**: cada Product sin archivar que no sale da un motivo, el primero que corresponda: oculto, sin precio hoy, después agotado o sin movimientos. Se dice con palabra, nunca solo por color.
 5. **Los Businesses nunca se mezclan** (ADR-0004): los atributos, el header, el footer y el Money format pertenecen a un solo Business. El texto y la lista nunca incluyen datos de otro Business.
 6. **Los clientes nunca ven el VIP price**: el texto nunca lo lleva, sean cuales sean los interruptores.
@@ -206,12 +206,12 @@ $500 c/u · desde 5: $400
 - **Ruta**: `/varieties/catalog`. El viejo `/catalogo` responde como una dirección desconocida (navigation.md, Direcciones retiradas).
 - **Se abre desde**: el enlace para publicar de Settings → Integrations (pinned-catalog.md), el aviso "Your Telegram catalog is out of date" de Home y su propia dirección. Products ya no tiene un link a ella: su botón "Publish catalog" publica en el lugar y nunca abre esta pantalla (pinned-catalog.md). Es un detalle (navigation.md): la barra con su + en el celular, o la barra lateral en la computadora, y "‹ Products".
 - **Siempre se abre**, también cuando nada califica: muestra entonces el estado vacío, y el Pinned catalog conserva su propio mensaje vacío y "Up to date" (pinned-catalog.md).
-- **"How it looks in Telegram"**: el texto como lo lee un cliente. No cambia por cómo funciona Copy.
+- **"How it looks in Telegram"**: el texto como lo lee un cliente. No cambia por cómo funciona Copy. Vale sin una edición; al tocarla, el mensaje se puede editar en el lugar (edited-message.md).
   - La negrita sigue la regla de emparejamiento de arriba.
   - Cada otra línea, salto, línea en blanco, emoji y precio es idéntico a la versión plana de Copy.
   - Muestra el estado vacío cuando nada califica.
 - **Share**, la acción principal:
-  - abre la hoja nativa de compartir del dispositivo con exactamente la versión plana de Copy: sin `**` emparejados, con cada salto de línea y cada línea en blanco. Share no tiene una versión enriquecida propia;
+  - abre la hoja nativa de compartir del dispositivo con exactamente la versión plana de Copy: sin `**` emparejados, con cada salto de línea y cada línea en blanco. Share no tiene una versión enriquecida propia. Con una edición del mensaje, envían exactamente la edición (edited-message.md).
   - donde el navegador no ofrece hoja de compartir, no se muestra, y queda Copy;
   - el éxito, o cerrar la hoja de compartir sin enviar, no muestra nada ni cambia nada: la hoja de compartir es su propia respuesta, y no hay toast;
   - una falla real (no que el vendedor cancele) muestra el fijo "Could not share." y deja Copy disponible;
@@ -220,7 +220,7 @@ $500 c/u · desde 5: $400
   - tocar Share otra vez mientras un compartir anterior no terminó empieza un compartir nuevo con el mismo texto. Si el navegador lo rechaza, es una falla real ("Could not share.", Copy disponible). Solo se muestra el resultado del último compartir; uno anterior que termina tarde no muestra nada;
   - nunca se copia nada por su cuenta cuando compartir falla o no termina: Copy sigue en pantalla para que el vendedor lo toque;
   - ninguno de los dos mensajes lleva nada del texto del Catalog, ni un nombre ni un monto.
-- **Copy**, la alternativa, pone el Catalog en el portapapeles para que se pegue en cualquier app de chat como lo muestra la vista previa:
+- **Copy**, la alternativa, pone el Catalog en el portapapeles para que se pegue en cualquier app de chat como lo muestra la vista previa. Con una edición del mensaje, envían exactamente la edición (edited-message.md).
   - **Versión plana**, siempre presente: el texto del Catalog con cada `**` emparejado quitado, y cada salto de línea y cada línea en blanco conservados. Nunca lleva un `**` emparejado. La lee todo destino de texto plano.
   - **Versión enriquecida**, un extra donde el navegador lo permite: la versión plana más negrita entre marcadores emparejados (los de la app alrededor de los nombres y los propios del vendedor por igual), con saltos de línea y líneas en blanco reales. El texto del vendedor se pone como texto, nunca se lee como marcado: un `<`, `>` o `&` se pega como se tipeó. La negrita nunca pesa más que pegarse bien en todo destino: si no se puede mostrar que la versión enriquecida sobrevive al pegado de Telegram en iPhone con cada salto de línea intacto, Copy pone solo la versión plana.
   - Un `**` final sin pareja queda como se tipeó en las dos versiones.
@@ -355,7 +355,7 @@ $500 c/u · desde 5: $400
 - El bot de Telegram (Test send, Publish, fijar, token y chats): pinned-catalog.md.
 - Publish catalog desde Products, su lectura al tocar y la compuerta de lectura de Products: pinned-catalog.md.
 - Quitar los marcadores `**` del `catalog.text` del servidor o de lo que envía el Pinned catalog.
-- Cambiar la vista previa "How it looks in Telegram".
+- Cambiar la vista previa "How it looks in Telegram", salvo editar el mensaje para un envío (edited-message.md).
 - Una versión enriquecida para Share.
 - Estados de respuesta o redacciones nuevas para Copy o Share, o decirle al vendedor qué versión se copió.
 - Un límite de tiempo para la hoja de compartir, o copiar el Catalog por su cuenta cuando compartir falla o no termina.
