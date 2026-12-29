@@ -1,7 +1,8 @@
 /**
  * The fixed-set registry (`fixedSets.ts`): every set keeps today's order and words, every icon
  * is one `Icono` draws, every set has its reason, and a getter reads its text in render, so a
- * language switch moves the icon names and leaves the period and theme words where they were.
+ * language switch moves the period, Stock entry origin and icon names and leaves the date range
+ * and theme words where they were.
  */
 
 import { afterEach, expect, test } from 'vitest'
@@ -149,9 +150,21 @@ test('every raw chip site names a registered set, a real file and a reason', () 
   }
 })
 
-test('a language switch moves the icon names and leaves the period and theme words', async () => {
+test('a language switch moves the period, origin and icon names and leaves the date range and theme words', async () => {
   await switchToMarkers()
-  expect(labels(HOME_PERIODS)).toEqual(['Today', 'Week', 'Month'])
+  expect(labels(HOME_PERIODS)).toEqual(['de:common.today', 'de:common.week', 'de:common.month'])
+  expect(labels(SALES_PERIODS)).toEqual([
+    'de:common.today',
+    'de:common.week',
+    'de:common.month',
+    SALES_TEXT.dates,
+  ])
+  expect(labels(STOCK_ENTRY_ORIGINS)).toEqual([
+    'de:common.purchase',
+    'de:common.harvest',
+    'de:common.initialStock',
+    'de:common.adjustment',
+  ])
   expect(labels(THEME_CHOICES)).toEqual([
     SETTINGS_TEXT.automatic,
     SETTINGS_TEXT.light,

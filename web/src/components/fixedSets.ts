@@ -18,12 +18,12 @@
  * choiceControls.ts` checks it): no hook, no `api/`, no query, no settings.
  */
 
-import { COMMON_TEXT } from '../copy/common'
 import { CUSTOMER_TYPE_ICON_NAME } from '../copy/readers/customerTypeIcons'
 import { CUSTOMER_SEGMENT_NAME } from '../copy/readers/customerSegments'
 import { HOME_VIEW_NAME } from '../copy/readers/homeViews'
 import { PAYMENT_METHOD_ICON_KEYS, PAYMENT_METHOD_ICON_NAME } from '../copy/readers/paymentMethodIcons'
 import { PAYMENT_STATE_NAME } from '../copy/readers/paymentStates'
+import { PERIOD_NAME, STOCK_ENTRY_ORIGIN_NAME } from '../copy/readers/periodsAndOrigins'
 import { PRODUCTS_SEGMENT_NAME } from '../copy/readers/productsSegments'
 import { SHIPPED_LANGUAGE_TAGS } from '../copy/readers/shippedLanguages'
 import { SALES_TEXT } from '../copy/sales'
@@ -73,9 +73,9 @@ const UNITS_REASON = "one fixed list for every business, owner's decision 2026-1
 
 /** Home's period tabs. */
 export const HOME_PERIODS = fixedSet(PERIODS_REASON, [
-  { value: 'today', label: () => COMMON_TEXT.today },
-  { value: 'week', label: () => COMMON_TEXT.week },
-  { value: 'month', label: () => COMMON_TEXT.month },
+  { value: 'today', label: PERIOD_NAME.today },
+  { value: 'week', label: PERIOD_NAME.week },
+  { value: 'month', label: PERIOD_NAME.month },
 ])
 
 /** Home's Home | Analysis switch on the phone. */
@@ -98,9 +98,9 @@ export const PRODUCTS_SEGMENTS = fixedSet(PRODUCTS_SEGMENTS_REASON, [
 
 /** Sales' period tabs. */
 export const SALES_PERIODS = fixedSet(PERIODS_REASON, [
-  { value: 'hoy', label: () => COMMON_TEXT.today },
-  { value: 'semana', label: () => COMMON_TEXT.week },
-  { value: 'mes', label: () => COMMON_TEXT.month },
+  { value: 'hoy', label: PERIOD_NAME.today },
+  { value: 'semana', label: PERIOD_NAME.week },
+  { value: 'mes', label: PERIOD_NAME.month },
   { value: 'fechas', label: () => SALES_TEXT.dates },
 ])
 
@@ -133,10 +133,10 @@ export const PAYMENT_METHOD_ICON_SET = fixedSet(
 
 /** The origin pills of a Stock entry. */
 export const STOCK_ENTRY_ORIGINS = fixedSet(ORIGINS_REASON, [
-  { value: 'purchase', label: () => COMMON_TEXT.purchase },
-  { value: 'harvest', label: () => COMMON_TEXT.harvest },
-  { value: 'opening_stock', label: () => COMMON_TEXT.initialStock },
-  { value: 'adjustment', label: () => COMMON_TEXT.adjustment },
+  { value: 'purchase', label: STOCK_ENTRY_ORIGIN_NAME.purchase },
+  { value: 'harvest', label: STOCK_ENTRY_ORIGIN_NAME.harvest },
+  { value: 'opening_stock', label: STOCK_ENTRY_ORIGIN_NAME.opening_stock },
+  { value: 'adjustment', label: STOCK_ENTRY_ORIGIN_NAME.adjustment },
 ])
 
 /** The origins of a Stock entry, derived from the set above. */
