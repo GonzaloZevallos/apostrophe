@@ -90,6 +90,7 @@ Registro con fecha. Las diez primeras son las reglas del dueño de GH-1295; cada
 - **entre el 2026-12-22 y el 2026-12-24 · A word matches the data.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
 - **entre el 2026-12-22 y el 2026-12-24 · Looked at, not assumed.** GH-1890. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
 - **entre el 2026-12-22 y el 2026-12-24 · Newest first.** GH-1890; origen #1946. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
+- **hasta el 2026-12-26 · A price names its own Unit.** GH-2209. [Visual bar](../../DESIGN_STANDARDS.md#visual-bar).
 
 **2026-12-03 · El conflicto de las píldoras.** Las píldoras prohibidas siguen dibujadas en lo ya construido y en los docs de master.
 

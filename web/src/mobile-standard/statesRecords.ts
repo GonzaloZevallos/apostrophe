@@ -153,8 +153,8 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
  */
 /*
  * Not walked: the search typed while the products read is held. `states.ts` lets a `holds` read through before the
- * steps run, and a `refetch` judges only its release over a cached list, which never draws Loading. The field drawn in
- * Loading is judged by the held walk of the `Productos` row.
+ * steps run, and a `refetch`, whose held screen is judged only with `heldVisible`, holds its read over a cached list,
+ * which never draws Loading. The field drawn in Loading is judged by the held walk of the `Productos` row.
  */
 export const SAMPLE_PRODUCT = 'Sir Jack'
 export const SAMPLE_PRODUCT_NAMES: readonly string[] = ['24K Gold', 'Golden Cookies', 'Mango Bomb', SAMPLE_PRODUCT]

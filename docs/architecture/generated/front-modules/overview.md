@@ -136,6 +136,7 @@ src_session_ts-->src_i18n
 src_session_ts-->src_routes_ts
 src_share-->src_clipboard_ts
 src_share-->src_share_ts
+src_share_ts-->src_errorReports
 src_shell-->src_api
 src_shell-->src_components
 src_shell-->src_copy

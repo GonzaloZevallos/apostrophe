@@ -16,6 +16,7 @@ import GoneNotice from '../../components/GoneNotice'
 import Loading from '../../components/Loading'
 import PaymentMethodGlyph from '../../components/PaymentMethodGlyph'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import SettingsGroup from './SettingsGroup'
 
@@ -35,6 +36,7 @@ export default function PaymentMethodsArchived() {
       await restorePaymentMethod(id)
       invalidateResource(queryClient, 'paymentMethods')
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'paymentMethods')

@@ -73,16 +73,21 @@ export async function rowProblems(
   const noticeBox = notice === null ? null : await boxOf(notice)
   if (notice !== null && noticeBox === null) problems.push('the toast is not on the page')
   // A floating toast is told by a status two boxes inside the one that floats.
-  if (notice !== null && floats) pinned.push(['the toast', notice.locator('xpath=../..')])
-  // The clear band, by the rule of `revealTarget.ts`: each box takes from the half its centre is in.
+  const floating: [string, Locator][] = notice !== null && floats ? [['the toast', notice.locator('xpath=../..')]] : []
+  // The clear band, by the rule of `revealTarget.ts`: the footer and the bar take from the half of
+  // the viewport their centre is in, then the toast from the half of what those left.
   const band = { top: 0, bottom: height }
-  for (const [name, element] of pinned) {
-    const box = await boxOf(element)
-    if (box === null || box.bottom <= 0 || box.top >= height) continue
-    if (found.top < box.bottom - 1 && found.bottom > box.top + 1) problems.push(`the row is under ${name}`)
-    if ((box.top + box.bottom) / 2 < height / 2) band.top = Math.max(band.top, box.bottom)
-    else band.bottom = Math.min(band.bottom, box.top)
+  const narrow = async (boxes: [string, Locator][], middle: number): Promise<void> => {
+    for (const [name, element] of boxes) {
+      const box = await boxOf(element)
+      if (box === null || box.bottom <= 0 || box.top >= height) continue
+      if (found.top < box.bottom - 1 && found.bottom > box.top + 1) problems.push(`the row is under ${name}`)
+      if ((box.top + box.bottom) / 2 < middle) band.top = Math.max(band.top, box.bottom)
+      else band.bottom = Math.min(band.bottom, box.top)
+    }
   }
+  await narrow(pinned, height / 2)
+  await narrow(floating, (band.top + band.bottom) / 2)
   if (!floats && noticeBox !== null && found.top < noticeBox.bottom - 1 && found.bottom > noticeBox.top + 1) {
     problems.push('the row is under the toast')
   }
