@@ -15,7 +15,7 @@
  * ever keeping the old query's matches as its placeholder.
  */
 
-import { CUSTOMER } from '../../routes'
+import { CUSTOMER, pathTo } from '../../routes'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useMatch } from 'react-router'
@@ -27,6 +27,7 @@ import ErrorGenerico from '../../components/ErrorGenerico'
 import { readFeedback } from '../../components/feedback'
 import { useGoneNotice } from '../../components/goneExit'
 import { owedPlace, useReturnToPlace } from '../../components/useReturnToPlace'
+import { useViewport } from '../../shell/useViewport'
 import { GONE_NOTICE } from '../../api/refusals'
 import Notice from '../../components/Notice'
 import { SearchField } from '../../components/SearchField'
@@ -57,8 +58,11 @@ export const SEARCH_LABEL = CUSTOMERS_TEXT.searchCustomer
 export const SEARCH_PLACEHOLDER = COMMON_TEXT.phoneOrName
 export const SEARCHING = CUSTOMERS_TEXT.searching
 
+// Stable: `useReturnToPlace` has it among its effect's dependencies.
+const customerCardPath = (id: number): string => pathTo(CUSTOMER, { id })
+
 /**
- * Where focus lands when the customer's "Collect" is gone: the "Owed to you" block, the debtors
+ * Where focus lands when the customer's row (on a phone) or "Collect" (on a computer) is gone: the "Owed to you" block, the debtors
  * notice (its button once shown, else its slot), the selected segment option (the "All" view has
  * no block). `null` leaves it to the search field (a typed query draws the flat list with no
  * segments).
@@ -80,6 +84,7 @@ export default function Clientes() {
   const [debounced, setDebounced] = useState(query)
   const location = useLocation()
   const besideCard = useMatch(CUSTOMER) !== null
+  const phone = useViewport() === 'phone'
   // Mounted beside a customer's card, the entry's state is the card's (the toast a new customer
   // lands with): the card shows it, so the list never repeats it (GH-288).
   const [stateFeedback] = useState(() => (besideCard ? null : readFeedback(location.state)))
@@ -135,6 +140,7 @@ export default function Clientes() {
     ready: data !== undefined && !isPlaceholderData && !isFetching && !debtors.fetching,
     owns: !besideCard,
     fallback: fallbackPlace,
+    targetPath: phone ? customerCardPath : undefined,
   })
 
   return (

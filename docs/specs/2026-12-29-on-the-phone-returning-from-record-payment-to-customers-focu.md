@@ -20,7 +20,7 @@ On the phone, a seller who returns from Record payment to Customers lands with f
 
 ## Out of scope
 
-- The slide action and any change to how the row or "Collect" looks, which belong to the other parts of GH-1834.
+- The slide action and the look of "Collect", which belong to the other parts of GH-1834, and the highlight on other lists (#2246). The soft fill of the focused row is in scope (Design 1: B).
 - Any change to Home, the Customer card or the Payment reveal.
 - Any change to the fallback order, to when a return is recorded, or to page scroll.
 - Any new or changed user-facing text.
