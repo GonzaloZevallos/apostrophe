@@ -804,3 +804,7 @@ _Avoid_: translation, es locale, Spanish version, template, Stored language
 **Catalog language**:
 El idioma en que la app va a escribir el Catalog de un Business para sus Customers, `english` o `spanish`: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business tiene `english`, y por ahora el valor solo se guarda y sale en el Business export como `catalog_language`: la API todavía no lo lleva, ninguna pantalla lo ofrece y el texto del Catalog no lo usa (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma de las líneas fijas; _In the app_: todavía no tiene palabra propia.
 _Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
+
+**Sliding row**:
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+_Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable
