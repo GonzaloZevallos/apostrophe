@@ -1,13 +1,43 @@
 /**
  * Today's catalog message, shown as a preview button or edited as a text field in the same place.
+ * The field opens with the caret where the preview was tapped, and that line is brought above the
+ * keyboard once, if the visible area shrinks before anything is typed.
  * Controlled: the parent owns the draft and the editing state, and no copy of the text is kept here.
  * Every child shares one grid cell with invisible sizers, so the field grows with its text without
  * being measured (`.catalog-message` in `app.css`).
  */
 
-import { useId, useRef, type Ref } from 'react'
+import { useEffect, useId, useRef, type MouseEvent, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { telegramPreview } from '../screens/telegramPreview'
+import { caretOffset } from './caretOffset'
+
+/** The browser's caret position under a point, through whichever of the two calls it has. */
+function spotAt(x: number, y: number): [Node, number] | null {
+  if (typeof document.caretPositionFromPoint === 'function') {
+    const position = document.caretPositionFromPoint(x, y)
+    return position === null ? null : [position.offsetNode, position.offset]
+  }
+  if (typeof document.caretRangeFromPoint === 'function') {
+    const range = document.caretRangeFromPoint(x, y)
+    return range === null ? null : [range.startContainer, range.startOffset]
+  }
+  return null
+}
+
+/** The offset in the text under a point of the preview, or 0 when the browser reports none. */
+function tappedOffset(preview: HTMLElement, x: number, y: number): number {
+  // The preview's `user-select: none` can hide the spot from the browser.
+  preview.style.setProperty('user-select', 'text')
+  preview.style.setProperty('-webkit-user-select', 'text')
+  try {
+    const spot = spotAt(x, y)
+    return spot === null ? 0 : caretOffset(preview, ...spot)
+  } finally {
+    preview.style.removeProperty('user-select')
+    preview.style.removeProperty('-webkit-user-select')
+  }
+}
 
 export interface CatalogMessageProps {
   /** The server's text with its bold markers: what the preview draws. */
@@ -26,6 +56,25 @@ export interface CatalogMessageProps {
   previewRef?: Ref<HTMLButtonElement>
 }
 
+/**
+ * Brings the tapped point, `below` px under the top of `message`, to the middle of the visible
+ * area the first time that area is smaller than now, as when the keyboard opens. The returned
+ * function stops watching.
+ */
+function scrollOnFirstShrink(message: HTMLElement, viewport: VisualViewport, below: number): () => void {
+  const openedAt = viewport.height
+  const stop = () => viewport.removeEventListener('resize', onResize)
+  function onResize() {
+    if (viewport.height >= openedAt) return
+    stop()
+    const point = message.getBoundingClientRect().top + below
+    // The centre of the visual viewport, not `nearest`: iOS shrinks only that one.
+    window.scrollBy({ top: point - (viewport.offsetTop + viewport.height / 2), left: 0, behavior: 'instant' })
+  }
+  viewport.addEventListener('resize', onResize)
+  return stop
+}
+
 export default function CatalogMessage({
   marked,
   plain,
@@ -37,23 +86,42 @@ export default function CatalogMessage({
   labelId,
   previewRef,
 }: CatalogMessageProps) {
+  const messageRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
+  // Stops watching for the keyboard; does nothing when nothing is watched.
+  const stopRef = useRef<() => void>(() => undefined)
   const messageId = useId()
+  const open = editing || draft !== null
+
+  // Nothing watches past the open field, however it goes: closed by the screen, or unmounted.
+  useEffect(() => {
+    if (!open) return
+    return () => stopRef.current()
+  }, [open])
   const text = draft ?? plain ?? ''
   const bold = (marked === null ? [] : telegramPreview(marked)).map((segment, index) =>
     segment.bold ? <strong key={index}>{segment.text}</strong> : segment.text,
   )
 
   // iOS opens the keyboard only for a focus made during the tap, so the field is mounted at once.
-  function openField() {
+  function openField(event: MouseEvent<HTMLButtonElement>) {
+    // A click made from a keyboard has no `detail`, and no spot on the screen.
+    const pointer = event.detail !== 0
+    const offset = pointer ? tappedOffset(event.currentTarget, event.clientX, event.clientY) : 0
+    const message = messageRef.current
+    stopRef.current()
+    if (pointer && message && window.visualViewport) {
+      const below = event.clientY - message.getBoundingClientRect().top
+      stopRef.current = scrollOnFirstShrink(message, window.visualViewport, below)
+    }
     flushSync(() => onEditingChange(true))
-    fieldRef.current?.focus()
-    fieldRef.current?.setSelectionRange(0, 0)
+    fieldRef.current?.focus({ preventScroll: true })
+    fieldRef.current?.setSelectionRange(offset, offset)
   }
 
   return (
-    <div className="catalog-message" data-text={text}>
-      {editing || draft !== null ? (
+    <div ref={messageRef} className="catalog-message" data-text={text}>
+      {open ? (
         <>
           <textarea
             ref={fieldRef}
@@ -62,9 +130,15 @@ export default function CatalogMessage({
             autoComplete="off"
             aria-labelledby={labelId}
             value={text}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => {
+              stopRef.current()
+              onChange(event.target.value)
+            }}
             onFocus={() => onEditingChange(true)}
-            onBlur={() => onEditingChange(false)}
+            onBlur={() => {
+              stopRef.current()
+              onEditingChange(false)
+            }}
           />
           {draft === null && (
             <div className="catalog-message__sizer" aria-hidden="true">
