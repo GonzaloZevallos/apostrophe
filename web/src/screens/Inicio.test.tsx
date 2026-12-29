@@ -32,11 +32,12 @@ import { chooseTheme } from '../theme'
 import { stubViewport } from '../test-viewport'
 import { consumePaymentReturn, setPaymentReturn } from '../paymentReturn'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
-import Inicio, { PINNED_CATALOG_OUT_OF_DATE } from './Inicio'
+import Inicio from './Inicio'
 import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
 const NOBODY_OWES = baselineText('inicio.ts:NOBODY_OWES')
+const CATALOG_NOTICE = baselineText('inicio.ts:PINNED_CATALOG_OUT_OF_DATE')
 
 const PANEL: PanelAnswer = panelFixture as PanelAnswer
 
@@ -517,7 +518,7 @@ test('shows the fixed pinned-catalog notice while the pin is out of date, with t
   stubFetch(PANEL, OUT_OF_DATE)
   renderInicio()
 
-  const notice = (await screen.findByText(PINNED_CATALOG_OUT_OF_DATE)).closest('a')!
+  const notice = (await screen.findByText(CATALOG_NOTICE)).closest('a')!
   expect(notice).toHaveAttribute('href', CATALOG)
   expect(notice).toHaveClass('aviso-ambar')
   expect(notice).toHaveAttribute('role', 'status')
@@ -532,7 +533,7 @@ test('a fresh pin shows no notice above the figures', async () => {
   const { container } = renderInicio()
   await screen.findByText('You sold today')
 
-  expect(screen.queryByText(PINNED_CATALOG_OUT_OF_DATE)).not.toBeInTheDocument()
+  expect(screen.queryByText(CATALOG_NOTICE)).not.toBeInTheDocument()
   expect(container.querySelector('.aviso-ambar')).toBeNull()
   expect(container.querySelector('.estado-vacio')).toBeNull()
 })
@@ -607,7 +608,7 @@ test('a business in Onboarding still sees the out-of-date catalog notice, and no
   stubFetch(PANEL, OUT_OF_DATE, SETUP_STATES[0]![1])
   const { container } = renderInicio()
 
-  expect(await screen.findByText(PINNED_CATALOG_OUT_OF_DATE)).toBeInTheDocument()
+  expect(await screen.findByText(CATALOG_NOTICE)).toBeInTheDocument()
   await screen.findByText('You sold today')
   expect(container.querySelectorAll('.cuerpo > .aviso-ambar')).toHaveLength(1)
   expect(forbiddenCalls).toEqual([])

@@ -110,7 +110,7 @@ Criterios de éxito:
 ### Front
 
 - Pendiente: `search(q)` en `web/src/api/`, con su tipo y su query key.
-- La parte que la sume no la conecta a ninguna pantalla. Si el control de docs del front lo exige, `search(q)` se suma a `web/scripts/docs/front-exclude.json`, y la parte que la conecta saca esa entrada (D-62e6dc23).
+- La parte que la sume no la conecta a ninguna pantalla. Si el control de docs del front lo exige, `search(q)` se excluye con su propio archivo en `web/scripts/docs/front-exclude/`, y la parte que la conecta borra ese archivo (D-62e6dc23).
 - Desde dónde se llega a la búsqueda lo dice `navigation.md`, en un párrafo que remite a este archivo.
 
 ## Fuera de esta parte
