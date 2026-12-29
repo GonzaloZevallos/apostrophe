@@ -46,14 +46,6 @@ const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
   '/src/mobile-standard/': 'Tooling, not run by the app.',
 }
 
-const PENDING_PRODUCTS = {
-  '/src/screens/varieties/PriceForm.tsx': 1,
-  '/src/screens/varieties/CatalogAttributesForm.tsx': 1,
-  '/src/screens/varieties/ThresholdForm.tsx': 1,
-  '/src/screens/varieties/VarietyThresholdSection.tsx': 1,
-  '/src/screens/varieties/PriceRows.tsx': 1,
-}
-
 const PENDING_GETTING_IN_AND_ONBOARDING = {
   '/src/screens/Entrar.tsx': 1,
   '/src/screens/Invitacion.tsx': 2,
@@ -71,7 +63,6 @@ const LISTS: CatchLists = {
   exemptFiles: EXEMPT_FILES,
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
-    PENDING_PRODUCTS,
     PENDING_GETTING_IN_AND_ONBOARDING,
   ],
 }

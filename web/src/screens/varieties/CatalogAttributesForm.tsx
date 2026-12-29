@@ -18,6 +18,7 @@ import { isGone, kindOf } from '../../api/refusals'
 import type { SuccessToast } from '../../components/AvisoExito'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { GENERIC_REFUSAL_MESSAGE } from '../Variedades'
 import { INDICA_SHARE_INVALID_MESSAGE, fieldOfRefusal, type CatalogField } from './catalogFormErrors'
 import Boton from '../../components/Boton'
@@ -100,6 +101,7 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
       invalidateResource(queryClient, 'catalog')
       onDone(CATALOG_ATTRIBUTES_SAVED)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'catalog')
         onGone()

@@ -187,10 +187,13 @@ export function deferredAnswer(): {
  * the real `Shell`, each route carrying its registry `handle`, so the shell's chrome (the
  * "‹ parent" arrow) is what the test sees. `useViewport` is the test's to mock.
  */
-export function renderVarietiesInShell(initialEntries: string[], fetchImpl: FetchImpl) {
+export function renderVarietiesInShell(
+  initialEntries: string[],
+  fetchImpl: FetchImpl,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const fetchMock = vi.fn(fetchImpl)
   vi.stubGlobal('fetch', fetchMock)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       {
