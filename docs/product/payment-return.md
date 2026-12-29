@@ -1,0 +1,75 @@
+## Jobs
+
+**Cuando** vuelvo a Customers en el teléfono después de registrar un pago o de cerrar Record payment, **quiero** quedar en la fila de ese Customer, **para** seguir recorriendo la lista desde donde estaba. (Parte 2 de GH-1834. Afina el job de BRIEF de registrar lo que paga un cliente y ver bajar su Balance; no es un trabajo nuevo.)
+
+# Volver de Record payment
+
+La regla sobre qué elemento recibe el foco al volver de **Record payment** a la pantalla desde la que se abrió. La posición de la página no es parte de esta regla: la define navigation.md, "Scroll al cambiar de pantalla (GH-480)", y su excepción es el **Payment reveal** (payment-reveal.md).
+
+Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el teléfono ahora va a la fila. Es una base para las partes siguientes de GH-1834, no el arreglo de una queja.
+
+## Criterios de éxito
+
+1. **En la fila.** En el teléfono, al volver a Customers, el foco queda en el link de la fila del Customer, el que abre su ficha, siempre que la fila esté en pantalla.
+2. **Nunca en "Collect".** En el teléfono, ninguna vuelta a Customers deja el foco en un "Collect".
+3. **Sin fila, como siempre.** Si la fila ya no está, el foco va al mismo lugar que antes de esta regla.
+4. **Lo demás, igual.** La computadora, Home y la ficha del Customer no cambian.
+
+## Comportamiento
+
+### A dónde va el foco
+
+| Se vuelve a | Destino | Si el destino no está |
+| --- | --- | --- |
+| Customers, en el teléfono | el link de la fila del Customer | el orden de Customers, abajo |
+| Customers, en la computadora | el "Collect" del Customer | el orden de Customers, abajo |
+| Home, en cualquier ancho | el "Collect" del Customer | "Owed to you" o "Nobody owes you" |
+| La ficha del Customer, en cualquier ancho | "Record payment" | el nombre del Customer |
+
+### En Customers, en el teléfono
+
+- Vale en "Owed to you", en "All", con una búsqueda tipeada y en la lista plana que se ve cuando falla la lectura de deudores.
+- **Si el Customer pagó todo y sigue en la lista** (por ejemplo, en "All"), su fila ya no tiene "Collect", pero el foco va igual a la fila.
+- **Si la fila ya no está** (por ejemplo, pagó todo y salió de "Owed to you"), vale el orden de abajo.
+
+### El orden de Customers cuando el destino no está
+
+1. la lista de "Owed to you", o "Nobody owes you" cuando ya nadie debe;
+2. el aviso de falla de la lectura de deudores;
+3. la opción elegida del control de vistas;
+4. el campo de búsqueda, con su texto tal cual.
+
+### Cuándo pasa
+
+- Al volver después de guardar un Payment o de cerrar Record payment.
+- Una sola vez por vuelta. Una visita posterior no lo repite.
+- Recién cuando la pantalla terminó de cargar sus datos. En Customers, cuando terminaron la lectura de la lista y la de deudores.
+- Dar el foco nunca mueve la página.
+- Si no hay ninguna vuelta pendiente, por ejemplo al abrir un link y volver atrás, el foco no se toca.
+
+## Restricciones
+
+- `useReturnToPlace` recibe el destino en un parámetro opcional. Quien no lo pasa se comporta como antes.
+- El hook no lee el ancho de la pantalla: lo decide Customers, con `useViewport`.
+- `ScrollSync` sigue siendo el único dueño del scroll de la página (ADR-0069).
+- Si un test e2e esperaba el foco en "Collect" al volver a Customers en el teléfono, se migra en el mismo cambio, sin volver a poner ningún elemento (D-69509906).
+
+## Fuera de esta capacidad
+
+- Deslizar la fila, y el aspecto de la fila y de "Collect" (las otras partes de GH-1834).
+- El lugar de la página al volver (navigation.md) y el Payment reveal (payment-reveal.md).
+- Cuándo queda pendiente una vuelta.
+- Qué muestra cada vista de Customers (customers.md) y cómo se registra un Payment (payments.md).
+
+## Métricas
+
+Se miden en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate.
+
+- **Teléfono (criterios 1 y 2)**: en los cuatro estados de la lista ("Owed to you", "All", búsqueda tipeada y lectura de deudores fallida), el foco queda en el link de la fila en 4 de 4 y en "Collect" en 0.
+- **Pagó todo y sigue en la lista (criterio 1)**: el foco queda en el link de su fila.
+- **La fila ya no está (criterio 3)**: el foco sigue el orden de Customers.
+- **Computadora (criterio 4)**: en los mismos cuatro estados, el foco queda en "Collect".
+- **Home y la ficha (criterio 4)**: sus tests de vuelta pasan con 0 aserciones editadas.
+- **Scroll**: movimientos de la página causados por el foco: 0.
+- **e2e**: usos que todavía esperan el foco en "Collect" al volver a Customers en el teléfono: 0.
+- No hay medición de uso en la app.
