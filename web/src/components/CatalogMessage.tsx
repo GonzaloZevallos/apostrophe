@@ -98,6 +98,7 @@ export default function CatalogMessage({
     if (!open) return
     return () => stopRef.current()
   }, [open])
+
   const text = draft ?? plain ?? ''
   const bold = (marked === null ? [] : telegramPreview(marked)).map((segment, index) =>
     segment.bold ? <strong key={index}>{segment.text}</strong> : segment.text,
