@@ -198,6 +198,17 @@ def test_the_text_is_the_catalog_block_without_the_apps_marks(
         assert "**Citrus**" in text and "Aroma/flavor" not in text
 
 
+def test_a_stored_catalog_language_leaves_the_text_as_in_the_catalog(client: TestClient) -> None:
+    product = _offered(client, "Gelato")
+    stored = client.put(
+        "/catalog/header-footer",
+        json={"header": "", "footer": "", "catalog_language": "spanish"},
+    )
+    assert stored.json()["catalog_language"] == "spanish", stored.text
+
+    assert _read(client, product)["text"] == _catalog_block(client, "Gelato")
+
+
 def test_a_hidden_product_gives_its_text_and_stays_hidden(client: TestClient) -> None:
     product = _offered(client, "Gelato")
     _attributes(client, product, shown=False, indica_share=60)
