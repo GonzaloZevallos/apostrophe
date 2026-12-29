@@ -101,3 +101,21 @@ part, and by docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-wha
 Narrowed: the amount follows the business's currency symbol and money decimals (ADR-0058), and the
 quantity takes its places from its unit's decimals and its label from the unit itself (ADR-0056). The
 text is still written by this one function.
+
+## Amendment (2026-12-28): still one author, now with two layouts (GH-2315)
+
+**Narrows** what the Decision says of the one function to the English layout where it
+speaks of its shape. The single author stands.
+
+- **One entry point, two layouts.** `app/catalog/domain/text.py` is still the only way to
+  the text. `catalog_text` and `pinned_catalog_text` take the words of either layout and
+  choose it from the type of that value: `CatalogWords` writes the English layout,
+  `SpanishWords` the Spanish one (`app/catalog/domain/spanish_layout.py`). No caller tests
+  a language to choose. `_join` is still the only place that joins header, blocks and footer.
+- **The figures are shared.** Money and bare quantities are written by
+  `app/catalog/domain/figures.py` for both layouts, and `CatalogEntry` lives in
+  `app/catalog/domain/entry.py`, still importable from `text.py`.
+- **The Spanish layout adds no markers.** It does not wrap the name in `**`, and adds no
+  `__` or backtick. Markers the seller typed still pass through.
+- **Nothing selects it yet.** No module outside the Catalog's domain builds `SpanishWords`
+  (`tests/architecture/test_spanish_catalog_words.py`).

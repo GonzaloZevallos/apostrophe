@@ -54,6 +54,10 @@ ALLOWLIST: dict[str, str] = {
         "recognises (Efectivo, Transferencia, Lista, Regalo); the report's own labels "
         "are English, and tests/architecture/test_no_spanish_output.py reads what it prints"
     ),
+    "app/catalog/domain/spanish_layout.py": (
+        "the Catalog's Spanish layout: the text a Business sends its Customers, approved "
+        "literally by the owner and kept together to become a per-Business template (ADR-0050)"
+    ),
 }
 
 # Spanish files still being translated: path relative to the repo root -> the most Spanish

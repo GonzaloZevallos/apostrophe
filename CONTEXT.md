@@ -796,3 +796,7 @@ _Avoid_: dashboard layout, grid, redesign
 **Visual bar**:
 Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de la app en marcha, en el teléfono y en la computadora, cada una con un nombre estable, qué falla, qué pasa y su test o "review". Una tarea arregla antes de fusionarse las fallas de las pantallas que toca, y solo el dueño da una excepción nueva, con fecha. Su texto completo vive en `DESIGN_STANDARDS.md`, "Visual bar"; en la app no tiene palabra propia.
 _Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide
+
+**Spanish layout**:
+La segunda disposición del texto del Catalog, en español: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre, pero todavía ningún Business puede recibirla, y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
+_Avoid_: translation, es locale, Spanish version, template, Stored language
