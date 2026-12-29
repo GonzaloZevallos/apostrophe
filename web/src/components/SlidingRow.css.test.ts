@@ -34,6 +34,9 @@ const ICON = `${ACTION} svg`
 const PRESSED = `${ACTION}:active:not(:disabled):not([aria-disabled='true'])`
 const DISABLED = `${ACTION}:disabled`
 const ARIA_DISABLED = `${ACTION}[aria-disabled='true']`
+const CONTENT_FOCUS = `${ROW} ${CONTENT} :focus-visible`
+const ACTION_FOCUS = `${ACTION}:focus-visible`
+const ARIA_DISABLED_FOCUS = `${ARIA_DISABLED}:focus-visible`
 
 type Expected = readonly [condition: string, selector: string, declaration: string]
 
@@ -109,6 +112,11 @@ const TABLE: readonly Expected[] = [
   ['', ARIA_DISABLED, 'background-color: var(--acento-suave)'],
   ['', ARIA_DISABLED, 'color: var(--acento)'],
   ['', ARIA_DISABLED, 'opacity: 1'],
+  ['', CONTENT_FOCUS, 'outline: 2px solid var(--acento)'],
+  ['', CONTENT_FOCUS, 'outline-offset: -2px'],
+  ['', ACTION_FOCUS, 'outline: 2px solid var(--boton-texto)'],
+  ['', ACTION_FOCUS, 'outline-offset: -4px'],
+  ['', ARIA_DISABLED_FOCUS, 'outline-color: var(--acento)'],
 ]
 
 /** The selectors the stylesheet may use for anything but the row itself. */

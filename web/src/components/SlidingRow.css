@@ -114,3 +114,19 @@
   color: var(--acento);
   opacity: 1;
 }
+
+/* Focus outlines: the row clips what is drawn outside it, so all of them go inside. On an
+ * unavailable action --boton-texto would barely show against --acento-suave. */
+.sliding-row .sliding-row__content :focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+.sliding-row .sliding-row__actions > .sliding-row__action:focus-visible {
+  outline: 2px solid var(--boton-texto);
+  outline-offset: -4px;
+}
+
+.sliding-row .sliding-row__actions > .sliding-row__action[aria-disabled='true']:focus-visible {
+  outline-color: var(--acento);
+}
