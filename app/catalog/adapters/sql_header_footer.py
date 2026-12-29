@@ -1,7 +1,8 @@
 """The `CatalogHeaderFooterRepository` port over `catalog_header_footer`. Built for one
 business; a business with no row is an integrity error (the plan's invariant: there is
 no silent default — every business gets one row when it opens, through
-`CatalogHeaderFooterOpening`).
+`CatalogHeaderFooterOpening`). `find_language`, outside the port, is the exception: it
+answers `None` for no row, and its caller decides what that means.
 """
 
 from __future__ import annotations
