@@ -9,11 +9,12 @@ import {
   type CollectState,
   collectStateOf,
   collectViewOf,
-  type CompleteSale,
+  type CompletePricing,
   newSaleReady,
   pricedDraftLines,
   pricedSaleOf,
   type NewSaleInputs,
+  type NewSalePricing,
 } from './newSalePricing'
 import { tooManyDecimalsMessage } from '../api/amountRefusal'
 import { SALES_TEXT } from '../copy/sales'
@@ -202,17 +203,17 @@ describe('a pending Customer type', () => {
     expect(newSaleReady(PENDING)).toBe(false)
   })
 
-  test('collectStateOf is loading while every line has a price on the date', () => {
-    expect(collectStateOf(pendingOf([draftLineOf(1)]), nameOf)).toEqual({ kind: 'loading' })
+  test('a pending Customer type alone is waiting', () => {
+    expect(stateOf(pendingOf([draftLineOf(1)]))).toEqual({ kind: 'waiting' })
   })
 
   test('a line with no price on the date is known without the type: collectStateOf names it, in draft order', () => {
     // Product 9 is not offered, so its line is refused; product 2 has no price that day.
     const lines = [draftLineOf(9), draftLineOf(1), { ...draftLineOf(3), specialPrice: 700 }, draftLineOf(2)]
     const result = pricedSaleOf({ ...PENDING, products: THREE, lineRead: lineReadOf(lines), shipping: '0', format: FORMAT, draftIds: [9, 1, 3, 2] })
-    expect(collectStateOf(result, (id) => `product ${id}`)).toEqual({
-      kind: 'unpriced',
-      lines: [
+    expect(stateOf(result, { name: (id) => `product ${id}` })).toEqual({
+      kind: 'fix',
+      warnings: [
         { id: 9, name: 'product 9' },
         { id: 2, name: 'product 2' },
       ],
@@ -251,21 +252,28 @@ const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lineRead: 
 const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, aProduct({ id: 3, name: 'Otra sin precio', archived: false, current_price: null })]
 const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIRD }
 
+/** `collectStateOf` as Collect calls it: `shipping` is the text the pricing was built with. */
+function stateOf(
+  pricing: NewSalePricing,
+  { name = nameOf, shipping = '0', format = FORMAT }: { name?: (id: number) => string; shipping?: string; format?: typeof FORMAT } = {},
+) {
+  return collectStateOf({ pricing, shipping, format, nameOf: name })
+}
+
 describe('collectStateOf', () => {
   test('a Gift line and a Special price line on a no-price date stay priced', () => {
     const lines: DraftLine[] = [
       { ...draftLineOf(2), gift: true },
       { ...draftLineOf(3), specialPrice: 700 },
     ]
-    const state = collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), nameOf)
-    expect(state.kind).toBe('ready')
+    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD)).kind).toBe('ready')
   })
 
   test('the unpriced lines are named by nameOf, in draft order', () => {
     const lines = [draftLineOf(3), draftLineOf(1), draftLineOf(2)]
-    expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), nameOf)).toEqual({
-      kind: 'unpriced',
-      lines: [
+    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD))).toEqual({
+      kind: 'fix',
+      warnings: [
         { id: 3, name: 'Otra sin precio' },
         { id: 2, name: 'Sin precio' },
       ],
@@ -276,9 +284,9 @@ describe('collectStateOf', () => {
     // Product 9 has no Product (refused), product 2 has no price, product 3 has no price: draft order 3, 9, 1, 2.
     const lines = [draftLineOf(3), draftLineOf(9), draftLineOf(1), draftLineOf(2)]
     const names = (id: number) => (id === 9 ? 'Gone' : nameOf(id))
-    expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), names)).toEqual({
-      kind: 'unpriced',
-      lines: [
+    expect(stateOf(pricedOf(lines, '0', READY_WITH_THIRD), { name: names })).toEqual({
+      kind: 'fix',
+      warnings: [
         { id: 3, name: 'Otra sin precio' },
         { id: 9, name: 'Gone' },
         { id: 2, name: 'Sin precio' },
@@ -286,20 +294,20 @@ describe('collectStateOf', () => {
     })
   })
 
-  test('a refused line with a readable shipping gives unpriced with its name', () => {
+  test('a refused line with a readable shipping gives fix with its name', () => {
     const lines = [draftLineOf(1), draftLineOf(9)]
-    expect(collectStateOf(pricedOf(lines, '0'), () => 'Gone')).toEqual({
-      kind: 'unpriced',
-      lines: [{ id: 9, name: 'Gone' }],
+    expect(stateOf(pricedOf(lines, '0'), { name: () => 'Gone' })).toEqual({
+      kind: 'fix',
+      warnings: [{ id: 9, name: 'Gone' }],
     })
   })
 
-  test('an unreadable shipping with every line priced is shippingInvalid', () => {
-    expect(collectStateOf(pricedOf(PRICED_LINES, 'abc'), nameOf)).toEqual({ kind: 'shippingInvalid' })
+  test('an unreadable shipping with every line priced is fix with no warnings', () => {
+    expect(stateOf(pricedOf(PRICED_LINES, 'abc'), { shipping: 'abc' })).toEqual({ kind: 'fix', warnings: [] })
   })
 
   test('a blank shipping with every line priced is ready', () => {
-    expect(collectStateOf(pricedOf(PRICED_LINES, ''), nameOf).kind).toBe('ready')
+    expect(stateOf(pricedOf(PRICED_LINES, ''), { shipping: '' }).kind).toBe('ready')
   })
 
   describe('shipping text: the refusal helper and the pricing give one answer', () => {
@@ -312,15 +320,15 @@ describe('collectStateOf', () => {
     test.each(rows)('$text at $decimals decimals', ({ decimals, text }) => {
       const format = { symbol: '$', decimals }
       const refusal = shippingRefusalOf(text, format)
-      const state = collectStateOf(pricedOf(PRICED_LINES, text, READY, format), nameOf)
+      const state = stateOf(pricedOf(PRICED_LINES, text, READY, format), { shipping: text, format })
 
-      expect(state.kind === 'shippingInvalid').toBe(refusal !== null)
+      expect(state.kind === 'fix').toBe(refusal !== null)
       if (BLANK_OR_ZERO.has(text)) {
         expect(refusal).toBeNull()
         expect(state.kind).toBe('ready')
         if (state.kind !== 'ready') return
-        expect(state.sale.totals.shippingCharged).toBe(0)
-        expect(state.sale.totals.total).toBe(sumOfLines(PRICED_LINES, format))
+        expect(state.complete.sale.totals.shippingCharged).toBe(0)
+        expect(state.complete.sale.totals.total).toBe(sumOfLines(PRICED_LINES, format))
       } else if (text === '-5' || text === 'abc' || decimals === 0) {
         expect(refusal).toBe(SALES_TEXT.shippingNotNegative)
       } else {
@@ -329,107 +337,100 @@ describe('collectStateOf', () => {
     })
   })
 
-  test('an unpriced line and an unreadable shipping give unpriced', () => {
-    expect(collectStateOf(pricedOf(WITH_UNPRICED, 'abc'), nameOf)).toEqual({
-      kind: 'unpriced',
-      lines: [{ id: 2, name: 'Sin precio' }],
+  test('two causes at once are fix, with the line named and the shipping left to its own refusal', () => {
+    expect(stateOf(pricedOf(WITH_UNPRICED, 'abc'), { shipping: 'abc' })).toEqual({
+      kind: 'fix',
+      warnings: [{ id: 2, name: 'Sin precio' }],
     })
   })
 
-  test('a sale not ready gives loading', () => {
+  test('a sale not ready with nothing to fix is waiting', () => {
     expect(NOT_READY_PRICING.kind).toBe('notReady')
-    expect(collectStateOf(NOT_READY_PRICING, nameOf)).toEqual({ kind: 'loading' })
+    expect(stateOf(NOT_READY_PRICING)).toEqual({ kind: 'waiting' })
   })
 
-  test('a complete sale gives ready with that sale', () => {
+  test('a refused shipping is fix even while the sale is not ready', () => {
+    expect(stateOf(NOT_READY_PRICING, { shipping: '-5' })).toEqual({ kind: 'fix', warnings: [] })
+  })
+
+  test('a pending Customer type with an unpriced line is fix', () => {
+    const pending = pricedSaleOf({ ...READY, customerTypeId: 'pending', lineRead: lineReadOf(WITH_UNPRICED), shipping: '0', format: FORMAT })
+    expect(pending.kind).toBe('typePending')
+    expect(stateOf(pending)).toEqual({ kind: 'fix', warnings: [{ id: 2, name: 'Sin precio' }] })
+  })
+
+  test('a complete sale gives ready with that complete pricing', () => {
     const priced = pricedOf(PRICED_LINES, '0')
-    const state = collectStateOf(priced, nameOf)
-    expect(state).toEqual({ kind: 'ready', sale: priced.complete?.sale })
+    const state = stateOf(priced)
+    expect(state.kind === 'ready' && state.complete).toBe(priced.complete)
   })
 })
 
 describe('collectViewOf', () => {
   /** A real complete sale of `hundredths` of Rosa at 1000 a unit, so its goods total is 10 * hundredths. */
-  const sale = (hundredths: number, shipping = '0'): CompleteSale => {
-    const { complete } = pricedOf([{ ...draftLineOf(1), quantityText: (hundredths / 100).toFixed(2).replace('.', ',') }], shipping)
-    if (complete === null) throw new Error('expected a complete sale')
-    return complete.sale
+  const complete = (hundredths: number, shipping = '0'): CompletePricing => {
+    const priced = pricedOf([{ ...draftLineOf(1), quantityText: (hundredths / 100).toFixed(2).replace('.', ',') }], shipping)
+    if (priced.complete === null) throw new Error('expected a complete sale')
+    return priced.complete
   }
-  const SNAPSHOT = { date: '2026-10-01', total: sale(100).totals.goods }
+  const SNAPSHOT = { date: '2026-10-01', total: complete(100).sale.totals.goods }
   const view = (collectState: CollectState, date = SNAPSHOT.date) => collectViewOf({ collectState, snapshot: SNAPSHOT, date })
-  const READY_STATE: CollectState = { kind: 'ready', sale: sale(100) }
-  const UNPRICED = [{ id: 2, name: 'Sin precio' }]
+  const readyOf = (hundredths: number, shipping = '0'): CollectState => ({ kind: 'ready', complete: complete(hundredths, shipping) })
+  const WARNINGS = [{ id: 2, name: 'Sin precio' }]
+  const NOT_SENDABLE: CollectState[] = [{ kind: 'waiting' }, { kind: 'fix', warnings: WARNINGS }, { kind: 'fix', warnings: [] }]
 
   test.each<[string, CollectState, ReturnType<typeof view>]>([
-    ['loading', { kind: 'loading' }, { figure: { kind: 'loading' }, warnings: [], note: null, canSend: false }],
-    [
-      'unpriced',
-      { kind: 'unpriced', lines: UNPRICED },
-      { figure: { kind: 'none' }, warnings: UNPRICED, note: null, canSend: false },
-    ],
-    ['shippingInvalid', { kind: 'shippingInvalid' }, { figure: { kind: 'none' }, warnings: [], note: null, canSend: false }],
-    ['ready', READY_STATE, { figure: { kind: 'total', total: sale(100).totals.total }, warnings: [], note: null, canSend: true }],
+    ['waiting', { kind: 'waiting' }, { figure: { kind: 'loading' }, warnings: [], note: null }],
+    ['fix with a line', { kind: 'fix', warnings: WARNINGS }, { figure: { kind: 'none' }, warnings: WARNINGS, note: null }],
+    ['fix for the shipping alone', { kind: 'fix', warnings: [] }, { figure: { kind: 'none' }, warnings: [], note: null }],
+    ['ready', readyOf(100), { figure: { kind: 'total', total: complete(100).sale.totals.total }, warnings: [], note: null }],
   ])('%s', (_name, collectState, expected) => {
     expect(view(collectState)).toEqual(expected)
   })
 
   test('a date change gives no note while the state is not ready, whatever the total', () => {
-    for (const state of [{ kind: 'loading' }, { kind: 'unpriced', lines: UNPRICED }, { kind: 'shippingInvalid' }] as const) {
-      expect(view(state, '2026-09-20').note).toBeNull()
-    }
+    for (const state of NOT_SENDABLE) expect(view(state, '2026-09-20').note).toBeNull()
   })
 
   test('a shipping-only change gives no note', () => {
-    expect(view({ kind: 'ready', sale: sale(150) }).note).toBeNull()
+    expect(view(readyOf(150)).note).toBeNull()
   })
 
   test('the date changed and back, with a different total, gives no note', () => {
-    expect(view({ kind: 'ready', sale: sale(150) }, SNAPSHOT.date).note).toBeNull()
+    expect(view(readyOf(150), SNAPSHOT.date).note).toBeNull()
   })
 
   test('a different date with the same total gives no note', () => {
-    expect(view(READY_STATE, '2026-09-20').note).toBeNull()
+    expect(view(readyOf(100), '2026-09-20').note).toBeNull()
   })
 
   test('a different date with a different total gives the note', () => {
-    expect(view({ kind: 'ready', sale: sale(150) }, '2026-09-20').note).toEqual({
+    expect(view(readyOf(150), '2026-09-20').note).toEqual({
       date: '2026-09-20',
       oldTotal: SNAPSHOT.total,
-      newTotal: sale(150).totals.goods,
+      newTotal: complete(150).sale.totals.goods,
     })
   })
 
   test('with shipping above 0 the figure is the full total and the note compares goods', () => {
-    const shipped = sale(150, '500')
-    expect(shipped.totals.total).not.toBe(shipped.totals.goods)
-    const shown = view({ kind: 'ready', sale: shipped }, '2026-09-20')
-    expect(shown.figure).toEqual({ kind: 'total', total: shipped.totals.total })
-    expect(shown.note).toEqual({ date: '2026-09-20', oldTotal: SNAPSHOT.total, newTotal: shipped.totals.goods })
+    const shipped = complete(150, '500').sale.totals
+    expect(shipped.total).not.toBe(shipped.goods)
+    const shown = view(readyOf(150, '500'), '2026-09-20')
+    expect(shown.figure).toEqual({ kind: 'total', total: shipped.total })
+    expect(shown.note).toEqual({ date: '2026-09-20', oldTotal: SNAPSHOT.total, newTotal: shipped.goods })
   })
 
   test('a date and shipping change at the same prices gives no note', () => {
-    const shipped = sale(100, '500')
-    expect(shipped.totals.total).not.toBe(SNAPSHOT.total)
-    expect(view({ kind: 'ready', sale: shipped }, '2026-09-20').note).toBeNull()
+    expect(complete(100, '500').sale.totals.total).not.toBe(SNAPSHOT.total)
+    expect(view(readyOf(100, '500'), '2026-09-20').note).toBeNull()
   })
 
   test('a price rise exactly cancelled by a shipping drop still gives the note', () => {
-    const before = sale(100, '500')
-    const after = sale(150)
-    expect(after.totals.total).toBe(before.totals.total)
-    expect(after.totals.goods).not.toBe(before.totals.goods)
-    expect(view({ kind: 'ready', sale: after }, '2026-09-20').note).toEqual({
-      date: '2026-09-20',
-      oldTotal: SNAPSHOT.total,
-      newTotal: after.totals.goods,
-    })
-  })
-
-  test('loading shows no figure and cannot send', () => {
-    const loading = view({ kind: 'loading' }, '2026-09-20')
-    expect(loading.figure).toEqual({ kind: 'loading' })
-    expect(loading.note).toBeNull()
-    expect(loading.canSend).toBe(false)
+    const before = complete(100, '500').sale.totals
+    const after = complete(150).sale.totals
+    expect(after.total).toBe(before.total)
+    expect(after.goods).not.toBe(before.goods)
+    expect(view(readyOf(150), '2026-09-20').note).toEqual({ date: '2026-09-20', oldTotal: SNAPSHOT.total, newTotal: after.goods })
   })
 })
 

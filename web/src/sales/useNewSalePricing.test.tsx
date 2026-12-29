@@ -154,14 +154,19 @@ describe('with every read already cached', () => {
     const { result, rerender } = renderHook(
       ({ state }) => {
         const source = useNewSalePricing({ state, customer: NONE })
-        const collect = collectStateOf(source.pricing, source.nameOf)
+        const collect = collectStateOf({
+          pricing: source.pricing,
+          shipping: state.shipping,
+          format: { symbol: '$', decimals: 0 },
+          nameOf: source.nameOf,
+        })
         states.push(collect.kind)
         return { ...source, collect }
       },
       { initialProps: { state: stateOf({ shipping: 'abc' }) }, wrapper: wrapperOf(client) },
     )
     expect(states[0]).not.toBe('ready')
-    expect(result.current.collect.kind).toBe('shippingInvalid')
+    expect(result.current.collect.kind).toBe('fix')
 
     rerender({ state: stateOf({ shipping: '0' }) })
     expect(result.current.collect.kind).toBe('ready')

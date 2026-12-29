@@ -125,6 +125,7 @@ export const STATE_NAMES: readonly string[] = [
   'new-sale/line-variety-selector-open',
   'new-sale/nothing-priced',
   'new-sale/date-change-refetching',
+  'new-sale/collect-getting-total',
   'new-sale/method-selector-open',
   'new-sale/method-selector-failed',
   'new-sale/method-selector-offline',

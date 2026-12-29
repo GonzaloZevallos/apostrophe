@@ -25,6 +25,7 @@ import {
   getAccount,
 } from '../../api/payments'
 import { GONE_NOTICE, isGone } from '../../api/refusals'
+import { reportUnexpected } from '../../errorReports/report'
 import { useReturnToPlace } from '../../components/useReturnToPlace'
 
 // `payment.not_found` is not yet in `contract.json` (`isGone` would answer
@@ -155,6 +156,7 @@ export default function ClienteFicha() {
       invalidateResource(queryClient, 'payments')
       setDeletedToast(true)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && caught.code === PAYMENT_NOT_FOUND) {
         setAccountGone(true)
         invalidateResource(queryClient, 'payments', { refetchType: 'none' })

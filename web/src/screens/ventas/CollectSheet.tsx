@@ -15,25 +15,27 @@
  *
  * The date, the shipping and the note are editable here. A date change re-prices the Sale in progress from
  * that day's prices (the host's pricing reads them), so the Total row, the Collect label and Change show
- * `totals.total` (with shipping) only for a total figure; while it loads, or its read failed, the Total row
- * shows the loading mark and the label is the short "Collect". The warnings (one per unpriced Product,
- * under Total and outside the inert block, in an always-mounted status container) and the note and the
- * shipping refusal (in the row) come from the same view. A blank shipping is $0.
+ * `totals.total` (with shipping) only for a total figure. The warnings (one per unpriced Product, under
+ * Total and outside the inert block, in an always-mounted status container) and the note come from the same
+ * view; the shipping refusal is drawn in the row. A blank shipping is $0.
  *
- * A tap on Collect with no figure to stand behind (loading, failed, an unpriced line, a refused shipping)
- * is a silent no-op: `collect()` returns before `validateSale`, any state change or any request unless
- * `view.canSend` and the state is `ready`, so focus does not move and no refusal appears. With a figure the
- * order is: the method error (no request, the refusal at the field, focus on it), then save. The payment is
- * decided only through `collectableChoice(effectiveChoice(...))` and refused only through `validateSale`
- * (its lines are `[]`: an unpriced line is `view.canSend`'s); the body is built once, at the tap, only by
- * `saleBodyOf`, and `send` takes that finished body, so a form change while the save is in flight cannot
- * reach it.
+ * Collect is one of the three states of `collectStateOf` (`docs/product/collect-total.md`): waiting (no
+ * total and nothing to fix, a failed read included: "Getting total…", busy, and the Total row's loading
+ * mark), fix (the seller has something to correct: "Collect", with the warnings or the shipping refusal as
+ * the explanation and no loading mark) or ready (the total). Without a total it is `aria-disabled`, so it
+ * stays focusable, and never while saving. A tap or Enter then does nothing: `collect()` returns before
+ * `validateSale`, any state change or any request unless the state is `ready`, so focus does not move and
+ * no refusal appears. With a total the order is: the method error (no request, the refusal at the field,
+ * focus on it), then save. The payment is decided only through `collectableChoice(effectiveChoice(...))`
+ * and refused only through `validateSale` (its lines are `[]`: an unpriced line is never `ready`); the body
+ * is built once, at the tap, only by `saleBodyOf`, and `send` takes that finished body, so a form change
+ * while the save is in flight cannot reach it.
  *
  * Received and Change are a helper only: Received is text in this Sheet's own state, Change is what
  * `changeFor` says of it, and neither reaches the body. The helper is hidden by one predicate, the
  * effective choice being owing; what was typed outlives that, a method change and a failed save.
  * The Collect label is "Collect {total}" only for a total figure; when it overflows, the short word is
- * drawn over it, and the button's name stays the full text.
+ * drawn over it, and the button's name stays the full text. A label with no figure has no short form.
  *
  * Under the Total, first in the `inert={saving}` block, sits `DateShippingNoteRow` (date, shipping,
  * note). The Note writes the draft, which the body already reads. Loading shows in the Total row only.
@@ -218,11 +220,13 @@ export default function CollectSheet({
   const { state } = draft
   // The snapshot is the opening's, kept for the Sheet's whole life.
   const [snapshot] = useState(() => opened)
-  const collectState = collectStateOf(pricing, nameOf)
+  const collectState = collectStateOf({ pricing, shipping: state.shipping, format: money.format, nameOf })
   const view = collectViewOf({ collectState, snapshot, date: state.date })
   const shippingRefusal = shippingRefusalOf(state.shipping, money.format)
   const total = view.figure.kind === 'total' ? view.figure.total : null
-  const label = total === null ? SALES_TEXT.collectShort : SALES_TEXT.collect(money.money(total))
+  const waiting = view.figure.kind === 'loading'
+  const label =
+    total !== null ? SALES_TEXT.collect(money.money(total)) : waiting ? SALES_TEXT.collectGettingTotal : SALES_TEXT.collectShort
   const owing = effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds)?.kind === 'owing'
   const showShort = short && total !== null
   const change = total === null ? null : changeFor(received, total, money.format)
@@ -230,8 +234,8 @@ export default function CollectSheet({
   const holdsChange = received.trim() !== ''
 
   // The label is measured on mount, when its text or the saving state changes, and on every resize.
-  // The full text is always in it, so the label can come back to it. With no figure the label is the short
-  // word already: nothing is drawn over it.
+  // The full text is always in it, so the label can come back to it. A label with no figure is never
+  // shortened: nothing is drawn over it.
   const hasFigure = total !== null
   useLayoutEffect(() => {
     const element = labelRef.current
@@ -302,11 +306,12 @@ export default function CollectSheet({
 
   function collect(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    // No figure to stand behind: nothing is validated, set or sent, and focus stays where it is.
-    if (!view.canSend || collectState.kind !== 'ready') return
-    if (pricing.kind !== 'priced' || pricing.complete === null) return
+    // No total to stand behind: nothing is validated, set or sent, and focus stays where it is. The button
+    // is only `aria-disabled` then, so a tap and Enter in a field still submit the form.
+    if (collectState.kind !== 'ready') return
     if (savingRef.current) return
-    const { totals } = collectState.sale
+    const { complete } = collectState
+    const { totals } = complete.sale
     const chosen = collectableChoice(effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds))
     // A method the server refused as no longer available counts as no method, whether or not the list was read again.
     const effective =
@@ -331,7 +336,7 @@ export default function CollectSheet({
       shippingCharged: totals.shippingCharged,
       note: state.note,
       payment: paymentChoiceOf(pay.payState, pay.method, totals.total),
-      lines: bodyLinesOf(pricing.complete.lines),
+      lines: bodyLinesOf(complete.lines),
       saveKey: state.saveKey,
     })
     savingRef.current = true
@@ -426,7 +431,7 @@ export default function CollectSheet({
           <span>{SALES_TEXT.totalLabel}</span>{' '}
           {total !== null ? (
             <span className="cifra-n cobro__importe">{money.money(total)}</span>
-          ) : view.figure.kind === 'loading' ? (
+          ) : waiting ? (
             <Loading compacto />
           ) : null}
         </div>
@@ -504,7 +509,8 @@ export default function CollectSheet({
             textOnly="submit"
             type="submit"
             disabled={methodOptions.selector.loading && online && total !== null && total > 0}
-            ariaBusy={saving}
+            ariaBusy={saving || waiting}
+            ariaDisabled={!saving && collectState.kind !== 'ready' ? true : undefined}
             ariaLabel={saving ? undefined : label}
           >
             {saving ? (

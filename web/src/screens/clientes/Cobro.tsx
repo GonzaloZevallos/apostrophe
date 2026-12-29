@@ -33,6 +33,7 @@ import {
   previewPayment,
   recordPayment,
 } from '../../api/payments'
+import { reportUnexpected } from '../../errorReports/report'
 import Boton from '../../components/Boton'
 import { SheetActions } from '../../components/Sheet'
 import { useViewport } from '../../shell/useViewport'
@@ -227,6 +228,7 @@ export default function Cobro({
       )
       onDone(recorded.payment.id)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isPaymentGone(caught.code)) {
         onGone()
       } else if (caught instanceof ApiError) {
