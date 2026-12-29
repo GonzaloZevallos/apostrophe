@@ -224,7 +224,7 @@ _Avoid_: grams sold, total sold
 ## Telegram
 
 **Catalog**:
-El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
+El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, y, como lo último de su bloque, su Product description cuando hay una, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
 _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
@@ -271,7 +271,7 @@ Una Stock entry que registra la diferencia entre un conteo físico y el Stock qu
 _Avoid_: correction, recount, shrinkage, write-off
 
 **Catalog attributes**:
-Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share y su Aroma. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product. _In the app_: In the catalog.
+Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que todavía no se puede editar en ningún lado. _In the app_: In the catalog.
 _Avoid_: catalog settings, metadata, tags
 
 **Indica share**:
@@ -810,7 +810,7 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes y no reemplaza al Aroma; se nombra siempre con las dos palabras. Por ahora solo se guarda y sale en el Business export: ninguna ruta ni pantalla la acepta, ninguna lectura la devuelve y el Catalog no la muestra (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta y ninguna lectura la devuelve como campo, aunque sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
 _Avoid_: Aroma, Note, detail, "description" a secas
 
 **Sliding row**:
