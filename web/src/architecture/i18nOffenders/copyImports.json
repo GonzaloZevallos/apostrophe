@@ -14,7 +14,6 @@
   {"file":"src/screens/EntriesList.tsx","imports":["pinnedCatalog.ts","stock.ts"],"issue":352},
   {"file":"src/screens/ForgotSheet.tsx","imports":["auth.ts"],"issue":350},
   {"file":"src/screens/Gastos.tsx","imports":["expenses.ts"],"issue":351},
-  {"file":"src/screens/Inicio.tsx","imports":["inicio.ts"],"issue":350},
   {"file":"src/screens/Invitacion.tsx","imports":["auth.ts"],"issue":350},
   {"file":"src/screens/Invitacion.tsx","imports":["settings.ts"],"issue":353},
   {"file":"src/screens/PinPublish.tsx","imports":["pinnedCatalog.ts"],"issue":352},
