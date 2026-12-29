@@ -204,6 +204,16 @@ function changed(matches: (rule: Rule) => boolean, change: (declarations: Declar
 
 const withRule = (rule: string) => `${css}\n${rule}`
 
+const smoothForEveryone = () =>
+  write(parse(css).map((rule) => (rule.condition === MOTION ? { ...rule, condition: '' } : rule)))
+
+const importantOnTheStrip = () =>
+  changed(
+    (rule) => rule.selector === STRIP,
+    (declarations) =>
+      declarations.map((candidate) => (candidate.property === 'flex' ? { ...candidate, important: true } : candidate)),
+  )
+
 describe('SlidingRow CSS', () => {
   test('the shipped stylesheet declares the geometry and breaks no ban', () => {
     expect(problems(css)).toEqual([])
@@ -226,47 +236,65 @@ describe('SlidingRow CSS', () => {
   })
 
   test.each([
-    ['a gap on the row', `${ROW} { gap: 8px }`, `${ROW}: gap moves the resting point`],
-    ['a column gap on the row', `${ROW} { column-gap: 8px }`, `${ROW}: column-gap moves the resting point`],
-    ['inline padding on the row', `${ROW} { padding-inline: 8px }`, `${ROW}: padding-inline moves the resting point`],
-    ['a padding shorthand', `${ROW} { padding: 0 8px }`, `${ROW}: padding moves the resting point`],
-    ['start padding', `${ROW} { padding-inline-start: 8px }`, `${ROW}: padding-inline-start moves the resting point`],
-    ['end padding', `${ROW} { padding-inline-end: 8px }`, `${ROW}: padding-inline-end moves the resting point`],
-    ['left padding', `${ROW} { padding-left: 8px }`, `${ROW}: padding-left moves the resting point`],
-    ['right padding', `${ROW} { padding-right: 0 }`, `${ROW}: padding-right moves the resting point`],
-    ['scroll padding on the row', `${ROW} { scroll-padding: 8px }`, `${ROW}: scroll-padding moves the resting point`],
+    ['a gap on the row', () => withRule(`${ROW} { gap: 8px }`), `${ROW}: gap moves the resting point`],
+    [
+      'a column gap on the row',
+      () => withRule(`${ROW} { column-gap: 8px }`),
+      `${ROW}: column-gap moves the resting point`,
+    ],
+    [
+      'inline padding on the row',
+      () => withRule(`${ROW} { padding-inline: 8px }`),
+      `${ROW}: padding-inline moves the resting point`,
+    ],
+    ['a padding shorthand', () => withRule(`${ROW} { padding: 0 8px }`), `${ROW}: padding moves the resting point`],
+    [
+      'start padding',
+      () => withRule(`${ROW} { padding-inline-start: 8px }`),
+      `${ROW}: padding-inline-start moves the resting point`,
+    ],
+    [
+      'end padding',
+      () => withRule(`${ROW} { padding-inline-end: 8px }`),
+      `${ROW}: padding-inline-end moves the resting point`,
+    ],
+    ['left padding', () => withRule(`${ROW} { padding-left: 8px }`), `${ROW}: padding-left moves the resting point`],
+    ['right padding', () => withRule(`${ROW} { padding-right: 0 }`), `${ROW}: padding-right moves the resting point`],
+    [
+      'scroll padding on the row',
+      () => withRule(`${ROW} { scroll-padding: 8px }`),
+      `${ROW}: scroll-padding moves the resting point`,
+    ],
     [
       'a scroll padding longhand',
-      `${ROW} { scroll-padding-inline-start: 8px }`,
+      () => withRule(`${ROW} { scroll-padding-inline-start: 8px }`),
       `${ROW}: scroll-padding-inline-start moves the resting point`,
     ],
-    ['a gap under an ancestor', `.lista ${ROW}:hover { gap: 8px }`, `.lista ${ROW}:hover: gap moves the resting point`],
-    ['a gap on a nested row', `.lista { > ${ROW} { gap: 8px } }`, `.lista > ${ROW}: gap moves the resting point`],
-    ['a gap through :is()', `.lista :is(${ROW}) { gap: 8px }`, `.lista :is(${ROW}): gap moves the resting point`],
+    [
+      'a gap under an ancestor',
+      () => withRule(`.lista ${ROW}:hover { gap: 8px }`),
+      `.lista ${ROW}:hover: gap moves the resting point`,
+    ],
+    [
+      'a gap on a nested row',
+      () => withRule(`.lista { > ${ROW} { gap: 8px } }`),
+      `.lista > ${ROW}: gap moves the resting point`,
+    ],
+    [
+      'a gap through :is()',
+      () => withRule(`.lista :is(${ROW}) { gap: 8px }`),
+      `.lista :is(${ROW}): gap moves the resting point`,
+    ],
     [
       'padding inside an at-rule',
-      `@media (min-width: 600px) { ${ROW} { padding-right: 8px } }`,
+      () => withRule(`@media (min-width: 600px) { ${ROW} { padding-right: 8px } }`),
       `@media (min-width: 600px) ${ROW}: padding-right moves the resting point`,
     ],
-    ['a hex colour', `${STRIP} { background: #ffffff }`, 'uses the hex colour #ffffff'],
-  ])('refuses %s', (_name, rule, problem) => {
-    expect(problems(withRule(rule))).toEqual([problem])
-  })
-
-  test('refuses smooth scrolling moved out of its media query', () => {
-    const source = write(parse(css).map((rule) => (rule.condition === MOTION ? { ...rule, condition: '' } : rule)))
-
-    expect(problems(source)).toEqual([`${ROW}: scrolls smoothly outside ${MOTION}`])
-  })
-
-  test('refuses !important on a listed declaration', () => {
-    const source = changed(
-      (rule) => rule.selector === STRIP,
-      (declarations) =>
-        declarations.map((candidate) => (candidate.property === 'flex' ? { ...candidate, important: true } : candidate)),
-    )
-
-    expect(problems(source)).toEqual(['uses !important'])
+    ['a hex colour', () => withRule(`${STRIP} { background: #ffffff }`), 'uses the hex colour #ffffff'],
+    ['smooth scrolling moved out of its media query', smoothForEveryone, `${ROW}: scrolls smoothly outside ${MOTION}`],
+    ['!important on a listed declaration', importantOnTheStrip, 'uses !important'],
+  ])('refuses %s', (_name, fault, problem) => {
+    expect(problems(fault())).toEqual([problem])
   })
 
   test.each([
