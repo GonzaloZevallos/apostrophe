@@ -536,10 +536,12 @@ test('a lift never closes a row opened after its press', () => {
   expect(beto.scrollLeft).toBe(160)
 })
 
+/** The types of one set of `document` listeners, in alphabetical order. */
+const types = ['click', 'focusin', 'focusout', 'keydown', 'pointercancel', 'pointerdown', 'pointerup', 'scroll']
+
 test('however many rows are mounted there is at most one set of document listeners, and none when idle', () => {
   const added = vi.spyOn(document, 'addEventListener')
   const removed = vi.spyOn(document, 'removeEventListener')
-  const types = ['click', 'focusin', 'focusout', 'keydown', 'pointercancel', 'pointerdown', 'pointerup', 'scroll']
   /** By type, how many listeners are on `document` since the rows were mounted. */
   const live = () =>
     types.map(
@@ -1226,7 +1228,7 @@ test('a press on an action with no row open puts the listeners on, and its click
   removed.mockClear()
 
   press(remind)
-  expect(added.mock.calls.map(([type]) => type)).toContain('click')
+  expect(added.mock.calls.map(([type]) => type).sort()).toEqual(types)
   expect(removed).not.toHaveBeenCalled()
 
   click(remind)
@@ -1250,6 +1252,11 @@ test.each([
 
   expect(removed.mock.calls.length).toBeGreaterThanOrEqual(added.mock.calls.length)
   expect(added.mock.calls.length).toBeGreaterThan(0)
+  // Nor does the row still hear its own actions.
+  const writes = writesTo(view.ana)
+  fireEvent.focusIn(view.remind)
+  fireEvent.focusOut(view.remind, { relatedTarget: document.body })
+  expect(writes).toEqual([])
   added.mockRestore()
   removed.mockRestore()
 })

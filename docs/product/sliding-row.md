@@ -66,7 +66,7 @@ Quien usa un teclado o un lector de pantalla llega a todas las acciones sin desl
 - Si la página se mueve mientras una acción tiene el foco, la fila no se cierra. Después de un toque o de un click del mouse, el foco ya no la sostiene y mover la página la cierra.
 - Un diálogo que toma el foco cuenta como una salida: la fila se cierra detrás y los controles del diálogo funcionan. Si el diálogo devuelve el foco a la acción, la fila se vuelve a abrir.
 - Pasar a otra app o a otra ventana y volver no cuenta como una salida del foco.
-- Si la acción que tiene el foco se reemplaza por otra, el reemplazo no cierra la fila por sí mismo. La cierra el siguiente movimiento de la página, o que el foco llegue a un lugar fuera de sus acciones.
+- Si la acción que tiene el foco se reemplaza por otra, o se deshabilita y pierde el foco, eso no cierra la fila por sí mismo. La cierra el siguiente movimiento de la página, o que el foco llegue a un lugar fuera de sus acciones.
 - El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila.
 
 Límites aceptados:
@@ -117,7 +117,7 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 ## Cómo se mide
 
-Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite y cada regla de "Uso sin el gesto", incluidas las dos reglas de contorno de foco en la hoja de estilos. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
+Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
 Los criterios de éxito para quien vende se comprueban cuando una pantalla monte la fila, en un navegador, y los del toque y el lector de pantalla en un celular:
 
