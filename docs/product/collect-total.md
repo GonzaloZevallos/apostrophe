@@ -75,7 +75,17 @@ Cada fila supone que no hay otro problema conocido; si lo hay, es fix. "Products
 - En el teléfono, cerrar Collect con un Shipping charged rechazado deja la venta sin campo de envío y sin Collect, y solo se puede descartar. Hay que corregir el envío antes de Close. En la computadora se corrige en el New sale register.
 - Un Product que ya no está se explica con la misma oración que una línea sin precio en la fecha.
 - Si el total llega antes que la lista de Payment methods, Collect queda deshabilitado (`disabled`) hasta que la lista llegue, y el navegador puede sacarle el foco. No se pierde nada de lo tipeado ni se manda nada.
-- Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea. El dibujo `NuevaVentaCobrar` no se comparó con el aviso de cantidad ni con varios avisos a la vez; cualquier diferencia visible la decide el dueño.
+- Waiting y fix no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea. Las diferencias visibles con el dibujo `NuevaVentaCobrar` en el aviso de cantidad o en varios avisos a la vez las decide el dueño.
+
+## Mirada en la app
+
+**2026-12-28**, el agente Developer que integró GH-2214 (no el dueño) miró capturas de la Collect Sheet construida, en Chromium, en claro y en oscuro:
+
+- A 320×568 con cuatro avisos (cantidad y sin precio) y un nombre de Product de 60 caracteres sin espacios: el nombre se parte en varias líneas sin cortarse, y la última fila se desplaza entera hasta quedar arriba de Collect.
+- A 320×568 y a 1280×900, con dos avisos de falta de precio: la recuperación después de una lectura fallida de los Products (de "Getting total…" a los avisos al volver a elegir la fecha, y de ahí al total). En la computadora la Sheet es más alta que la pantalla y se desplaza.
+- A 320×568, con el campo Date enfocado y desplazado por debajo de Collect, el borde de foco asoma unos píxeles a los costados del botón. Es el pie fijo compartido de las Sheets, no de los avisos, y no se cambió acá.
+
+`web/e2e/collectStates.spec.ts` comprueba el primer punto en cada corrida.
 
 ## Fuera de esta capacidad
 
@@ -96,4 +106,4 @@ Se comprueban con los tests del Gate; no hay medición de uso en la app. La vara
 6. Problemas que ya se pueden juzgar y se ven como waiting porque los Pricing settings, el Stock, las sugerencias o el Customer type están pendientes o fallaron: 0.
 7. Estados fix por una línea sin precio o un Product que ya no está, juzgados con la lista de la fecha anterior: 0.
 
-Los tests de componente comprueban los estados, los toques, el foco y los pedidos. Los avisos y cada fila de la tabla de casos se comprueban en las funciones puras (`readLinesOf`, `lineProblemsOf`, `collectStateOf`), en `useNewSalePricing` y en la Sheet dibujada. `web/e2e/collectStates.spec.ts` mide en un navegador, a 390 y a 1280 px de ancho, el tamaño del botón y su lugar en las acciones en los tres estados y el contraste de waiting en los dos temas. La posición en la pantalla la compara solo en el teléfono, de ready a waiting y de vuelta a ready; en fix la mide el test de [collect-button.md](collect-button.md).
+Los tests de componente comprueban los estados, los toques, el foco y los pedidos. Los avisos y cada fila de la tabla de casos se comprueban en las funciones puras (`readLinesOf`, `lineProblemsOf`, `collectStateOf`), en `useNewSalePricing` y en la Sheet dibujada. `web/e2e/collectStates.spec.ts` mide en un navegador, a 390 y a 1280 px de ancho, el tamaño del botón y su lugar en las acciones en los tres estados y el contraste de waiting en los dos temas. La posición en la pantalla la compara solo en el teléfono, de ready a waiting y de vuelta a ready; en fix la mide el test de [collect-button.md](collect-button.md). A 320 px comprueba además que varios avisos, con un nombre largo sin espacios, no se corten y que la última fila quede arriba de Collect.

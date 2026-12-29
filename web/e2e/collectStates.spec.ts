@@ -1,7 +1,8 @@
 /**
  * Collect's three states in a real browser (`docs/product/collect-total.md`): the button keeps its size and
- * place while it goes from ready to waiting and back and on to fix, and the unavailable look stays readable
- * in both themes. jsdom sees no layout and no colour; what is sent is the component tests'.
+ * place while it goes from ready to waiting and back and on to fix, the unavailable look stays readable
+ * in both themes, and on the narrowest phone several warnings stacked under Total are whole and leave the
+ * form's last row reachable. jsdom sees no layout and no colour; what is sent is the component tests'.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -14,6 +15,7 @@ import {
   collectSubmit,
   expectNewSaleOpen,
   fillSaleLine,
+  howTheyPayField,
   isComputerLayout,
   openCollect,
   setSaleDate,
@@ -147,3 +149,103 @@ for (const viewport of VIEWPORTS) {
     })
   })
 }
+
+/** Sixty characters, the longest name a Product takes, with no space to wrap at. */
+const LONG_NAME = 'Crisantemo'.repeat(6)
+
+async function register(page: Page, name: string, pricedFrom: string): Promise<number> {
+  const registered = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
+  expect(registered.ok(), await registered.text()).toBe(true)
+  const product: { id: number } = await registered.json()
+  const priced = await page.request.post(`/api/products/${product.id}/prices`, {
+    headers: FRONT_HEADER,
+    data: { effective_from: pricedFrom, list_price: 1000 },
+  })
+  expect(priced.ok(), await priced.text()).toBe(true)
+  return product.id
+}
+
+/** The warnings with text cut: a line of it past its own box or past the screen. */
+async function cutWarnings(warnings: Locator): Promise<string[]> {
+  return warnings.evaluateAll((boxes) =>
+    boxes.flatMap((box) => {
+      const own = box.getBoundingClientRect()
+      const right = Math.min(own.right, window.innerWidth)
+      const range = document.createRange()
+      range.selectNodeContents(box)
+      const past = Array.from(range.getClientRects()).some((line) => line.left < own.left - 0.5 || line.right > right + 0.5)
+      return past || box.scrollWidth > box.clientWidth ? [box.textContent ?? ''] : []
+    }),
+  )
+}
+
+/** Whether `row`, scrolled to as far as it goes, is whole above `button` with nothing painted over its ends. */
+async function isReachableAbove(row: Locator, button: Locator): Promise<boolean> {
+  await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  const limit = (await boxOf(button)).y
+  return row.evaluate((element, top) => {
+    const { left, right, top: from, bottom, width } = element.getBoundingClientRect()
+    const shows = (y: number): boolean => element.contains(document.elementFromPoint(left + Math.min(width, right - left) / 2, y))
+    return from >= 0 && bottom <= top && shows(from + 1) && shows(bottom - 1)
+  }, limit)
+}
+
+test.describe('several warnings on the narrowest phone', () => {
+  test.use({ viewport: { width: 320, height: 568 } })
+
+  test('each is whole, a name with no spaces included, and the last row scrolls above Collect', async ({ page }) => {
+    await signUpNewBusiness(page)
+    const today = await businessToday(page)
+    const past = daysBefore(today, 2)
+    await register(page, LONG_NAME, today)
+    const rosa = await register(page, 'Rosa', today)
+    const dalia = await register(page, 'Dalia', daysBefore(today, 30))
+    await page.goto(SALE_NEW)
+    await expectNewSaleOpen(page)
+    await fillSaleLine(page, 1, { variety: LONG_NAME, grams: '2' })
+    await fillSaleLine(page, 2, { variety: 'Rosa', grams: '1.5' })
+    await fillSaleLine(page, 3, { variety: 'Dalia', grams: '2' })
+    await openCollect(page)
+
+    // Changed elsewhere while Collect is up, and read with the new date's Products: Rosa no longer takes
+    // decimals and Dalia is archived.
+    const whole = await page.request.patch(`/api/products/${rosa}`, { headers: FRONT_HEADER, data: { name: 'Rosa', unit: 'unit' } })
+    expect(whole.ok(), await whole.text()).toBe(true)
+    const archived = await page.request.post(`/api/products/${dalia}/archive`, { headers: FRONT_HEADER })
+    expect(archived.ok(), await archived.text()).toBe(true)
+    await setSaleDate(page, past)
+    await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
+
+    const list = collectDialog(page).getByRole('status').first()
+    const warnings = list.locator(':scope > *')
+    const onDate = `has no price on ${past.slice(8, 10)}/${past.slice(5, 7)}`
+    await expect(warnings).toHaveText([
+      `${LONG_NAME} ${onDate}`,
+      'Rosa: Units take whole numbers only.',
+      `Rosa ${onDate}`,
+      `Dalia ${onDate}`,
+    ])
+    const button = collectSubmit(page)
+    await expect(button).toHaveAccessibleName('Collect')
+
+    for (const theme of ['claro', 'oscuro']) {
+      await page.evaluate((value) => document.documentElement.setAttribute('data-tema', value), theme)
+      expect(await cutWarnings(warnings), theme).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), theme).toBeLessThanOrEqual(320)
+      for (const row of await warnings.all()) expect(await isReachableAbove(row, button), theme).toBe(true)
+      const lastRow = collectDialog(page).getByText("Type what they hand over to see the change. It isn't saved.")
+      expect(await isReachableAbove(lastRow, button), `last row, ${theme}`).toBe(true)
+      expect(await isReachableAbove(howTheyPayField(page), button), `How they pay, ${theme}`).toBe(true)
+    }
+
+    // Both measures can fail: a name kept on one line is cut, and a row pushed under Collect is not reachable.
+    await warnings.first().evaluate((element) => ((element as HTMLElement).style.whiteSpace = 'nowrap'))
+    expect(await cutWarnings(warnings)).toHaveLength(1)
+    await warnings.last().evaluate((element) => {
+      const row = element as HTMLElement
+      row.style.position = 'fixed'
+      row.style.bottom = '0'
+    })
+    expect(await isReachableAbove(warnings.last(), button)).toBe(false)
+  })
+})
