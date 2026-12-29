@@ -164,7 +164,9 @@ async function editOnThePhone(page: Page): Promise<void> {
   await preview.click()
   await copy.click()
   await expect.poll(copied).toBe(EXPECTED_PLAIN_TEXT)
+  await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared.splice(0))
   await preview.click()
+  await expect(field).toBeFocused()
   await share.click()
   await expect.poll(lastShared).toBe(EXPECTED_PLAIN_TEXT)
 

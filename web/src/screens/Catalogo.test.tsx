@@ -1,9 +1,10 @@
 /**
  * `Catalogo` at the screen seam (plan, "Front"): the preview built only from
- * `telegramPreview(text)`, Compartir and Copiar gated on the open's fetch and handed
- * the API's text without its paired `**`, "What does not go out and why" told by one word per variety, the
- * links out. It edits no product attribute (that is the variety's own page). The API is faked at `fetch`, never
- * mocked deeper (CODING_STANDARDS §10).
+ * `telegramPreview(text)`, "What does not go out and why" told by one word per variety, the
+ * links out, and the one-off edit (`edited-message.md`). Unedited, Share and Copy hand out the
+ * API's text without its paired `**` and wait for the open's fetch; edited, they hand out the
+ * draft exactly. It edits no product attribute (that is the variety's own page). The API is faked
+ * at `fetch`, never mocked deeper (CODING_STANDARDS §10).
  */
 
 import { CATALOG as CATALOG_PATH, SETTINGS_CATALOG_MESSAGE, VARIETIES, VARIETY } from '../routes'
@@ -65,7 +66,7 @@ function Provide() {
 function renderCatalogo(
   fetchMock: ReturnType<typeof vi.fn>,
   queryClient: QueryClient = new QueryClient(),
-): QueryClient & { unmount: () => void } {
+): QueryClient & { unmount: () => void; router: ReturnType<typeof createMemoryRouter> } {
   vi.stubGlobal('fetch', fetchMock)
   const router = createMemoryRouter(
     [
@@ -86,7 +87,7 @@ function renderCatalogo(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return Object.assign(queryClient, { unmount })
+  return Object.assign(queryClient, { unmount, router })
 }
 
 afterEach(() => {
@@ -637,9 +638,9 @@ function renderEditable(queryClient = new QueryClient({ defaultOptions: { querie
     void init
     return url === '/catalog' ? server.catalog() : Promise.resolve(defaultResponse(url))
   })
-  renderCatalogo(fetchMock, queryClient)
+  const { router } = renderCatalogo(fetchMock, queryClient)
   const catalogReads = () => fetchMock.mock.calls.filter(([url]) => url === '/catalog').length
-  return { server, fetchMock, queryClient, catalogReads }
+  return { server, fetchMock, queryClient, catalogReads, router }
 }
 
 async function edit(text: string): Promise<void> {
@@ -664,7 +665,7 @@ const EDITED = 'Hola Ana\n**2x1** hoy'
 test('an edit goes out exactly, by Copy and by Share, and stays; editing writes nothing', async () => {
   const stored = vi.spyOn(Storage.prototype, 'setItem')
   const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((method) => vi.spyOn(globalThis.console, method))
-  const { fetchMock } = renderEditable()
+  const { fetchMock, router } = renderEditable()
   await edit(EDITED)
 
   await userEvent.click(shareButton())
@@ -676,7 +677,9 @@ test('an edit goes out exactly, by Copy and by Share, and stays; editing writes 
   expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([])
   expect(fetchMock.mock.calls.some(([url, init]) => `${url}${String(init?.body ?? '')}`.includes('2x1'))).toBe(false)
   expect(stored).not.toHaveBeenCalled()
+  // The memory router never writes `window.history`: a direct write shows there, a navigation's state in the router.
   expect(window.history.state).toBeNull()
+  expect(router.state.location.state).toBeNull()
   for (const spy of spies) expect(spy).not.toHaveBeenCalled()
   vi.restoreAllMocks()
 })
@@ -762,7 +765,7 @@ test.each([
 })
 
 test('text typed while Back reads again is kept, and can be sent at once', async () => {
-  const { server } = renderEditable()
+  const { server, queryClient } = renderEditable()
   await edit(EDITED)
   const read = deferred<Response>()
   server.catalog = () => read.promise
@@ -771,9 +774,14 @@ test('text typed while Back reads again is kept, and can be sent at once', async
   expect(copy()).toBeDisabled()
   await edit('otra cosa')
   expect(copy()).toBeEnabled()
-  read.resolve(jsonResponse(200, { ...CATALOG, text: 'texto nuevo' }))
+  await act(async () => {
+    read.resolve(jsonResponse(200, { ...CATALOG, text: 'texto nuevo' }))
+    await vi.waitFor(() => expect(queryClient.getQueryData(['catalog'])).toMatchObject({ text: 'texto nuevo' }))
+    // TanStack tells its observers on the next macrotask.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 
-  await waitFor(() => expect(field()).toHaveValue('otra cosa'))
+  expect(field()).toHaveValue('otra cosa')
 })
 
 test.each([
