@@ -230,5 +230,11 @@ CASES = [
         [entry("A", list_price=1000)],
         f"{HEADER}\n\nA\n$1.000 x g",
     ),
-    SpanishCase("a blank header and footer", "", "", [entry("A", list_price=1000)], "A\n$1.000 x g"),
+    SpanishCase(
+        "a blank header and footer",
+        "",
+        "",
+        [entry("A", list_price=1000)],
+        "A\n$1.000 x g",
+    ),
 ]
