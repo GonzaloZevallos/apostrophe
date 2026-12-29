@@ -32,6 +32,8 @@ export const PLACEHOLDERS: Record<string, keyof typeof SAMPLES> = {
   previousBulkStep: 'count',
   product: 'name',
   quantity: 'quantity',
+  step: 'count',
+  steps: 'count',
   toDate: 'date',
   total: 'amount',
   unitAbbr: 'name',

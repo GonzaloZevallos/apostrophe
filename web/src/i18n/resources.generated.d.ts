@@ -8,6 +8,7 @@ export type Resources = {
   "customers": typeof import('../copy/locales/en/customers.json')
   "emptyStates": typeof import('../copy/locales/en/emptyStates.json')
   "expenses": typeof import('../copy/locales/en/expenses.json')
+  "onboarding": typeof import('../copy/locales/en/onboarding.json')
   "paymentMethods": typeof import('../copy/locales/en/paymentMethods.json')
   "payments": typeof import('../copy/locales/en/payments.json')
   "products": typeof import('../copy/locales/en/products.json')
