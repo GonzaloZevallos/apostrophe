@@ -58,36 +58,37 @@ def spanish_blocks(
         if entry.attributes.indica_share is not None
     ]
     groups = (
-        (words.sativa_heading, [(entry, percent) for entry, percent in shared if percent < 50]),
-        (words.hybrid_heading, [(entry, percent) for entry, percent in shared if percent == 50]),
-        (words.indica_heading, [(entry, percent) for entry, percent in shared if percent > 50]),
+        (words.sativa_heading, [entry for entry, percent in shared if percent < 50]),
+        (words.hybrid_heading, [entry for entry, percent in shared if percent == 50]),
+        (words.indica_heading, [entry for entry, percent in shared if percent > 50]),
     )
     blocks: list[str] = []
     for heading, group in groups:
         if group:
             blocks.append(heading)
-            blocks.extend(
-                _block(words, money, entry, f"{entry.name} {_larger_share(percent)}")
-                for entry, percent in group
-            )
+            blocks.extend(spanish_block(words, money, entry) for entry in group)
     blocks.extend(
-        _block(words, money, entry, entry.name.upper())
+        spanish_block(words, money, entry)
         for entry in entries
         if entry.attributes.indica_share is None
     )
     return blocks
 
 
+def spanish_block(words: SpanishWords, money: MoneyFormat, entry: CatalogEntry) -> str:
+    """One Product's block, with no group heading: the name with the larger share, or in
+    capitals without an Indica share, and the price line."""
+    share = entry.attributes.indica_share
+    title = entry.name.upper() if share is None else f"{entry.name} {_larger_share(share.percent)}"
+    emoji = entry.attributes.emoji
+    name_line = title if emoji is None else f"{emoji.value} {title}"
+    return f"{name_line}\n{_price_line(words, money, entry)}"
+
+
 def _larger_share(indica_percent: int) -> str:
     if indica_percent == 50:
         return "(50/50)"
     return f"({max(indica_percent, 100 - indica_percent)}%)"
-
-
-def _block(words: SpanishWords, money: MoneyFormat, entry: CatalogEntry, title: str) -> str:
-    emoji = entry.attributes.emoji
-    name_line = title if emoji is None else f"{emoji.value} {title}"
-    return f"{name_line}\n{_price_line(words, money, entry)}"
 
 
 def _price_line(words: SpanishWords, money: MoneyFormat, entry: CatalogEntry) -> str:

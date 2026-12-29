@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from app.catalog.domain.text import _quantity, catalog_text, pinned_catalog_text
+from app.catalog.domain.text import (
+    CatalogEntry,
+    _quantity,
+    catalog_entry_text,
+    catalog_text,
+    pinned_catalog_text,
+)
 from app.catalog.domain.words import CatalogWords
 from app.shared.money import MoneyFormat
 from app.shared.quantity import Quantity
@@ -191,3 +197,51 @@ def test_the_catalog_spells_the_shared_rows_as_the_screens_do(row: dict[str, obj
     hundredths = int(str(row["hundredths"]))
 
     assert _quantity(Quantity(hundredths), unit, UNIT_WORDS) == row["text"]
+
+
+def _block_in_the_catalog_without_the_apps_marks(one: CatalogEntry) -> str:
+    """The same Product's block of `catalog_text`, with only the app's own marks around the
+    name taken out."""
+    block = catalog_text(ENGLISH_WORDS, DOLLARS, "", "", [one])
+    assert block is not None
+    return block.replace(f"**{one.name}**", one.name, 1)
+
+
+@pytest.mark.parametrize(
+    ("one", "expected"),
+    [
+        (
+            entry(
+                "A",
+                emoji="\U0001f352",
+                indica_share=60,
+                aroma="x",
+                list_price=11000,
+                bulk_price=9000,
+                bulk_minimum="2.5",
+            ),
+            "\U0001f352 A\n• 60% indica / 40% sativa\n• Aroma/flavor: x\n"
+            "• Price: $11.000/g\n• From 2,5 g: $9.000/g",
+        ),
+        (entry("A", list_price=11000), "A\n• Price: $11.000/g"),
+        (
+            entry("A", list_price=11000, bulk_price=9000, bulk_minimum="10"),
+            "A\n• Price: $11.000/g\n• From 10 g: $9.000/g",
+        ),
+        (entry("A*B", list_price=1000), "A*B\n• Price: $1.000/g"),
+        (
+            entry("**A**", emoji="\U0001f352", list_price=1000),
+            "\U0001f352 **A**\n• Price: $1.000/g",
+        ),
+        (
+            entry("A", aroma="**sweet**", list_price=1000),
+            "A\n• Aroma/flavor: **sweet**\n• Price: $1.000/g",
+        ),
+    ],
+    ids=["every attribute", "none", "bulk price", "one mark", "typed bold", "aroma with marks"],
+)
+def test_one_entry_is_its_catalog_block_without_the_apps_marks(
+    one: CatalogEntry, expected: str
+) -> None:
+    assert catalog_entry_text(ENGLISH_WORDS, DOLLARS, one) == expected
+    assert _block_in_the_catalog_without_the_apps_marks(one) == expected

@@ -1,0 +1,8 @@
+{
+  "maxPhotoSidePx": 1600,
+  "maxThumbnailSidePx": 256,
+  "maxThumbnailBytes": 15360,
+  "maxTotalBytes": 307200,
+  "maxPhotosPerBusiness": 65,
+  "maxRequestBodyBytes": 460800
+}

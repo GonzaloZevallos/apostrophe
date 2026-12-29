@@ -20,7 +20,13 @@ from app.catalog.application.ports import (
 )
 from app.catalog.domain.attributes import CatalogAttributes
 from app.catalog.domain.header_footer import CatalogLanguageChoice
-from app.catalog.domain.product import CatalogPrice, CatalogState, catalog_state
+from app.catalog.domain.product import (
+    CatalogPrice,
+    CatalogProduct,
+    CatalogState,
+    StockStatus,
+    catalog_state,
+)
 from app.catalog.domain.text import CatalogEntry, catalog_text, pinned_catalog_text
 
 
@@ -44,6 +50,27 @@ class CatalogView:
     varieties: list[CatalogVarietyView]
 
 
+def qualify_product(
+    product: CatalogProduct,
+    attributes: CatalogAttributes,
+    status: StockStatus,
+    is_bulk_pricing: bool,
+) -> tuple[CatalogState, CatalogEntry | None]:
+    """One Product's catalog state, and its entry when "in". The one rule the Catalog,
+    the pinned text and the single-Product text share."""
+    state = catalog_state(attributes, product.price, status)
+    if state != "in":
+        return state, None
+    assert product.price is not None, "a Product 'in' the catalog has a price"
+    entry = CatalogEntry(
+        name=product.name,
+        attributes=attributes,
+        price=_shown_price(product.price, is_bulk_pricing),
+        unit=product.unit,
+    )
+    return state, entry
+
+
 def _qualify(
     varieties: CatalogVarieties,
     stock: CatalogStock,
@@ -64,7 +91,7 @@ def _qualify(
     for variety in all_varieties:
         attributes = attributes_by_id.get(variety.id, CatalogAttributes.default())
         status = statuses.get(variety.id, "no_entries")
-        state = catalog_state(attributes, variety.price, status)
+        state, entry = qualify_product(variety, attributes, status, is_bulk_pricing)
         views.append(
             CatalogVarietyView(
                 id=variety.id,
@@ -78,16 +105,8 @@ def _qualify(
                 state=state,
             )
         )
-        if state == "in":
-            assert variety.price is not None, "a variety 'in' the catalog has a price"
-            entries.append(
-                CatalogEntry(
-                    name=variety.name,
-                    attributes=attributes,
-                    price=_shown_price(variety.price, is_bulk_pricing),
-                    unit=variety.unit,
-                )
-            )
+        if entry is not None:
+            entries.append(entry)
     return views, entries
 
 
