@@ -23,6 +23,8 @@ interface HostProps {
   previewRef?: Ref<HTMLButtonElement>
   /** The screen stops the editing on its own, as `Catalogo` does when a read brings no text. */
   closedByScreen?: boolean
+  /** The screen ignores the end of the editing, so the field stays on screen after a blur. */
+  keptOnBlur?: boolean
 }
 
 function Host({
@@ -33,6 +35,7 @@ function Host({
   disabled = false,
   previewRef,
   closedByScreen = false,
+  keptOnBlur = false,
 }: HostProps) {
   const [draft, setDraft] = useState(initialDraft)
   const [editing, setEditing] = useState(initialEditing)
@@ -44,7 +47,7 @@ function Host({
         plain={plain}
         draft={draft}
         editing={editing && !closedByScreen}
-        onEditingChange={setEditing}
+        onEditingChange={(next) => setEditing(keptOnBlur || next)}
         onChange={(next) => setDraft(next === plain ? null : next)}
         disabled={disabled}
         labelId="message-label"
@@ -358,10 +361,12 @@ describe('the tapped line comes to the middle of what the keyboard leaves', () =
     ['losing focus', () => act(() => field().blur())],
   ])('not after %s', (_case, leave) => {
     const { viewport, scroll } = phone()
-    render(<Host />)
+    // The field stays open, so only the typing or the blur itself can stop the watching.
+    render(<Host keptOnBlur />)
     tap()
 
     leave()
+    expect(field()).toBeInTheDocument()
     viewport.resizeTo(500)
 
     expect(scroll).not.toHaveBeenCalled()
