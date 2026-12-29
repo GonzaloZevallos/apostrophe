@@ -4,7 +4,9 @@ Pure functions over paths and text; the depcruise runs themselves go through the
 `RunTool` (see `scripts.docs.tools`). Every folder of `web/src` that holds a source file that
 is not excluded has its own file under `front-modules/`, plus `root.md` (the files directly
 in `src/`) and `overview.md` (the folder-level graph). The exclusion patterns live only in
-`web/scripts/docs/front-exclude.json`; this module reads that file and holds none of its own.
+`web/scripts/docs/front-exclude/`, one JSON string per file, and in the array
+`web/scripts/docs/front-exclude.json` while it exists; this module reads and validates both and
+holds none of its own.
 
 The resolver of relative imports follows the same rules as `scripts/affected.py` (`./` and
 `../` specifiers; the suffixes `""`, `.ts`, `.tsx` and `/index.ts`) without importing its
@@ -16,11 +18,12 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
 from scripts.docs.tools import ToolCall, depcruise_call
 
+PATTERNS_DIR = "web/scripts/docs/front-exclude"
 PATTERNS_FILE = "web/scripts/docs/front-exclude.json"
 SOURCE_SUFFIXES = (".ts", ".tsx")
 NO_MODULES = "No modules in this folder."
@@ -45,12 +48,97 @@ _TEST_LIBRARY = re.compile(
 _REGEX_SPECIAL = re.compile(r"([.^$*+?()\[\]{}|\\])")
 
 
-def load_patterns(repo_root: Path) -> list[str]:
-    """The exclusion regexes, read from `web/scripts/docs/front-exclude.json`."""
-    raw: object = json.loads((repo_root / PATTERNS_FILE).read_text(encoding="utf-8"))
+class FrontExcludeError(ValueError):
+    """An exclusion that cannot be read; the message starts with the repo-relative path."""
+
+
+def _look_up(question: Callable[[], bool], where: str) -> bool:
+    """A yes or no about a path, which raises itself under a folder that cannot be entered."""
+    try:
+        return question()
+    except OSError as error:
+        raise FrontExcludeError(f"{where}: cannot be read: {error}") from error
+
+
+def _read_json(path: Path, where: str) -> object:
+    try:
+        text = path.read_text(encoding="utf-8")
+        if not text:
+            raise FrontExcludeError(f"{where}: is empty")
+        loaded: object = json.loads(text)
+    except FrontExcludeError:
+        raise
+    except (OSError, ValueError, RecursionError) as error:
+        raise FrontExcludeError(f"{where}: cannot be read: {error}") from error
+    return loaded
+
+
+def _regex_problem(pattern: str) -> str | None:
+    """Why `pattern` is not a usable regex, or None."""
+    try:
+        re.compile(pattern)
+    except (re.error, OverflowError, RecursionError) as error:
+        return f"is not a regex: {error}"
+    return None
+
+
+def _entry_pattern(path: Path) -> str:
+    where = f"{PATTERNS_DIR}/{path.name}"
+    if not _look_up(path.is_file, where) or path.name.startswith(".") or path.suffix != ".json":
+        raise FrontExcludeError(f"{where}: is not a .json entry file")
+    pattern = _read_json(path, where)
+    if not isinstance(pattern, str) or not pattern.strip():
+        raise FrontExcludeError(f"{where}: must hold one JSON string that is not blank")
+    problem = _regex_problem(pattern)
+    if problem is not None:
+        raise FrontExcludeError(f"{where}: {problem}")
+    return pattern
+
+
+def _entry_patterns(repo_root: Path) -> list[str]:
+    directory = repo_root / PATTERNS_DIR
+    if not _look_up(directory.is_dir, PATTERNS_DIR):
+        raise FrontExcludeError(f"{PATTERNS_DIR}: the directory is missing")
+    try:
+        paths = sorted(directory.iterdir(), key=lambda path: path.name)
+    except OSError as error:
+        raise FrontExcludeError(f"{PATTERNS_DIR}: cannot be read: {error}") from error
+    if not paths:
+        raise FrontExcludeError(f"{PATTERNS_DIR}: the directory is empty")
+    return [_entry_pattern(path) for path in paths]
+
+
+def _array_patterns(repo_root: Path) -> list[str]:
+    path = repo_root / PATTERNS_FILE
+    if not _look_up(path.exists, PATTERNS_FILE):
+        return []
+    raw = _read_json(path, PATTERNS_FILE)
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
-        raise ValueError(f"{PATTERNS_FILE} must be a JSON list of strings")
-    return [str(item) for item in raw]
+        raise FrontExcludeError(f"{PATTERNS_FILE}: must be a JSON list of strings")
+    patterns = [str(item) for item in raw]
+    for pattern in patterns:
+        if not pattern.strip():
+            raise FrontExcludeError(f"{PATTERNS_FILE}: holds a blank string")
+        problem = _regex_problem(pattern)
+        if problem is not None:
+            raise FrontExcludeError(f"{PATTERNS_FILE}: {pattern!r} {problem}")
+    return patterns
+
+
+def load_patterns(repo_root: Path) -> list[str]:
+    """The exclusion regexes: the entries of `web/scripts/docs/front-exclude/` by file name,
+    then those of the array `web/scripts/docs/front-exclude.json` while it exists.
+
+    Raises `FrontExcludeError` on any entry or array it cannot use, and on a missing or empty
+    directory.
+    """
+    return _entry_patterns(repo_root) + _array_patterns(repo_root)
+
+
+def entry_name(pattern: str) -> str:
+    """The file name of the entry that holds `pattern` in `web/scripts/docs/front-exclude/`."""
+    slug = re.sub(r"[^A-Za-z0-9_]+", "-", pattern.removeprefix("^src/")).strip("-")
+    return f"{slug}.json"
 
 
 def excluded(path: str, patterns: Sequence[str]) -> bool:

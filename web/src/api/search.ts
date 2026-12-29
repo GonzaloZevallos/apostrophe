@@ -1,7 +1,7 @@
 /**
  * The Global search (`GET /api/search`, docs/product/search.md), over `api/client.ts` only.
  * Matches `app/search` field for field. Nothing calls it yet: the computer header's box that
- * does is the issue's Part 2, so `scripts/docs/front-exclude.json` lists it until then.
+ * does is the issue's Part 2, so `scripts/docs/front-exclude/` excludes it until then.
  *
  * `search(q)` sends `q` as typed, encoded once: the server trims, folds and answers three empty
  * groups to a short query, so the client never short-circuits it.
