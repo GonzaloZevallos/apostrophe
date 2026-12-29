@@ -39,6 +39,7 @@ import Loading from '../../components/Loading'
 import OpcionInterruptor from '../../components/OpcionInterruptor'
 import PinnedActions from '../../components/PinnedActions'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { GENERIC_REFUSAL_MESSAGE, PRICES_SAVED, SETTINGS_TEXT } from '../../copy/settings'
 import SettingsGroup from './SettingsGroup'
 import { COMMON_TEXT } from '../../copy/common'
@@ -100,6 +101,7 @@ function PricingForm({ initial }: { initial: PricingSettings }) {
       setVip(view.is_vip_customers)
       setSaved(true)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else if (caught instanceof ApiError) {
         setGenericError(

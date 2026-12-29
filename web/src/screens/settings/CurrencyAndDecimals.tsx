@@ -31,6 +31,7 @@ import PinnedActions from '../../components/PinnedActions'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import SinConexion from '../../components/SinConexion'
 import { useRevealRefusal } from '../../components/useRevealRefusal'
+import { reportUnexpected } from '../../errorReports/report'
 import { COMMON_TEXT } from '../../copy/common'
 import { SETTINGS_TEXT } from '../../copy/settings'
 import { moneyFormatter } from '../../format/money'
@@ -105,6 +106,7 @@ export default function CurrencyAndDecimals() {
       setDecimals(choiceOf(answered.decimals))
       setSaved(true)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && caught.code === SYMBOL_CODE && caught.fields['field'] === 'symbol') {
