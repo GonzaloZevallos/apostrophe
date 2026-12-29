@@ -95,7 +95,8 @@ def seed(db_path: Path, clock: MovableClock | None = None, money_scale: int = 0)
     (leaving, the newest) opened second, with one of everything the export holds:
     a customer, a variety, a price entry, a stock entry, a withdrawal under a reason the
     business added, a sale with a line and a
-    note, a payment, an expense category and expense, and catalog settings. One
+    note, a payment, an expense category and expense, and catalog settings, `spanish` as its
+    Catalog language among them (the staying business keeps `english`). One
     failed login for the leaving business's email leaves a `login_guard` row, so
     the clean slate can be checked afterwards. Everything is stamped by `clock`
     (a fresh one at `PINNED` when none is given). Returns both session tokens."""
@@ -193,7 +194,11 @@ def seed(db_path: Path, clock: MovableClock | None = None, money_scale: int = 0)
 
         header_footer = client.put(
             "/catalog/header-footer",
-            json={"header": CATALOG_HEADER, "footer": CATALOG_FOOTER},
+            json={
+                "header": CATALOG_HEADER,
+                "footer": CATALOG_FOOTER,
+                "catalog_language": "spanish",
+            },
         )
         assert header_footer.status_code == 200, header_footer.text
 

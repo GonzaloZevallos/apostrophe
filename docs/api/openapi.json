@@ -979,8 +979,20 @@
         "title": "CatalogAttributesIn",
         "type": "object"
       },
+      "CatalogLanguageChoice": {
+        "description": "The values of a Business's Catalog language (CONTEXT.md: Catalog language).",
+        "enum": [
+          "english",
+          "spanish"
+        ],
+        "title": "CatalogLanguageChoice",
+        "type": "string"
+      },
       "CatalogOut": {
         "properties": {
+          "catalog_language": {
+            "$ref": "#/components/schemas/CatalogLanguageChoice"
+          },
           "footer": {
             "title": "Footer",
             "type": "string"
@@ -1012,6 +1024,7 @@
           "text",
           "header",
           "footer",
+          "catalog_language",
           "products"
         ],
         "title": "CatalogOut",
@@ -2562,6 +2575,16 @@
       },
       "HeaderFooterIn": {
         "properties": {
+          "catalog_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogLanguageChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "footer": {
             "title": "Footer",
             "type": "string"
