@@ -4,9 +4,10 @@
  *
  *   1. nothing the computer layout reaches (`ProductsComputer.tsx` and every file its relative
  *      imports lead to) imports `productsSegment`: only `ProductsPhone` reads the segment;
- *   2. every `front-exclude.json` pattern naming a `src/screens/varieties/` module still matches a
- *      file only excluded files import: a module that gets wired into a screen leaves the list in
- *      the same diff, so a stale entry is found here.
+ *   2. every front exclusion (`scripts/docs/front-exclude/`, and `front-exclude.json` while it
+ *      exists) naming a `src/screens/varieties/` module still matches a file only excluded files
+ *      import: a module that gets wired into a screen loses its entry in the same diff, so a stale
+ *      entry is found here.
  */
 
 import { posix } from 'node:path'
@@ -59,7 +60,7 @@ export function findComputerSegmentImports(sources: Source[], entry = COMPUTER_E
   return out
 }
 
-/** One line per `front-exclude` pattern that names a varieties module and no longer holds. */
+/** One line per front exclusion that names a varieties module and no longer holds. */
 export function findStaleExclusions(sources: Source[], patterns: string[]): string[] {
   const files = new Map(sources.map(({ path, content }) => [path, content]))
   const excluded = patterns.map((pattern) => new RegExp(pattern))
