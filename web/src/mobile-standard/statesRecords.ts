@@ -24,6 +24,7 @@ import {
   SETTINGS_CURRENCY,
   SETTINGS_WITHDRAWAL_REASONS,
   SETTINGS_CUSTOMER_TYPES,
+  CATALOG,
   STOCK,
   STOCK_ENTRY,
   STOCK_ENTRY_NEW,
@@ -37,6 +38,7 @@ import { AUTH_TEXT } from '../copy/auth.ts'
 import { DETECTED_COUNTRY_BUTTON } from './countryField.ts'
 import { REFUSAL_KEY } from '../i18n/refusalTable.ts'
 import { common, emptyState, expenses, products, refusal, settings } from './copy.ts'
+import { CATALOG_TEXT } from '../copy/catalog.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { SETTINGS_TEXT } from '../copy/settings.ts'
@@ -334,6 +336,12 @@ function ENTRIES_READS(unit: string) {
     { path: /^\/api\/products$/, status: 200, body: [{ id: 3, name: SAMPLE_PRODUCT, current_price: null }] },
   ] as const
 }
+
+/** Opens today's Catalog message and types over it, so there is an edit. */
+const EDIT_THE_CATALOG_MESSAGE = [
+  { press: CATALOG_TEXT.comoSeVeEn },
+  { fill: { label: CATALOG_TEXT.comoSeVeEn, value: 'Hi Ana, today only:' } },
+] as const
 
 export const RECORDS_STATES: readonly WalkState[] = [
   {
@@ -895,6 +903,20 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: LOW_VARIETY,
     steps: [{ press: VARIETIES_TEXT.editarCatalogo }],
     visible: VARIETIES_TEXT.guardaElCatalogo,
+  },
+  {
+    screen: 'CatalogoEditado',
+    route: CATALOG,
+    steps: EDIT_THE_CATALOG_MESSAGE,
+    visible: products('products:catalogEdit.backToTheOriginal'),
+    offendersAs: 'Catalogo',
+  },
+  {
+    screen: 'CatalogoDescartar',
+    answers: true,
+    route: CATALOG,
+    steps: [...EDIT_THE_CATALOG_MESSAGE, { click: CATALOG_TEXT.editarEncabezadoYPie }],
+    visible: products('products:catalogEdit.discardTheMessage'),
   },
 
   {

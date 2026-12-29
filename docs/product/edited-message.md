@@ -80,7 +80,7 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 ## Salir con una edición
 
 - Salir por la app, también con los links de la propia pantalla, pregunta "Discard the message?" (`products:catalogEdit.discardTheMessage`), con las palabras compartidas para lo que se pierde y para las dos respuestas.
-- "No, keep editing" se queda en la pantalla con la edición intacta; "Yes, discard" sale y la edición se pierde.
+- "No, keep editing" se queda en la pantalla con la edición intacta; "Yes, discard it" sale y la edición se pierde.
 - Recargar no pregunta, y la edición se pierde.
 - Sin edición, salir nunca pregunta.
 
