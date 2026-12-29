@@ -259,20 +259,39 @@ textarea.campo__input {
   resize: vertical;
 }
 
-/* Focus is drawn by the app, never as the browser draws it: a thin accent line, the same on every field
- * and control (a filled button holds it off its own fill, where it would not show). On `:focus-within` for a
- * field, so a date field keeps the line while its calendar button or one of its parts has the focus. */
-.campo__input:focus-within,
-.selector__campo:focus-visible,
-.boton--fila:focus-visible,
-.boton--enlace:focus-visible,
-.boton-icono:focus-visible,
-.boton:focus-visible {
+/* Collect draws its own focus, never as the browser does: a thin accent line on each of its fields and
+ * controls (a filled button holds it off its own fill, where it would not show). On `:focus-within` for a
+ * field. The Date is the shared date row, which draws this same line itself. Only Collect: other screens
+ * sharing these classes are not changed. On a phone the "How they pay" list is a Sheet of its own, so it
+ * carries `selector-lista--cobro`. */
+.cuerpo:has(> .cobro__formulario)
+  :is(
+    .campo__input:focus-within,
+    .selector__campo:focus-visible,
+    .selector-lista__filas:focus-visible,
+    .boton--fila:focus-visible,
+    .boton--enlace:focus-visible,
+    .boton-icono:focus-visible,
+    .boton:focus-visible
+  ),
+.selector-lista--cobro :is(.selector-lista__fila:focus-visible, .boton-icono:focus-visible) {
   outline: 2px solid var(--acento);
 }
 
-.boton:focus-visible {
+.cuerpo:has(> .cobro__formulario) .boton:focus-visible {
   outline-offset: 2px;
+}
+
+/* A list cuts what is drawn past itself and its rows, so their line is drawn inside. */
+.cuerpo:has(> .cobro__formulario) .selector-lista__filas:focus-visible,
+.selector-lista--cobro .selector-lista__fila:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Chromium fills the focused day, month or year of the date row's invisible input, and a page cannot
+ * restyle that one part alone (`:focus` after the pseudo-element never matches), so none is painted. */
+.cuerpo:has(> .cobro__formulario) .date-row__input::-webkit-datetime-edit {
+  opacity: 0;
 }
 
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
@@ -5992,12 +6011,11 @@ a.boton--enlace {
     background: var(--papel);
   }
 
-  /* The paper of a sheet's two pinned rows reaches past both their sides: a field scrolled behind one
+  /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
    * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
    * room, so nothing moves or scrolls. */
-  .sheet__body .encabezado-fila,
-  .sheet__body .gasto-form__cabecera,
-  .sheet__actions {
+  .sheet__body:has(> .cobro__formulario) .encabezado-fila,
+  .sheet__body:has(> .cobro__formulario) .sheet__actions {
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
       var(--espacio-sm) 0 0 var(--papel);

@@ -7,8 +7,10 @@
  * default: the date as dd/mm when it is not the Business's today, "Shipping {amount}" when above 0,
  * "Note" when the Note is not blank (never its text). Expanded: the date, Shipping charged, Note.
  *
- * The date's `max` is `draft.today`, the very value `setDate` guards with; a refused value snaps
- * back because the input stays controlled and `dateSet` refuses it in the reducer.
+ * The date's `max` is `draft.today`, the very value `setDate` guards with. With `dateAsRow` (Collect) the
+ * date is the shared `DateRow`, so the app draws its text and its focus: a value it does not accept is never
+ * passed on, and the input goes back to the date when the field is left. Without it, it is a plain native
+ * field: a refused value snaps back because the input stays controlled and `dateSet` refuses it.
  *
  * Optional props, all driven by the caller: `repriceNote` (the sentence only, no amounts) and
  * `noteLoading` fill one `role="status"` container that is always mounted, so it is the same node when
@@ -27,6 +29,7 @@ import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import FieldRefusal from '../../components/FieldRefusal'
 import Loading from '../../components/Loading'
+import DateRow from '../../components/DateRow'
 import MoneyInput from '../../components/MoneyInput'
 import { SALES_TEXT } from '../../copy/sales'
 import { formatDateShort } from '../../format/dates'
@@ -47,6 +50,8 @@ export interface DateShippingNoteRowProps {
   shippingRefusal?: string | null
   /** The row's title; absent shows `SALES_TEXT.dateShippingNoteTitle`. */
   title?: string
+  /** True draws the date as the shared date row in place of a native field. */
+  dateAsRow?: boolean
 }
 
 export default function DateShippingNoteRow({
@@ -56,6 +61,7 @@ export default function DateShippingNoteRow({
   noteHold = null,
   shippingRefusal = null,
   title = SALES_TEXT.dateShippingNoteTitle,
+  dateAsRow = false,
 }: DateShippingNoteRowProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -88,23 +94,33 @@ export default function DateShippingNoteRow({
         {summary !== '' && <span className="campo__ayuda">{summary}</span>}
       </Boton>
       <div id={bodyId} className={expanded ? 'cobro__fila-extra-cuerpo' : undefined}>
-        {expanded && (
-          <div className="campo">
-            <label htmlFor={dateId} className="campo__rotulo">
-              {t('common:date')}
-            </label>
-            <input
-              id={dateId}
-              className="campo__input"
-              type="date"
-              required
-              autoComplete="off"
-              max={draft.today}
+        {expanded &&
+          (dateAsRow ? (
+            <DateRow
               value={state.date}
-              onChange={(event) => draft.setDate(event.target.value)}
+              today={draft.today}
+              label={t('common:date')}
+              required
+              max={draft.today}
+              onChange={draft.setDate}
             />
-          </div>
-        )}
+          ) : (
+            <div className="campo">
+              <label htmlFor={dateId} className="campo__rotulo">
+                {t('common:date')}
+              </label>
+              <input
+                id={dateId}
+                className="campo__input"
+                type="date"
+                required
+                autoComplete="off"
+                max={draft.today}
+                value={state.date}
+                onChange={(event) => draft.setDate(event.target.value)}
+              />
+            </div>
+          ))}
         {noteHold === null ? (
           note
         ) : (

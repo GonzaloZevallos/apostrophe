@@ -255,14 +255,15 @@ async function isOutlinedAbove(page: Page, field: Locator, actions: Locator): Pr
   return y + height + 2 <= (await boxOf(actions)).y && focused.every((strip, i) => !strip.equals(blurred[i]!))
 }
 
-/** Whether the focused control's outline is the app's accent line, not the one the browser draws. */
+/** Whether the focused control's outline, the date row's for its input, is the app's accent line, not the one the browser draws. */
 async function isAppDrawnFocus(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const probe = document.body.appendChild(document.createElement('div'))
     probe.style.color = 'var(--acento)'
     const accent = getComputedStyle(probe).color
     probe.remove()
-    const { outlineStyle, outlineColor } = getComputedStyle(document.activeElement ?? document.body)
+    const active = document.activeElement ?? document.body
+    const { outlineStyle, outlineColor } = getComputedStyle(active.closest('.date-row') ?? active)
     return outlineStyle === 'solid' && outlineColor === accent
   })
 }
@@ -279,6 +280,22 @@ async function browserDrawnFocus(page: Page, first: Locator, last: Locator): Pro
     await page.keyboard.press('Tab')
   }
   throw new Error('the last control was not reached')
+}
+
+/** Whether the date row looks the same with its day, its month and its year focused: nothing marks the part itself. */
+async function dateLooksTheSameOnEachPart(page: Page, row: Locator, field: Locator): Promise<boolean> {
+  await field.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await field.blur()
+  await focusAndSettle(page, field)
+  const { x, y, width, height } = await boxOf(row)
+  const inside = { x: x + 4, y: y + 4, width: width - 8, height: height - 8 }
+  const shots: Buffer[] = []
+  for (let part = 0; part < 3; part++) {
+    shots.push(await page.screenshot({ clip: inside }))
+    await page.keyboard.press('Tab')
+  }
+  await expect(field, 'still inside the date after the three parts').toBeFocused()
+  return shots.every((shot) => shot.equals(shots[0]!))
 }
 
 test.describe('several warnings on the narrowest phone', () => {
@@ -332,6 +349,7 @@ test.describe('several warnings on the narrowest phone', () => {
     // A field's focus outline is drawn outside it: behind the pinned actions or title none of it shows, and clear of them all of it does.
     await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
     const dateField = collectDialog(page).getByLabel('Date', { exact: true })
+    const dateRow = collectDialog(page).locator('.date-row')
     const actions = button.locator('..')
     const header = collectDialog(page).getByRole('button', { name: 'Close', exact: true }).locator('..')
     for (const theme of ['claro', 'oscuro']) {
@@ -345,7 +363,27 @@ test.describe('several warnings on the narrowest phone', () => {
       await focusBehind(page, dateField, header)
       expect(await showsAround(page, header), `Date behind the title, ${theme}`).toBe(false)
       expect(await isOutlinedAbove(page, dateField, actions), `Date above Collect, ${theme}`).toBe(true)
+      expect(await dateLooksTheSameOnEachPart(page, dateRow, dateField), `the parts of the Date, ${theme}`).toBe(true)
+      // The rows of the list "How they pay" opens, and its Close.
+      await howTheyPayField(page).focus()
+      await page.keyboard.press('Enter')
+      const rows = page.locator('.selector-lista__fila')
+      await expect(page.locator('.selector-lista__fila:focus')).toHaveCount(1)
+      expect(await isAppDrawnFocus(page), `a row of How they pay, ${theme}`).toBe(true)
+      await page.keyboard.press('Shift+Tab')
+      await expect(page.locator('.selector-lista .boton-icono')).toBeFocused()
+      expect(await isAppDrawnFocus(page), `the list's Close, ${theme}`).toBe(true)
+      await page.keyboard.press('Enter')
+      await expect(rows).toHaveCount(0)
     }
+    // With the parts painted, the browser marks the one being typed, and the measure sees it.
+    // Through the object model: the page's policy refuses an added style element.
+    const unhidden = await page.evaluate(() => {
+      const sheet = document.styleSheets[0]!
+      return sheet.insertRule('.date-row__input::-webkit-datetime-edit { opacity: 1 !important; }', sheet.cssRules.length)
+    })
+    expect(await dateLooksTheSameOnEachPart(page, dateRow, dateField)).toBe(false)
+    await page.evaluate((index) => document.styleSheets[0]!.deleteRule(index), unhidden)
     // Without the paper past their sides, the outline does show beside each row.
     for (const pinned of [actions, header]) {
       await pinned.evaluate((element) => (element.style.boxShadow = 'none'))
@@ -354,13 +392,13 @@ test.describe('several warnings on the narrowest phone', () => {
       await pinned.evaluate((element) => (element.style.boxShadow = ''))
     }
     // Both focus measures can fail: the browser's own ring is told apart, and a covered side is not seen whole.
-    await dateField.evaluate((element) => (element.style.outline = '-webkit-focus-ring-color auto 1px'))
+    await dateRow.evaluate((element) => ((element as HTMLElement).style.outline = '-webkit-focus-ring-color auto 1px'))
     await dateField.focus()
     expect(await isAppDrawnFocus(page)).toBe(false)
-    await dateField.evaluate((element) => (element.style.outline = ''))
-    await dateField.evaluate((element) => (element.style.clipPath = 'inset(2px -8px -8px -8px)'))
+    await dateRow.evaluate((element) => ((element as HTMLElement).style.outline = ''))
+    await dateRow.evaluate((element) => ((element as HTMLElement).style.clipPath = 'inset(2px -8px -8px -8px)'))
     expect(await isOutlinedAbove(page, dateField, actions)).toBe(false)
-    await dateField.evaluate((element) => (element.style.clipPath = ''))
+    await dateRow.evaluate((element) => ((element as HTMLElement).style.clipPath = ''))
     await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
 
     // The other measures can fail too: a name kept on one line is cut, and a row covered or pushed under Collect is not reachable.

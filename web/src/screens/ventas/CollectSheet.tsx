@@ -455,12 +455,14 @@ export default function CollectSheet({
             repriceNote={view.note === null ? null : SALES_TEXT.repriceNote(formatDateShort(view.note.date))}
             noteHold={{ sentence: SALES_TEXT.repriceNote(formatDateShort(state.date)), openingDate: snapshot.date }}
             shippingRefusal={shippingRefusal}
+            dateAsRow
           />
           {/* A tap on a field whose list failed reads the list again; the Selector shows its own failure line. */}
           <div onClickCapture={methodOptions.failure === null ? undefined : methodOptions.reload}>
             <Selector
               {...methodOptions.selector}
               required
+              listClass="selector-lista--cobro"
               options={payView.options}
               placeholder={SALES_TEXT.chooseMethod}
               label={SALES_TEXT.howTheyPay}

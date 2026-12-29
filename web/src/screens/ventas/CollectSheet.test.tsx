@@ -1221,6 +1221,8 @@ test('clearing the date keeps the date, makes no request and keeps the total', a
   await screen.findByRole('button', { name: 'Collect $ 2.000' })
   const asked = view.requests.length
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } })
+  // The shared date row settles the emptied input when the field is left.
+  fireEvent.blur(screen.getByLabelText('Date'))
   expect(screen.getByLabelText('Date')).toHaveValue(PAST)
   expect(screen.getByRole('button', { name: 'Collect $ 2.000' })).toBeInTheDocument()
   expect(totalRow()).toHaveTextContent('$ 2.000')
