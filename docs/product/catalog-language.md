@@ -87,7 +87,6 @@ Para volver más atrás de una revisión que puede negarse, como la `0038`, el O
 - Elegir o mostrar el Catalog language en una pantalla.
 - Cambiar el texto con `english`, o de dónde sale su idioma.
 - Una línea en español para cuando no hay nada para ofrecer.
-- Editar el texto antes de Copy o Share.
 - Traducir la app o el texto propio de quien vende.
 - Que Find my chat siga usando el token guardado cuando el Catalog language guardado es desconocido.
 

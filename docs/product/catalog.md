@@ -368,7 +368,6 @@ $500 c/u · desde 5: $400
 - Reescribir el header o el footer guardados de un Business cuando cambia su idioma, o completar valores por defecto para Businesses existentes.
 - Traducir los datos propios del vendedor.
 - Cómo se guarda la elección de la disposición en español (catalog-language.md), o mostrarla en Settings (otra parte de GH-2301).
-- Editar el texto antes de Copy o Share.
 - Hacer del español un Selectable language de la app.
 - Una línea vacía en español para el Pinned catalog.
 - Cifras de Stock en el texto.

@@ -229,7 +229,7 @@ _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
 **Pinned catalog**:
-El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog, también por un cambio de Catalog language, y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; con Catalog language `spanish` muestra solo esas dos partes, o la línea en inglés si las dos están en blanco. El idioma de sus líneas fijas se define en docs/product/catalog-language.md. _In the app_: Pinned message.
+El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog, también por un cambio de Catalog language, y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; con Catalog language `spanish` muestra solo esas dos partes, o la línea en inglés si las dos están en blanco. El idioma de sus líneas fijas se define en docs/product/catalog-language.md.
 _Avoid_: post, broadcast
 _In the app_: Pinned message
 
