@@ -58,15 +58,6 @@ const PENDING_PRODUCTS = {
   '/src/screens/varieties/VarietyRemoval.tsx': 1,
 }
 
-const PENDING_STOCK = {
-  '/src/screens/EntriesList.tsx': 1,
-  '/src/screens/StockEntryForm.tsx': 2,
-  '/src/screens/withdrawals/WithdrawalDetail.tsx': 1,
-  '/src/screens/withdrawals/WithdrawalForm.tsx': 2,
-  '/src/screens/usePublishCatalog.ts': 1,
-  '/src/screens/varieties/usePublishFromProducts.ts': 1,
-}
-
 const PENDING_GETTING_IN_AND_ONBOARDING = {
   '/src/screens/Entrar.tsx': 1,
   '/src/screens/Invitacion.tsx': 2,
@@ -85,7 +76,6 @@ const LISTS: CatchLists = {
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
     PENDING_PRODUCTS,
-    PENDING_STOCK,
     PENDING_GETTING_IN_AND_ONBOARDING,
   ],
 }
