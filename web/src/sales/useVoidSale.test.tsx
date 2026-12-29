@@ -51,7 +51,7 @@ interface Page {
 }
 const PAGE: Omit<Page, 'entry'> = { saleId: '10', saleNumber: SALE.number, readError: null, fetchStatus: 'idle' }
 
-function renderVoid({ client = new QueryClient(), strict = true } = {}) {
+function renderVoid({ client = new QueryClient(), strict = true, fromAccount = false } = {}) {
   const router = createMemoryRouter([{ path: '*', element: null }], { initialEntries: [SALES] })
   const callbacks = { onGone: vi.fn(), onOffline: vi.fn(), onFailed: vi.fn(), onDeleted: vi.fn() }
   const wrapper = ({ children }: { children: ReactNode }) => {
@@ -72,7 +72,7 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
       const voiding = useVoidSale(
         saleId,
         saleNumber,
-        { customerId: SALE.customer.id, readError, fetchStatus, entry, refetch },
+        { customerId: SALE.customer.id, readError, fetchStatus, entry, refetch, fromAccount },
         callbacks,
       )
       holdings.push(voiding.holding)
@@ -316,7 +316,7 @@ describe('the deletion', () => {
       screen.result.current[action]()
     })
 
-    expect(screen.result.current).toMatchObject({ question: null, deleting: true, busy: true, leaving: false })
+    expect(screen.result.current).toMatchObject({ question: null, deleting: true, busy: true, outcome: null })
     expect(screen.ask()).toBe(false)
     expect(sent()).toEqual([[pathTo(SALE_ROUTE, { id: 10 }), expect.anything()]])
     await finish(screen, end, deleted)
@@ -354,7 +354,7 @@ describe('the deletion', () => {
 
     const calls = Object.entries(screen.callbacks).flatMap(([name, spy]) => spy.mock.calls.map((args) => [name, ...args]))
     expect(calls).toEqual(expected)
-    expect(screen.result.current).toMatchObject({ deleting: false, busy: false, leaving: false })
+    expect(screen.result.current).toMatchObject({ deleting: false, busy: false, outcome: null })
     expect(stale(screen, keys.sale('10'))).toBe(true)
     expect(sale).not.toHaveBeenCalled()
     expect(screen.ask()).toBe(true)
@@ -439,7 +439,7 @@ describe('the deletion', () => {
     screen.show({})
     screen.show({})
 
-    expect(screen.result.current.leaving).toBe(true)
+    expect(screen.result.current.outcome).toBe('leaving')
     expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: true }]])
   })
 
@@ -492,7 +492,7 @@ describe('the deletion', () => {
     await finish(screen, end, deleted)
     screen.show({})
 
-    expect(screen.result.current.leaving).toBe(true)
+    expect(screen.result.current.outcome).toBe('leaving')
     expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: false }]])
   })
 
@@ -505,7 +505,7 @@ describe('the deletion', () => {
 
     const later = renderVoid({ client: first.client, strict })
 
-    expect(later.result.current.leaving).toBe(true)
+    expect(later.result.current.outcome).toBe('leaving')
     expect(later.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: false }]])
   })
 
@@ -538,12 +538,12 @@ describe('the deletion', () => {
     expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: pending }]])
   })
 
-  test.each<[string, Partial<Page>, boolean, number]>([
-    ['being fetched again holds the toast', { fetchStatus: 'fetching' }, true, 0],
-    ['paused does not hold it', { fetchStatus: 'paused' }, true, 1],
-    ['that found the Sale gone does not hold it', { readError: new ApiError(404, 'sale.not_found') }, true, 1],
-    ['that failed otherwise keeps the page', { readError: new NetworkError() }, false, 0],
-  ])("the page's own read %s", async (_name, page, leaving, calls) => {
+  test.each<[string, Partial<Page>, 'leaving' | null, number]>([
+    ['being fetched again holds the toast', { fetchStatus: 'fetching' }, 'leaving', 0],
+    ['paused does not hold it', { fetchStatus: 'paused' }, 'leaving', 1],
+    ['that found the Sale gone does not hold it', { readError: new ApiError(404, 'sale.not_found') }, 'leaving', 1],
+    ['that failed otherwise keeps the page', { readError: new NetworkError() }, null, 0],
+  ])("the page's own read %s", async (_name, page, outcome, calls) => {
     const end = holdRead()
     const screen = renderVoid()
     await screen.tap('undo')
@@ -551,7 +551,7 @@ describe('the deletion', () => {
 
     await finish(screen, end, deleted)
 
-    expect(screen.result.current.leaving).toBe(leaving)
+    expect(screen.result.current.outcome).toBe(outcome)
     expect(screen.callbacks.onDeleted).toHaveBeenCalledTimes(calls)
   })
 
@@ -663,9 +663,163 @@ describe('the deletion', () => {
     const reopened = renderVoid({ client: first.client })
     reopened.show({ readError: new ApiError(404, 'sale.not_found') })
 
-    expect(reopened.result.current).toMatchObject({ holding: false, deleting: false, leaving: false })
+    expect(reopened.result.current).toMatchObject({ holding: false, deleting: false, outcome: null })
     expect(reopened.called()).toEqual([])
     expect(reopened.refetch).not.toHaveBeenCalled()
+  })
+
+  describe('on a page opened from the Account', () => {
+    const account = (options: Parameters<typeof renderVoid>[0] = {}) => renderVoid({ ...options, fromAccount: true })
+    const goneRead = new ApiError(404, 'sale.not_found')
+    const nextEntry = (screen: Screen) => act(() => screen.router.navigate(SALES, { state: { sheet: 1 } }))
+
+    test.each<[string, Partial<Page>]>([
+      ['idle', {}],
+      ['being fetched again', { fetchStatus: 'fetching' }],
+      ['broken for another reason', { readError: new NetworkError() }],
+    ])('the page that sent the deletion is told to leave at once, its own read %s', async (_name, page) => {
+      const end = holdRead()
+      const screen = account()
+      await screen.tap('confirmVoid')
+      screen.show(page)
+
+      await finish(screen, end, deleted)
+      screen.show(page)
+
+      expect(screen.result.current).toMatchObject({ outcome: 'leaving', deleted: true })
+      expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'leaving' }]])
+    })
+
+    test('a reopened page with its read in flight waits, and once that read ends gone is told once', async () => {
+      const end = holdRead()
+      const first = account()
+      await first.tap('confirmVoid')
+      first.unmount()
+      const reopened = account({ client: first.client })
+      reopened.show({ fetchStatus: 'fetching' })
+
+      await finish(reopened, end, deleted)
+
+      expect(reopened.result.current).toMatchObject({ outcome: 'leaving', deleted: true })
+      expect(reopened.callbacks.onDeleted).not.toHaveBeenCalled()
+
+      reopened.show({ readError: goneRead })
+      reopened.show({ readError: goneRead, fetchStatus: 'fetching' })
+      reopened.show({ readError: goneRead })
+
+      expect(reopened.result.current.outcome).toBe('gone')
+      expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'gone' }]])
+      expect(first.called()).toEqual([])
+    })
+
+    test('a page mounted after the success is gone, with nothing to announce', async () => {
+      const end = holdRead()
+      const first = account()
+      await first.tap('confirmVoid')
+      first.unmount()
+      await finish(first, end, deleted)
+
+      const later = account({ client: first.client })
+
+      expect(later.result.current.outcome).toBe('gone')
+      expect(later.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, outcome: 'gone' }]])
+    })
+
+    test('a reopened page whose own read broke keeps its error and is told nothing', async () => {
+      const end = holdRead()
+      const first = account()
+      await first.tap('confirmVoid')
+      first.unmount()
+      const reopened = account({ client: first.client })
+      reopened.show({ readError: new NetworkError() })
+
+      await finish(reopened, end, deleted)
+
+      expect(reopened.result.current).toMatchObject({ outcome: null, deleted: true })
+      expect(reopened.callbacks.onDeleted).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['another entry', false],
+      ['that entry again', true],
+    ])('once its record closed, the sending instance on %s is never told to leave', async (_name, back) => {
+      const end = holdRead()
+      const screen = account()
+      const first = screen.router.state.location.key
+      await screen.tap('confirmVoid')
+      await nextEntry(screen)
+      screen.show({ entry: screen.router.state.location.key })
+      if (back) {
+        await act(() => screen.router.navigate(-1))
+        screen.show({ entry: first })
+      }
+
+      await finish(screen, end, deleted)
+
+      expect(screen.result.current.outcome).toBe('gone')
+      expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'gone' }]])
+    })
+
+    test('sent while the router is ahead of the page, it sends one DELETE and never tells the page to leave', async () => {
+      const end = holdRead()
+      const screen = account()
+      await nextEntry(screen)
+      await screen.tap('confirmVoid')
+
+      await finish(screen, end, deleted)
+
+      expect(sent()).toHaveLength(1)
+      expect(screen.callbacks.onDeleted).not.toHaveBeenCalled()
+
+      screen.show({ entry: screen.router.state.location.key })
+
+      expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, outcome: 'gone' }]])
+    })
+
+    test.each<[string, boolean, string[], number]>([
+      ['with its record open it is told', false, ['onGone'], 0],
+      ['with the router ahead it is not, and the Sale is read again', true, [], 1],
+    ])('a deletion ending gone: %s', async (_name, ahead, expected, reads) => {
+      const end = holdRead()
+      const screen = account()
+      await screen.tap('confirmVoid')
+      if (ahead) await nextEntry(screen)
+
+      await finish(screen, end, notFound)
+      // The page catches up with the router: only then does it read.
+      screen.show({ entry: screen.router.state.location.key })
+
+      expect(screen.called()).toEqual(expected)
+      expect(screen.refetch).toHaveBeenCalledTimes(reads)
+    })
+
+    test.each<[string, Ending]>([
+      ['gone', notFound],
+      ['another Sale number', () => answer(200, { ...SALE, number: SALE.number + 1 })],
+    ])('a Void tapped while the router is ahead, its read ending %s, reads the Sale again instead', async (_name, ending) => {
+      const end = holdRead()
+      const screen = account()
+      await nextEntry(screen)
+
+      expect(screen.ask()).toBe(true)
+      await end(ending)
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(screen.called()).toEqual([])
+      expect(screen.refetch).toHaveBeenCalledTimes(1)
+      expect(screen.result.current.busy).toBe(false)
+    })
+
+    test('a Void read ending gone on the page itself is told', async () => {
+      const end = holdRead()
+      const screen = account()
+
+      screen.ask()
+      await end(notFound)
+
+      expect(screen.called()).toEqual(['onGone'])
+      expect(screen.refetch).not.toHaveBeenCalled()
+    })
   })
 })
 

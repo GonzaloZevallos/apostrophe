@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
 import SALE_DETAIL from '../../api/fixtures/sale-detail.json'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { queryClient } from '../../queryClient'
 import { CUSTOMERS, pathTo, SALE } from '../../routes'
@@ -51,7 +52,7 @@ test('creating a Customer that fails unexpectedly sends one report and shows the
   })
   vi.stubGlobal('fetch', fetchMock)
   const user = userEvent.setup()
-  const router = createMemoryRouter([{ path: SALE, element: <VentaDetalle /> }], {
+  const router = createMemoryRouter([flashLayoutRoute([{ path: SALE, element: <VentaDetalle /> }])], {
     initialEntries: [pathTo(SALE, { id: 10 })],
   })
   render(

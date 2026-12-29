@@ -13,6 +13,7 @@ import SALE from '../../api/fixtures/sale-detail.json'
 import { keys } from '../../api/keys'
 import { saleJustSaved } from '../../components/feedback'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import { pathTo, SALE as SALE_ROUTE } from '../../routes'
 import VentaDetalle from './VentaDetalle'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -23,7 +24,7 @@ function jsonResponse(status: number, body: unknown): Response {
 
 function renderDetalle(state?: unknown) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter([{ path: SALE_ROUTE, element: <VentaDetalle /> }], {
+  const router = createMemoryRouter([flashLayoutRoute([{ path: SALE_ROUTE, element: <VentaDetalle /> }])], {
     initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state }],
   })
   render(

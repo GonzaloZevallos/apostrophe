@@ -6,7 +6,7 @@
  * - `armed`: set on `originKey`, waiting for the router to leave that location.
  * - `showing`: on screen on `shownKey`; moving to another location dismisses it.
  *
- * A toast with a button, one that holds attention (a failed Undo) or one with others waiting is
+ * A toast with a button, one that holds attention (a failed Undo or deletion) or one with others waiting is
  * never replaced: later `showNow` toasts wait in a first-in-first-out `queue` and show, each with
  * its own id and duration, when it ends; a toast armed meanwhile waits in `arming`.
  *
@@ -33,11 +33,20 @@ export type UndoResult = 'deleted' | 'gone' | 'offline' | 'failed'
 
 type UndoResultMessage = { kind: 'undoResult'; result: UndoResult }
 
+/** What a Sale's deletion ended in, told after its page: the same four ends, in its own words. */
+export type SaleDeletionResult = 'deleted' | 'gone' | 'offline' | 'failed'
+
+type SaleDeletionMessage = { kind: 'saleDeletion'; result: SaleDeletionResult }
+
 /** What a caller may raise: a bare string of the closed union, or a kind with its own parts. */
-export type FlashMessage = SuccessToast | { kind: 'saleSaved'; name: string } | UndoResultMessage
+export type FlashMessage = SuccessToast | { kind: 'saleSaved'; name: string } | UndoResultMessage | SaleDeletionMessage
 
 /** What the reducer holds: a bare string is always `{ kind: 'text' }`, so no caller changes. */
-export type StoredMessage = { kind: 'text'; text: SuccessToast } | { kind: 'saleSaved'; name: string } | UndoResultMessage
+export type StoredMessage =
+  | { kind: 'text'; text: SuccessToast }
+  | { kind: 'saleSaved'; name: string }
+  | UndoResultMessage
+  | SaleDeletionMessage
 
 /** A button the toast offers; pressing it dismisses the toast, then calls `onPress`. */
 export interface FlashAction {
@@ -87,9 +96,12 @@ export type FlashEvent =
   | { type: 'expired' }
   | { type: 'dismissed' }
 
-/** A result the seller must read: the Undo did not go through, so the sale is still saved. */
+/** A result the seller must read: an Undo or a deletion did not go through, so the sale is still saved. */
 export function holdsAttention(message: StoredMessage): boolean {
-  return message.kind === 'undoResult' && (message.result === 'offline' || message.result === 'failed')
+  return (
+    (message.kind === 'undoResult' || message.kind === 'saleDeletion') &&
+    (message.result === 'offline' || message.result === 'failed')
+  )
 }
 
 /** The toast's own parts; an absent duration or action stays absent, not `undefined`. */

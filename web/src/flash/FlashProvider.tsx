@@ -12,8 +12,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, t
 import { useLocation } from 'react-router'
 import AvisoExito, { SaleSavedToast } from '../components/AvisoExito'
 import { FlashContext, type Flash } from './flashContext'
+import SaleDeletionToast from './SaleDeletionToast'
 import UndoResultToast from './UndoResultToast'
-import { FOLLOWED_REDIRECT, flashReducer, type FlashMessage, type FlashOptions } from './flashReducer'
+import { FOLLOWED_REDIRECT, flashReducer, holdsAttention, type FlashMessage, type FlashOptions, type StoredMessage } from './flashReducer'
 
 function isFollowedRedirect(historyState: unknown): boolean {
   return (
@@ -24,10 +25,17 @@ function isFollowedRedirect(historyState: unknown): boolean {
   )
 }
 
-/** How long a toast stays when its caller does not say. */
+/** How long a toast stays when its caller does not say, unless it is a failed deletion's. */
 export const DEFAULT_TOAST_MS = 2500
 /** How long the sale-saved toast stays: long enough to reach its Undo. */
 export const SALE_SAVED_TOAST_MS = 5000
+/** How long a deletion that did not go through stays: long enough to read and act on. */
+const SALE_DELETION_FAILED_TOAST_MS = 5000
+
+/** How long `message` stays when its caller does not say. */
+function defaultDurationMs(message: StoredMessage): number {
+  return message.kind === 'saleDeletion' && holdsAttention(message) ? SALE_DELETION_FAILED_TOAST_MS : DEFAULT_TOAST_MS
+}
 
 export default function FlashProvider({ children }: { children: ReactNode }) {
   const { key, state: historyState } = useLocation()
@@ -46,10 +54,10 @@ export default function FlashProvider({ children }: { children: ReactNode }) {
 
   const showing = state.status === 'showing'
   const id = state.status === 'idle' ? undefined : state.id
-  const durationMs = state.status === 'idle' ? undefined : state.durationMs
+  const durationMs = state.status === 'idle' ? undefined : (state.durationMs ?? defaultDurationMs(state.message))
   useEffect(() => {
     if (!showing) return
-    const timer = setTimeout(() => dispatch({ type: 'expired' }), durationMs ?? DEFAULT_TOAST_MS)
+    const timer = setTimeout(() => dispatch({ type: 'expired' }), durationMs)
     return () => clearTimeout(timer)
   }, [showing, id, durationMs])
 
@@ -86,6 +94,11 @@ export default function FlashProvider({ children }: { children: ReactNode }) {
       {message?.kind === 'undoResult' && (
         <div className="aviso-flotante">
           <UndoResultToast result={message.result} />
+        </div>
+      )}
+      {message?.kind === 'saleDeletion' && (
+        <div className="aviso-flotante">
+          <SaleDeletionToast result={message.result} />
         </div>
       )}
     </FlashContext.Provider>
