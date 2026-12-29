@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
 from scripts.docs.tools import ToolCall, depcruise_call
@@ -52,6 +52,14 @@ class FrontExcludeError(ValueError):
     """An exclusion that cannot be read; the message starts with the repo-relative path."""
 
 
+def _look_up(question: Callable[[], bool], where: str) -> bool:
+    """A yes or no about a path, which raises itself under a folder that cannot be entered."""
+    try:
+        return question()
+    except OSError as error:
+        raise FrontExcludeError(f"{where}: cannot be read: {error}") from error
+
+
 def _read_json(path: Path, where: str) -> object:
     try:
         text = path.read_text(encoding="utf-8")
@@ -76,7 +84,7 @@ def _regex_problem(pattern: str) -> str | None:
 
 def _entry_pattern(path: Path) -> str:
     where = f"{PATTERNS_DIR}/{path.name}"
-    if not path.is_file() or path.name.startswith(".") or path.suffix != ".json":
+    if not _look_up(path.is_file, where) or path.name.startswith(".") or path.suffix != ".json":
         raise FrontExcludeError(f"{where}: is not a .json entry file")
     pattern = _read_json(path, where)
     if not isinstance(pattern, str) or not pattern.strip():
@@ -89,7 +97,7 @@ def _entry_pattern(path: Path) -> str:
 
 def _entry_patterns(repo_root: Path) -> list[str]:
     directory = repo_root / PATTERNS_DIR
-    if not directory.is_dir():
+    if not _look_up(directory.is_dir, PATTERNS_DIR):
         raise FrontExcludeError(f"{PATTERNS_DIR}: the directory is missing")
     try:
         paths = sorted(directory.iterdir(), key=lambda path: path.name)
@@ -102,7 +110,7 @@ def _entry_patterns(repo_root: Path) -> list[str]:
 
 def _array_patterns(repo_root: Path) -> list[str]:
     path = repo_root / PATTERNS_FILE
-    if not path.exists():
+    if not _look_up(path.exists, PATTERNS_FILE):
         return []
     raw = _read_json(path, PATTERNS_FILE)
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):

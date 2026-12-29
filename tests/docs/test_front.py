@@ -319,8 +319,16 @@ def test_without_the_array_the_patterns_are_the_entries(tmp_path: Path) -> None:
         (b'"a{4294967296}"', "is not a regex: the repetition number is too large"),
     ],
     ids=[
-        "empty", "malformed", "not-utf8", "too-deep", "number", "list", "blank", "spaces",
-        "no-compile", "overflow",
+        "empty",
+        "malformed",
+        "not-utf8",
+        "too-deep",
+        "number",
+        "list",
+        "blank",
+        "spaces",
+        "no-compile",
+        "overflow",
     ],
 )
 def test_a_bad_entry_file_fails_with_its_path(tmp_path: Path, content: bytes, reason: str) -> None:
@@ -361,6 +369,27 @@ def test_an_entry_that_cannot_be_read_fails_with_its_path(
     assert _refusal(tmp_path) == (
         f"{ENTRIES}/locked.json: cannot be read: [Errno 13] Permission denied"
     )
+
+
+@pytest.mark.parametrize(
+    ("method", "where"),
+    [
+        ("is_dir", ENTRIES),
+        ("is_file", f"{ENTRIES}/locked.json"),
+        ("exists", ARRAY),
+    ],
+)
+def test_a_path_that_cannot_be_looked_up_fails_with_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, where: str
+) -> None:
+    """A directory that lists but cannot be entered makes the lookup itself raise."""
+    _entry(tmp_path, "locked.json", '"^src/a/"\n')
+
+    def refuse(self: Path) -> bool:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, method, refuse)
+    assert _refusal(tmp_path) == f"{where}: cannot be read: [Errno 13] Permission denied"
 
 
 @pytest.mark.parametrize(
