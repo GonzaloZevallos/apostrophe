@@ -1,42 +1,135 @@
-# Product photo
-
-**Texto provisional.** Esta página se reemplaza completa por la del commit `deefb9a84`, con los agregados aprobados en esta tarea. Reúne solo lo que dice el documento de la tarea: no es una fuente para reconstruir el texto aprobado ni se mezcla con él.
-
-La foto de un Product: una como máximo por Product.
-
 ## Jobs
 
-- Cuando construyo, reviso u opero una parte posterior de la Product photo (GH-2303), quiero que lo que es una foto, cómo se comporta y dónde se guarda esté aprobado y escrito en la documentación propia del producto, para trabajar desde una sola fuente y nunca reconstruir ni contradecir una decisión a partir de ramas o del historial de tareas.
+**Cuando** un Customer me pregunta por un Product, o se lo quiero ofrecer, **quiero** mandarle su foto junto con su descripción y los precios de hoy directo desde la app, **para** contestarle en el momento sin buscar en mi galería ni escribir un precio de memoria.
 
-El job de quien vende está escrito en la sección `## Jobs` de la página del commit `deefb9a84`, y esta tarea no lo cambia.
+La situación principal es una sola persona que vende, con el celular, contestando u ofreciendo **un** Product. No es mantener el Catalog, y el **Pinned catalog** no cambia. La miniatura de la lista es secundaria: ayuda a reconocer el Product y a ver cuáles todavía no tienen foto. Vale para cualquier negocio, venda lo que venda (**Assume nothing**).
+
+Supuesto: antes, la foto estaba en la galería del celular o en un chat viejo, y el precio se tipeaba o se copiaba a mano del Catalog.
+
+# Product photo
+
+La única foto de un **Product**. Se agrega, se reemplaza, se quita y se comparte desde la página del Product, y se ve en miniatura en la lista de Products. No es el **Business logo** ni uno de los **Catalog attributes**. El resto de la página y de la lista se define en [varieties.md](varieties.md).
+
+Criterios de éxito:
+
+1. **Mandar es rápido.** Con una foto guardada y en un celular que puede compartir archivos, la foto y el bloque de Catalog del Product quedan listos para mandar en el chat elegido en menos de 30 segundos, sin tipear nada. Donde no se pueden compartir archivos, guardar la foto y copiar el texto tampoco exige tipear.
+2. **El precio es el correcto.** El texto lleva los precios vigentes en el momento de compartir, los mismos que muestra el Catalog, y nunca el **VIP price**.
+3. **Mantenerla al día es rápido.** Agregar o reemplazar la foto lleva menos de un minuto con una conexión normal.
+4. **La foto nunca le cuesta nada a quien vende.** No revela dónde se sacó, y una foto que falta, tarda o falla nunca tapa ni frena los precios ni el Stock.
+
+Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Nada de esto se ve todavía en la app.
-- Dónde se guardan las fotos y con qué presupuesto de tamaño está decidido en [el ADR de almacenamiento](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
+- Todavía no se ve en la app nada de lo que describe esta página.
+- Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses. El presupuesto todavía no está probado: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
 
 ## La foto
 
-- Un Product tiene una foto como máximo.
-- Un Business tiene hasta 65 fotos, y cada una pesa hasta 307.200 bytes.
-- Quitar la foto no lleva versión: quita la que esté vigente en ese momento.
+- Un Product tiene una como máximo. Se agrega con la cámara o la galería del celular, o con un archivo en la computadora.
+- Sirve cualquier imagen fija que el dispositivo pueda abrir. Se achica y se convierte en el dispositivo antes de subirla; quien vende nunca la tiene que achicar ni ve el límite de tamaño.
+- Se guarda y se manda entera, sin recortes, y derecha.
+- El servidor comprueba el tipo y el tamaño. Una foto guardada pesa como máximo 300 KB y no conserva ningún metadato, tampoco la ubicación.
+- Nunca se sirve a otro **Business** ni sin una **Session**, y su dirección no se puede adivinar.
+- Un archivo que no se puede leer como imagen no se sube, y la página dice que no sirve como foto y que se elija otro.
+
+## Límite por Business
+
+- Hasta 65 fotos, contando las de los **Archived product**s. El presupuesto de almacenamiento es de 20 MB por Business.
+- En el límite, una foto nueva se rechaza con palabras simples que dicen el límite y la salida, que es quitar otra foto. No se ofrece "Try again", y el resto de la página no se ve afectado.
+- Para quitar la foto de un Archived product, primero hay que restaurarlo.
+- Reemplazar siempre se puede, porque no cambia la cantidad.
+- El límite se cumple también cuando llegan dos fotos a la vez.
+- No hay ningún medidor de uso. A nadie se le rechaza una foto por lo que guardan otros Businesses.
+
+## En la página de un Product
+
+La sección "Photo" va debajo del bloque de estado y de las acciones, después de Today's prices y antes de Prices (decisión del dueño del 2026-12-28 sobre dejarla debajo del estado y las acciones). No se agrega nada arriba: la cabecera, el bloque de estado y las acciones se siguen viendo en el celular sin desplazarse.
+
+| Caso | Qué muestra la sección |
+|---|---|
+| Sin foto | Cómo agregar una, sin acciones de compartir |
+| Con foto, se puede compartir y el dispositivo comparte archivos | La foto entera, Share, Replace y Remove |
+| Con foto, se puede compartir y el dispositivo no comparte archivos | La foto entera, "Save photo", "Copy text", Replace y Remove |
+| Con foto y sin Current price hoy | La foto entera, una línea que dice que hoy no tiene precio en lugar de las acciones de compartir, Replace y Remove |
+| Con foto y precio, pero sin Stock (agotado o sin movimientos) | Lo mismo, con una línea que dice que no hay Stock |
+| Sin precio y sin Stock | El motivo del precio |
+| Archived product con foto | La foto, sin acciones |
+| Archived product sin foto | No hay sección Photo |
+
+No hay una vista ampliada.
+
+![La página de un Product en el teléfono](../assets/screens/VariedadDetalle.webp)
+
+### Reemplazar y quitar
+
+- **Replace** no pide confirmación. La foto anterior queda hasta que la nueva está guardada. Si dos Users la reemplazan, queda la última que se guardó.
+- **Remove** pide confirmación y no tiene **Undo**.
+- Una foto reemplazada o quitada deja de servirse en el acto, también para quien conservó su dirección. Cuánto sobrevive en las copias lo dice [daily-copy.md](daily-copy.md).
+
+### Final de la vida del Product
+
+- **Archivado**: conserva su foto, de solo lectura y sin compartir; el servidor también rechaza agregarla, reemplazarla o quitarla. Al restaurarlo vuelve como estaba.
+- **Eliminado**: la foto se va con él, con la confirmación de siempre. Una foto no es **Product history**.
+- El **Business export** incluye las fotos y la **Business removal** las borra.
 
 ## Compartir
+
+- Hace falta un **Current price** hoy y Stock mayor que cero. Con Stock bajo se puede.
+- Un **Hidden product** se puede compartir: su texto es el que le daría el Catalog si estuviera visible, y su marca no cambia.
+- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el **Shown language** y sin VIP price.
+- Share y "Copy text" comprueban el precio y el Stock en ese momento, no cuando se abrió la página. Si el Product ya no se puede compartir, no se manda ni se copia nada y la línea con el motivo ocupa el lugar de las acciones. Si no se puede obtener el texto actual, tampoco se manda ni se copia nada, y la página lo dice. Nunca se usa un precio viejo.
+- Share manda la foto y el texto por la hoja de compartir del celular. Donde no se pueden compartir archivos, van "Save photo" y "Copy text" en su lugar. Es lo que pasa en la red de casa por http, porque el navegador solo comparte archivos en una dirección https; las dos acciones funcionan ahí.
+- Nada se copia solo. Cerrar la hoja de compartir sin mandar no es una falla y no muestra ningún error.
 
 Si otro User reemplaza o quita la foto mientras la página está abierta, Share y "Save photo" no envían ni guardan nada. La sección Photo pasa a mostrar la foto actual, o queda vacía con "Add photo", junto con una línea que dice que la foto cambió o se quitó y que no se compartió o no se guardó nada. La línea no agrega controles y desaparece con la siguiente acción en la sección o al salir de la página. "Copy text" no depende de la foto: un reemplazo no lo frena.
 
 Si otro User archiva el Product mientras la página está abierta, ninguna acción de la foto tiene efecto: no se comparte, guarda, copia ni cambia nada. La página pasa a ser la del Archived product y la sección Photo muestra una sola línea, sin controles, que dice que el Product se archivó y qué no se hizo. Esa línea reemplaza a cualquier otra de la sección. Si el Product no tiene foto, la sección queda solo con su título y la línea: es la única excepción a la regla de que un Archived product sin foto no muestra la sección. La línea dura hasta salir de la página o recargarla.
 
+## En la lista de Products
+
+- Una miniatura con recorte centrado en las dos vistas del celular, Catalog y Stock, y en la lista de la computadora.
+- Un solo marcador neutro y liso para una foto que no hay, que está cargando o que falló, sin ningún dibujo que sugiera un tipo de producto.
+- La fila mide lo mismo con foto, sin foto y mientras carga.
+- No agrega ninguna acción: tocar la fila abre el Product. Un lector de pantalla no anuncia la imagen, porque el nombre está al lado.
+- No hay miniatura en Archived, Home, New sale ni en los selectores.
+
+![Products en el teléfono](../assets/screens/Productos.webp)
+
+## Carga y fallas
+
+Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
+
+| Situación | Qué pasa |
+|---|---|
+| Subiendo | El área de la foto muestra que está trabajando y el resto de la página se puede usar |
+| La subida falla | La página dice que la foto no está guardada. La foto elegida se conserva mientras se siga en la página, con "Try again". La anterior, si había, sigue siendo la del Product |
+| La subida falla por falta de red | Lo mismo, más el **Offline notice** de siempre, sin cambios y sin ninguna acción adentro |
+| Se sale antes de que se guarde | La foto elegida se descarta, sin confirmación, porque la página ya dice que no está guardada |
+| Una foto guardada no carga | El área de la foto lo dice y ofrece "Try again". Share y "Save photo" esperan a que cargue; "Copy text", donde se ofrece, Replace y Remove siguen disponibles |
+
 ## Almacenamiento y copias
 
-- Las fotos viven en el mismo archivo de la base de datos, así que la copia diaria, el Business export y la Business removal las incluyen.
-- El presupuesto de tamaño es una cuenta que todavía hay que probar. Si la prueba posterior falla, baja el peso máximo de cada foto a 250 KB; el límite de 65 fotos por Business no baja.
+- Dónde se guardan las fotos, el presupuesto por Business y cuántos Businesses entran en el límite de 90 MB de la copia diaria se registran en un ADR.
+- La copia diaria incluye las fotos y el **Restore drill** lo comprueba. Las dos cosas tienen que pasar con cuatro Businesses en su límite, que es la cantidad supuesta para el próximo año.
+- La copia va primero: si no entran, baja el peso máximo de cada foto a 250 KB; el límite de 65 fotos por Business no baja, y nunca se deja que la copia falle.
+
+## Lo que no hace
+
+- No guarda varias fotos por Product, ni las ordena ni las edita.
+- No manda fotos por el bot.
+- No comparte el texto solo de un Product sin foto.
+- No registra cuántas veces se comparte.
 
 ## Métricas
 
-No se registra ningún dato de uso. Esta tarea se juzga con una revisión de la documentación:
+No se registra ningún dato de uso.
 
-- Diferencias entre la página final y la del commit `deefb9a84`, aparte de "Estado actual", los dos párrafos de "Compartir" y la corrección de los 250 KB: 0.
-- Diferencias entre la entrada Product photo de `CONTEXT.md` y la del commit: 0.
-- Cifras del presupuesto o huecos aceptados que faltan en el ADR: 0.
-- Lugares que presentan la foto como algo que ya se ve en la app, o el presupuesto como algo ya probado: 0.
+- **Products con foto**: proporción de Products sin archivar que tienen una, por Business. La cuenta el Operator cuando la necesita, a partir de los datos registrados; no tiene objetivo y se lee como tendencia.
+- **Mandar (criterio 1)**: en un celular real, con Telegram y WhatsApp, antes de publicar Share: menos de 30 segundos y sin perder el texto. Si una de las dos pierde el texto, el criterio no se cumple.
+- **Texto correcto (criterio 2)**: tests que comparan el texto compartido con el bloque actual del Catalog, también con un cambio de precio o de Stock después de abrir la página: 100 % igual, con 0 precios viejos y 0 VIP prices.
+- **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
+- **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0.
+- **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
+- **Aislamiento**: fotos servidas a otro Business, sin Session o después de quitarlas: 0.
+- **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.
