@@ -14,7 +14,7 @@ import {
   ONBOARDING_STOCK,
   ONBOARDING_VARIETY,
 } from '../../routes'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
+import type { TFunction } from 'i18next'
 import type { CopyKey } from '../../i18n/resources.generated'
 import type { Label } from '../../i18n/label'
 import { STEP_STOCK_ENTRY } from '../../copy/inicio'
@@ -25,8 +25,8 @@ export interface StepInfo {
   required: boolean
   /** A key where the shared words own the text, the step's own text otherwise. */
   title: Label
-  /** Stays a plain string (ONBOARDING_TEXT) until the onboarding area moves it to a key. */
-  why: string
+  /** The one line under the title: a key, resolved on every render. */
+  why: CopyKey
   /** How the notice names it after "Falta:". */
   shortName: Label
   /** How "Listo" names it: a key, resolved on every render. */
@@ -43,9 +43,9 @@ export const STEPS: readonly StepInfo[] = [
     slug: 'variety',
     path: ONBOARDING_VARIETY,
     required: true,
-    title: text(ONBOARDING_TEXT.addYourFirstVariety),
-    why: ONBOARDING_TEXT.toSellEachVarietyNeeds,
-    shortName: text(ONBOARDING_TEXT.varietyWithPriceLower),
+    title: key('onboarding:addYourFirstVariety'),
+    why: 'onboarding:toSellEachVarietyNeeds',
+    shortName: key('onboarding:varietyWithPriceLower'),
     nameKey: 'common:varietyWithPrice',
     later: key('common:varieties'),
   },
@@ -54,8 +54,8 @@ export const STEPS: readonly StepInfo[] = [
     path: ONBOARDING_STOCK,
     required: true,
     title: text(STEP_STOCK_ENTRY),
-    why: ONBOARDING_TEXT.withoutStockItCannotBeSold,
-    shortName: text(ONBOARDING_TEXT.initialStockLower),
+    why: 'onboarding:withoutStockItCannotBeSold',
+    shortName: key('onboarding:initialStockLower'),
     nameKey: 'common:initialStock',
     later: key('common:varieties'),
   },
@@ -63,41 +63,41 @@ export const STEPS: readonly StepInfo[] = [
     slug: 'header_footer',
     path: ONBOARDING_CATALOG_MESSAGE,
     required: false,
-    title: text(ONBOARDING_TEXT.howYourCatalogLooks),
-    why: ONBOARDING_TEXT.headerAndFooterGoOnEveryCatalog,
-    shortName: text(ONBOARDING_TEXT.catalogMessageLower),
+    title: key('onboarding:howYourCatalogLooks'),
+    why: 'onboarding:headerAndFooterGoOnEveryCatalog',
+    shortName: key('onboarding:catalogMessageLower'),
     nameKey: 'common:catalogMessage',
-    later: text(ONBOARDING_TEXT.settingsCatalogMessage),
+    later: key('onboarding:settingsCatalogMessage'),
   },
   {
     slug: 'bot',
     path: ONBOARDING_BOT,
     required: false,
-    title: text(ONBOARDING_TEXT.connectYourTelegramBot),
-    why: ONBOARDING_TEXT.withTheBot,
+    title: key('onboarding:connectYourTelegramBot'),
+    why: 'onboarding:withTheBot',
     shortName: key('common:telegramBot'),
     nameKey: 'common:telegramBot',
-    later: text(ONBOARDING_TEXT.settingsIntegrations),
+    later: key('onboarding:settingsIntegrations'),
   },
   {
     slug: 'partner',
     path: ONBOARDING_PARTNER,
     required: false,
-    title: text(ONBOARDING_TEXT.sendTheLinkToYourPartner),
-    why: ONBOARDING_TEXT.withTheLinkYourPartner,
-    shortName: text(ONBOARDING_TEXT.partnerLower),
+    title: key('onboarding:sendTheLinkToYourPartner'),
+    why: 'onboarding:withTheLinkYourPartner',
+    shortName: key('onboarding:partnerLower'),
     nameKey: 'common:partner',
-    later: text(ONBOARDING_TEXT.settingsUsers),
+    later: key('onboarding:settingsUsers'),
   },
   {
     slug: 'categories',
     path: ONBOARDING_CATEGORIES,
     required: false,
     title: key('common:expenseCategories'),
-    why: ONBOARDING_TEXT.theyOrganiseWhatYouSpend,
-    shortName: text(ONBOARDING_TEXT.expenseCategoriesLower),
+    why: 'onboarding:theyOrganiseWhatYouSpend',
+    shortName: key('onboarding:expenseCategoriesLower'),
     nameKey: 'common:expenseCategories',
-    later: text(ONBOARDING_TEXT.settingsExpenseCategories),
+    later: key('onboarding:settingsExpenseCategories'),
   },
 ]
 
@@ -133,6 +133,6 @@ export function previousPath(slug: StepSlug): string | undefined {
 }
 
 /** The sentence under a skippable step's buttons, saying where it can be done later. */
-export function laterHint(info: StepInfo, resolve: (label: Label) => string): string {
-  return ONBOARDING_TEXT.ifYouSkipIt(resolve(info.later))
+export function laterHint(info: StepInfo, t: TFunction, resolve: (label: Label) => string): string {
+  return t('onboarding:ifYouSkipIt', { name: resolve(info.later) })
 }

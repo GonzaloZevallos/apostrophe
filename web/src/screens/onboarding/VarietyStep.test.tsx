@@ -20,7 +20,8 @@ import { ONBOARDING_STOCK, ONBOARDING_VARIETY } from '../../routes'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from './OnboardingRoutes'
-import { DISCARD_DETAIL, PARTLY_SAVED_DETAIL } from '../../copy/onboarding'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -436,7 +437,7 @@ test('with the frame, nothing written and a name typed: "Close" asks with the di
   await user.type(await screen.findByLabelText(/^Name/), 'Mango')
   await user.click(screen.getByRole('button', { name: 'Close' }))
   const dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(DISCARD_DETAIL)).toBeInTheDocument()
+  expect(within(dialog).getByText(resolveKey(englishBundle(), 'onboarding:discardDetail'))).toBeInTheDocument()
 })
 
 test('with the frame, the product saved and a price typed: "Close" asks with the partly-saved detail', async () => {
@@ -450,5 +451,5 @@ test('with the frame, the product saved and a price typed: "Close" asks with the
   await screen.findByRole('alert')
   await user.click(screen.getByRole('button', { name: 'Close' }))
   const dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(PARTLY_SAVED_DETAIL)).toBeInTheDocument()
+  expect(within(dialog).getByText(resolveKey(englishBundle(), 'onboarding:partlySavedDetail'))).toBeInTheDocument()
 })
