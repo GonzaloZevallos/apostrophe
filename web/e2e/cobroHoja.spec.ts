@@ -200,6 +200,54 @@ function openerOn(page: Page, origin: Origin) {
   return page.getByRole('link', { name: OPENER[origin] }).first()
 }
 
+/** Carla's row on Customers, the link that opens her card: where a return lands on a phone (payment-return.md). */
+function customerRow(page: Page): Locator {
+  return page.getByRole('link', { name: /^Carla Cobrar/ })
+}
+
+/** The colour `--fondo-foco` paints in the theme in force, as the browser computes it. */
+function focusFill(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const swatch = document.createElement('div')
+    swatch.style.backgroundColor = 'var(--fondo-foco)'
+    document.body.append(swatch)
+    const colour = getComputedStyle(swatch).backgroundColor
+    swatch.remove()
+    return colour
+  })
+}
+
+/** The focused row paints the shared fill, and its name and debt read at 4.5:1 on it; answers the fill. */
+async function expectReadableFill(page: Page): Promise<string> {
+  const row = customerRow(page)
+  const fill = await focusFill(page)
+  await expect(row).toHaveCSS('background-color', fill)
+  expect(parseColour(fill).a).toBe(1)
+  for (const text of [row.getByText('Carla Cobrar', { exact: true }), row.getByText(/^\$\s*[\d.]+$/), row.getByText(/owes you since/)]) {
+    const colour = await text.evaluate((element) => getComputedStyle(element).color)
+    expect(contrastRatio(parseColour(colour), parseColour(fill))).toBeGreaterThanOrEqual(4.5)
+  }
+  return fill
+}
+
+/** The focused row on a phone, in both themes: a soft rounded fill, no visible outline, and the box it had without focus. */
+async function expectFocusedRowLook(page: Page, unfocused: { width: number; height: number }): Promise<void> {
+  const row = customerRow(page)
+  const light = await expectReadableFill(page)
+  await expect(row).not.toHaveCSS('border-radius', '0px')
+  expect(parseColour(await row.evaluate((element) => getComputedStyle(element).outlineColor)).a).toBe(0)
+  const box = await row.boundingBox()
+  expect(box?.width).toBe(unfocused.width)
+  expect(box?.height).toBe(unfocused.height)
+
+  // Never reloaded: a reload would drop the focus.
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'oscuro')
+  expect(await expectReadableFill(page)).not.toBe(light)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('html')).not.toHaveAttribute('data-tema')
+}
+
 async function goToOrigin(page: Page, origin: Origin): Promise<void> {
   if (origin === 'card') {
     await page.goto(CUSTOMERS)
@@ -241,6 +289,9 @@ for (const viewport of VIEWPORTS) {
           const reveals = origin === 'card' && how !== 'close'
           const before = await scrollY(page)
           expect(before).toBeGreaterThan(50)
+          // On a phone, Customers returns to the row; its box is measured while it has no focus.
+          const toRow = origin === 'customers' && viewport.name === 'phone'
+          const unfocused = toRow && how === 'close' ? await customerRow(page).boundingBox() : null
           await opener.click()
           await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
           const saved = reveals ? savedPaymentRow(page) : null
@@ -264,7 +315,11 @@ for (const viewport of VIEWPORTS) {
 
           await expectPlace()
           if (how !== 'full') {
-            await expect(openerOn(page, origin)).toBeFocused()
+            await expect(toRow ? customerRow(page) : openerOn(page, origin)).toBeFocused()
+            if (toRow && how === 'close') {
+              if (unfocused === null) throw new Error('the row has no box')
+              await expectFocusedRowLook(page, unfocused)
+            }
           } else if (origin === 'customers') {
             // Twelve more customers still owe, so the list stays and takes focus.
             await expect(page.locator(':focus')).toHaveAttribute('data-place', 'owed')
@@ -313,3 +368,5 @@ import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 // sites by line number, and a line above them would move every one.
 import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { rowProblems, savedPaymentRow } from './helpers/accountRow.js'
+import type { Locator } from '@playwright/test'
+import { contrastRatio, parseColour } from '../src/test/contrast.js'

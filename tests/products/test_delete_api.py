@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tests.conftest import reason_id
@@ -130,6 +131,29 @@ def test_prices_a_threshold_and_attributes_alone_leave_delete_offered_and_go_wit
     again = _register(client)
     assert _removal(client, again) == "delete"
     assert client.get(f"/api/products/{again}/prices").json() == []
+
+
+def test_deleting_a_variety_removes_the_row_that_holds_its_description(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _register(client)
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+    )
+    assert saved.status_code == 200, saved.text
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": "First line\nSecond line", "id": variety_id},
+        )
+        assert written.rowcount == 1
+
+    assert client.delete(f"/api/products/{variety_id}").status_code == 204
+
+    with engine.connect() as connection:
+        rows = text("SELECT COUNT(*) FROM catalog_attribute WHERE variety_id = :id")
+        assert connection.execute(rows, {"id": variety_id}).scalar_one() == 0
 
 
 def test_deleting_the_last_entry_offers_delete_again(client: TestClient) -> None:

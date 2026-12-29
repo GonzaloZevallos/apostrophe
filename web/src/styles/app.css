@@ -259,6 +259,40 @@ textarea.campo__input {
   resize: vertical;
 }
 
+/* Collect draws its own focus, never as the browser does: a thin accent line on each of its fields and
+ * controls (a filled button holds it off its own fill, where it would not show). On `:focus-within` for a
+ * field. The Date is the shared date row, which draws this same line itself. Only Collect: other screens
+ * sharing these classes are not changed. The "How they pay" list, a Sheet of its own on a phone, is drawn
+ * inside the form, so this reaches its rows. */
+.cuerpo:has(> .cobro__formulario)
+  :is(
+    .campo__input:focus-within,
+    .selector__campo:focus-visible,
+    .selector-lista__filas:focus-visible,
+    .selector-lista__fila:focus-visible,
+    .boton--fila:focus-visible,
+    .boton--enlace:focus-visible,
+    .boton-icono:focus-visible,
+    .boton:focus-visible
+  ) {
+  outline: 2px solid var(--acento);
+}
+
+.cuerpo:has(> .cobro__formulario) .boton:focus-visible {
+  outline-offset: 2px;
+}
+
+/* A list cuts what is drawn past itself and its rows, so their line is drawn inside. */
+.cuerpo:has(> .cobro__formulario) :is(.selector-lista__filas:focus-visible, .selector-lista__fila:focus-visible) {
+  outline-offset: -2px;
+}
+
+/* Chromium fills the focused day, month or year of the date row's invisible input, and a page cannot
+ * restyle that one part alone (`:focus` after the pseudo-element never matches), so none is painted. */
+.cuerpo:has(> .cobro__formulario) .date-row__input::-webkit-datetime-edit {
+  opacity: 0;
+}
+
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
  * input keeps its full width and height and the sign is never part of its value. */
 .campo__monto {
@@ -1778,6 +1812,23 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
   color: var(--tinta);
   text-decoration: none;
+}
+
+/* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
+ * carried past both sides by shadows since the row has no side padding. The transparent outline is
+ * what forced colors draws. A pressed row keeps its own fill alone. */
+@media (max-width: 899.98px) {
+  .lista-clientes__fila:focus {
+    outline: 2px solid transparent;
+  }
+
+  .lista-clientes__fila:focus:not(:active) {
+    border-radius: var(--radio-campo);
+    background-color: var(--fondo-foco);
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--fondo-foco),
+      var(--espacio-sm) 0 0 var(--fondo-foco);
+  }
 }
 
 /* The customer search result's own inner layout (`NuevaVentaCliente.tsx`):
@@ -3839,6 +3890,75 @@ a.boton--enlace {
   align-items: center;
   gap: 8px;
 }
+
+/* ===== catalog-message (`CatalogMessage`): today's message, previewed and edited in one place ===== */
+/* One grid cell stacks the preview or the field with invisible sizers, so it is as tall as the
+ * tallest and the field grows with its text without being measured. `::after` sizes the plain
+ * text (its trailing space gives a final line break, and a blank message, their line); `__sizer`
+ * sizes the bold text behind an untouched field. */
+.catalog-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.catalog-message > *,
+.catalog-message::after {
+  grid-area: 1 / 1;
+}
+
+/* One set of text metrics for all four, or their heights disagree. `font` comes first: the
+ * shorthand resets the size and the line height. 16px also keeps iOS from zooming on focus. */
+.catalog-message__preview,
+.catalog-message__field,
+.catalog-message__sizer,
+.catalog-message::after {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radio-panel);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.catalog-message::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+
+.catalog-message__sizer {
+  visibility: hidden;
+}
+
+/* A grid, so a preview stretched by a taller sizer keeps its text at the top (a button centres it). */
+.catalog-message__preview {
+  display: grid;
+  align-content: start;
+  background: var(--superficie);
+  color: var(--tinta);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.catalog-message__field {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+.catalog-message__preview:focus-visible,
+.catalog-message__field:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+/* ===== end catalog-message ===== */
 
 .catalogo__vista-previa {
   white-space: pre-wrap;
@@ -6002,6 +6122,16 @@ a.boton--enlace {
     background: var(--papel);
   }
 
+  /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
+   * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
+   * room, so nothing moves or scrolls. */
+  .sheet__body:has(> .cobro__formulario) .encabezado-fila,
+  .sheet__body:has(> .cobro__formulario) .sheet__actions {
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
+      var(--espacio-sm) 0 0 var(--papel);
+  }
+
   /* A tap on a sheet's control is a tap, never a double-tap zoom (the phone standard's touch). */
   .sheet button {
     touch-action: manipulation;
@@ -6779,7 +6909,8 @@ a.boton--enlace {
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
  *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
- *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), and the selected variants
+ *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), .catalog-message__preview,
+ *   and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
  * .search-field__clear (the search field's ×) stays transparent, since its box reaches the
@@ -6890,7 +7021,8 @@ a.boton--enlace {
     .inicio-segmento--activa,
     /* Expenses' month arrows rest on the --superficie pill, so the --superficie fill shows nothing. */
     .gastos__mes-boton,
-    .selector__campo
+    .selector__campo,
+    .catalog-message__preview
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   background-color: var(--linea);
@@ -6966,7 +7098,8 @@ a.boton--enlace {
     .fila-stock--enlace,
     .selector__campo,
     .selector-lista__fila,
-    .search-field__clear
+    .search-field__clear,
+    .catalog-message__preview
   ) {
   -webkit-user-select: none;
   user-select: none;
@@ -7965,6 +8098,12 @@ a.boton--enlace {
   flex-direction: column;
   gap: var(--espacio-md);
   padding-bottom: var(--espacio-md);
+}
+
+/* Collect's open block starts with the date row, a filled box with no label above it: it stands clear of the
+ * toggle's line. */
+.cuerpo:has(> .cobro__formulario) .cobro__fila-extra-cuerpo {
+  padding-top: var(--espacio-md);
 }
 
 /* The date price notice and the invisible sizer that holds its lines share one cell, the whole width. */
