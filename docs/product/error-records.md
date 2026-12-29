@@ -56,10 +56,12 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Un error no capturado en el front, y una pantalla que se rompe al dibujarse, cuando hay una Session.
 - Un error inesperado que atrapa una pantalla en una de estas acciones, cuando hay una Session. Registrarlo no cambia lo que muestra la pantalla:
   - de gastos: al guardar o borrar un gasto, o al crear una categoría;
-  - de ventas: al guardar una Sale, deshacerla o anularla, al crear un Customer mientras se asigna uno a una Sale, o al leer las sugerencias de New sale;
+  - de ventas: al guardar una Sale, deshacerla o anularla, o al leer las sugerencias de New sale;
+  - de Customers: al registrar o borrar un Payment, o al guardar un Customer, nuevo o editado, también mientras se asigna uno a una Sale o desde New sale;
   - de las listas de Settings: al editar los Customer types, las Expense categories, los Payment methods (los archivados incluidos) o los Withdrawal reasons, en cualquier lugar donde se muestre esa lista o ese formulario. El registro nunca lleva el nombre tipeado de un tipo, una categoría, un medio o un motivo;
   - de stock: al guardar o borrar una Stock entry, en cualquier lugar donde se muestre su formulario (el paso de stock del Onboarding incluido), o al guardar o borrar un Stock withdrawal, incluida la relectura de los Products que hace su formulario. El registro nunca lleva el Product, la cantidad, el costo ni la nota;
-  - de Publish: al publicar el Catalog desde su pantalla o desde Products, incluida la lectura previa que dice si se puede publicar, y también cuando la persona ya salió de Products.
+  - de Publish: al publicar el Catalog desde su pantalla o desde Products, incluida la lectura previa que dice si se puede publicar, y también cuando la persona ya salió de Products;
+  - de compartir: al compartir por la hoja de compartir del dispositivo. Cerrar la hoja sin compartir no registra nada.
 - Una respuesta que el front no sabe manejar, cuando hay una Session: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 - Un error lanzado dentro de una consulta (query) o de un guardado (mutation) del front, cuando hay una Session.
 
@@ -115,7 +117,7 @@ Vale solo con una Session y dentro del límite de reportes. Un código "conocido
 
 - nadie atrapó un error;
 - se rompe una pantalla al dibujarse;
-- una pantalla atrapa un error inesperado en una de las acciones de gastos, de ventas, de las listas de Settings, de stock o de Publish que nombra "Qué se registra";
+- una pantalla atrapa un error inesperado en una de las acciones de gastos, de ventas, de Customers, de las listas de Settings, de stock, de Publish o de compartir que nombra "Qué se registra";
 - llega una respuesta que el front no sabe manejar, o se lanza un error dentro de una consulta o de un guardado, según la tabla de "Las fallas que el front atrapa".
 
 **Qué recibe**
@@ -181,7 +183,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
 | La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre: el propio de esa acción cuando lo tiene, como el de un Payment method que no se pudo mover en Settings, o "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada. Con una Session, se registra si nadie lo atrapó, si ocurrió dentro de una consulta o de un guardado, y también cuando es un error inesperado en una de las acciones de gastos, de ventas, de las listas de Settings, de stock o de Publish que nombra "Qué se registra", como la lectura de las sugerencias de New sale, anular o deshacer una Sale desde su página cuando la persona ya salió de ella, o la lectura previa a publicar desde Products cuando la persona ya salió de ahí |
+| Un error sin efecto visible | No se muestra nada. Con una Session, se registra si nadie lo atrapó, si ocurrió dentro de una consulta o de un guardado, y también cuando es un error inesperado en una de las acciones de gastos, de ventas, de Customers, de las listas de Settings, de stock, de Publish o de compartir que nombra "Qué se registra", como la lectura de las sugerencias de New sale, o anular o deshacer una Sale desde su página cuando la persona ya salió de ella, o la lectura previa a publicar desde Products cuando la persona ya salió de ahí |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
 - La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
@@ -200,9 +202,9 @@ Que no haya registros no quiere decir que no haya habido errores:
 - En un iPhone, el registro de una respuesta que el front no sabe manejar puede no decir qué función de la API hizo el pedido. Hasta donde se sabe (no está verificado en un dispositivo), el motor de su navegador saca del stack a una función que solo devuelve otra llamada, y así están escritas muchas de las funciones de la API. Esos registros pueden quedar con el lugar `src/api/client.ts#send`, y entonces los del mismo tipo comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente. La falla se registra igual, con su tipo, su ruta y su release. Un error lanzado dentro de una consulta o de un guardado conserva su propio stack, así que no lo alcanza de la misma manera.
 - Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - Tampoco deja registro un error que ocurre antes de que la app sepa que hay una Session (la primera respuesta de `/auth/me`).
-- Un guardado que no usa una mutation se registra igual cuando el front no sabe manejar su respuesta, porque la juzga el cliente de la API. Un bug lanzado en el código propio de ese guardado no deja registro si la pantalla lo atrapa, salvo en las acciones de gastos, de ventas, de las listas de Settings, de stock y de Publish que nombra "Qué se registra".
+- Un guardado que no usa una mutation se registra igual cuando el front no sabe manejar su respuesta, porque la juzga el cliente de la API. Un bug lanzado en el código propio de ese guardado no deja registro si la pantalla lo atrapa, salvo en las acciones de gastos, de ventas, de Customers, de las listas de Settings, de stock, de Publish y de compartir que nombra "Qué se registra".
 - Una fila ilegible en una lista que igual se muestra no deja registro.
-- Un bug que una pantalla atrapa en su propio código, por fuera de las consultas y los guardados, no deja registro, salvo en las acciones de gastos, de ventas, de las listas de Settings, de stock y de Publish que nombra "Qué se registra". Las demás pantallas de Settings siguen sin dejarlo.
+- Un bug que una pantalla atrapa en su propio código, por fuera de las consultas y los guardados, no deja registro, salvo en las acciones de gastos, de ventas, de Customers, de las listas de Settings, de stock, de Publish y de compartir que nombra "Qué se registra". Las demás pantallas de Settings siguen sin dejarlo.
 - Un `throw null` o un `throw undefined` que nadie atrapa no deja registro cuando llega como error no capturado. Dentro de una promesa llega como un rechazo sin atrapar, y ese sí se registra.
 - Un error del front que no llega a la instalación se puede perder, y una falla del propio reporte es silenciosa.
 - En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.

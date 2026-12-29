@@ -196,27 +196,32 @@ export function sellerMustFix(input: { pricing: NewSalePricing; shipping: string
   return shippingRefusalOf(shipping, format) !== null || (pricing.kind !== 'notReady' && pricing.unpricedIds.length > 0)
 }
 
-/** What Collect can do with the sale: the one place that decides it. Checked in this order: not ready is
- * `loading`; any refused line or line with no price on the date is `unpriced` (whatever the shipping text,
- * and whether or not the Customer's type is in); a pending type is `loading`; a shipping the save cannot read
- * is `shippingInvalid`; otherwise `ready` with the sale the save takes. */
+/** What Collect can do with the sale: the one place that decides it. */
 export type CollectState =
-  | { kind: 'loading' }
-  | { kind: 'unpriced'; lines: readonly { id: number; name: string }[] }
-  | { kind: 'shippingInvalid' }
-  | { kind: 'ready'; sale: CompleteSale }
+  | { kind: 'waiting' }
+  | { kind: 'fix'; warnings: readonly { id: number; name: string }[] }
+  | { kind: 'ready'; complete: CompletePricing }
 
-/** A line has no price only when its `pricing` is `null`: a Gift or a Special price line is never judged
- * by those fields here. `nameOf` gives the product's name for the id of each unpriced line, in draft order
- * (a draft line's id is its product id as text, `saleLineInputsOf`). */
-export function collectStateOf(pricing: NewSalePricing, nameOf: (id: number) => string): CollectState {
-  if (pricing.kind === 'notReady') return { kind: 'loading' }
-  // A refused line (its Product is gone) reads as a no-price line: both come from `unpricedIds`, the list `complete` is gated on.
-  const lines = pricing.unpricedIds.map((id) => ({ id, name: nameOf(id) }))
-  if (lines.length > 0) return { kind: 'unpriced', lines }
-  if (pricing.kind === 'typePending') return { kind: 'loading' }
-  if (pricing.complete === null) return { kind: 'shippingInvalid' }
-  return { kind: 'ready', sale: pricing.complete.sale }
+/** Checked in this order: whatever `sellerMustFix` says is `fix`, whether or not the date's reads or the
+ * Customer's type are in; then a complete sale is `ready`, with what the save is built from; anything else
+ * is `waiting`. A line has no price only when its `pricing` is `null`: a Gift or a Special price line is never
+ * judged by those fields here. `nameOf` gives the product's name for the id of each unpriced line, in draft
+ * order (a draft line's id is its product id as text, `saleLineInputsOf`). */
+export function collectStateOf(input: {
+  pricing: NewSalePricing
+  shipping: string
+  format: MoneyFormat
+  nameOf: (id: number) => string
+}): CollectState {
+  const { pricing, shipping, format, nameOf } = input
+  if (sellerMustFix({ pricing, shipping, format })) {
+    // A refused line (its Product is gone) reads as a no-price line: both come from `unpricedIds`, the list
+    // `complete` is gated on. A refused shipping is explained by its own row, so it adds no warning.
+    const ids = pricing.kind === 'notReady' ? [] : pricing.unpricedIds
+    return { kind: 'fix', warnings: ids.map((id) => ({ id, name: nameOf(id) })) }
+  }
+  if (pricing.kind === 'priced' && pricing.complete !== null) return { kind: 'ready', complete: pricing.complete }
+  return { kind: 'waiting' }
 }
 
 export type CollectFigure = { kind: 'loading' } | { kind: 'none' } | { kind: 'total'; total: number }
@@ -228,10 +233,9 @@ export interface CollectView {
    * It carries goods figures (the lines only, no shipping), never `figure.total`. The loading mark is the
    * caller's, read as `view.figure.kind === 'loading'`. */
   note: { date: string; oldTotal: number; newTotal: number } | null
-  canSend: boolean
 }
 
-/** What Collect shows and whether it can send, all read from the one `collectState`. `snapshot` is the
+/** What Collect shows, all read from the one `collectState`: the loading figure only while waiting. `snapshot` is the
  * date and the goods total Collect opened with: `snapshot.total` is the lines only, no shipping. The figure
  * is the full `totals.total`; the note compares `totals.goods`, so a shipping edit never adds or removes it. */
 export function collectViewOf(input: {
@@ -241,20 +245,17 @@ export function collectViewOf(input: {
 }): CollectView {
   const { collectState, snapshot, date } = input
   switch (collectState.kind) {
-    case 'loading':
-      return { figure: { kind: 'loading' }, warnings: [], note: null, canSend: false }
-    case 'unpriced':
-      return { figure: { kind: 'none' }, warnings: collectState.lines, note: null, canSend: false }
-    case 'shippingInvalid':
-      return { figure: { kind: 'none' }, warnings: [], note: null, canSend: false }
+    case 'waiting':
+      return { figure: { kind: 'loading' }, warnings: [], note: null }
+    case 'fix':
+      return { figure: { kind: 'none' }, warnings: collectState.warnings, note: null }
     case 'ready': {
-      const { goods, total } = collectState.sale.totals
+      const { goods, total } = collectState.complete.sale.totals
       const changed = date !== snapshot.date && goods !== snapshot.total
       return {
         figure: { kind: 'total', total },
         warnings: [],
         note: changed ? { date, oldTotal: snapshot.total, newTotal: goods } : null,
-        canSend: true,
       }
     }
     default: {

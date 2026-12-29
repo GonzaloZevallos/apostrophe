@@ -22,7 +22,7 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 ### Elegida sin Customer
 
 - Apenas se elige, debajo del campo aparece "Owing needs a customer. Pick one, or choose how they pay.", con el Attention icon y la acción "Choose a customer". No hace falta tocar Collect para verla.
-- Tocar Collect así no manda ningún pedido y la línea sigue. Si hay un total, el foco va al campo; sin total, el toque no hace nada.
+- Tocar Collect así no manda ningún pedido y la línea sigue. Si hay un total, el foco va al campo; sin total, Collect se ve no disponible y el toque no mueve el foco (ver `collect-total.md`).
 - La línea y la acción se van al elegir un Payment method o cuando la venta tiene Customer.
 - Si después se saca el Customer con "Owes it" elegida, la elección se conserva y Collect vuelve a mostrar la línea y la acción.
 - La acción nunca guarda la venta ni pregunta "Discard the sale?". Para guardar hay que tocar Collect.
@@ -45,7 +45,7 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 - Al elegir o crear un Customer se vuelve a Collect con "Owes it" elegida y ese Customer a la vista.
 - Salir de la búsqueda con Close, con volver atrás o con "No customer" también vuelve a Collect, con "Owes it" y la línea.
 - Cerrar Create customer sin guardar vuelve a la búsqueda, y el recorrido sigue. "Discard the customer?" no lo corta.
-- Si no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect se reabre igual, sin total, con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type. Se ven el nombre del Customer, si hay uno, y qué hay que corregir. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
+- Si no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect se reabre igual, sin total y en estado fix (ver `collect-total.md`), con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type. Se ven el nombre del Customer, si hay uno, y qué hay que corregir. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
 
 ### En la computadora
 
