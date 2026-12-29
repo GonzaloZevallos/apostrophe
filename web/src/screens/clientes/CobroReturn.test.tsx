@@ -18,7 +18,7 @@ import { consumePaymentReturn, peekPaymentReturn } from '../../paymentReturn'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { router as appRouter } from '../../router'
-import { CUSTOMERS, HOME } from '../../routes'
+import { CUSTOMER, CUSTOMERS, HOME, pathTo } from '../../routes'
 import { renderWithViewport } from '../../test-viewport'
 import type { Viewport } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
@@ -116,6 +116,11 @@ describe.each<[string, string, string]>([
   test.each<Viewport>(['phone', 'computer'])('on a %s a save and Close focus the customer\'s control, Back does not, and each exit leaves no hand-off', async (viewport) => {
     const router = renderFrom(origin, viewport)
     const collect = async () => (await screen.findAllByRole('link', { name: COLLECT }))[0]!
+    // Customers on a phone returns to the row link, which opens the card (payment-return.md).
+    const toRow = origin === CUSTOMERS && viewport === 'phone'
+    const row = async () =>
+      (await screen.findAllByRole('link', { name: /Ana Pérez/ })).find((link) => link.getAttribute('href') === pathTo(CUSTOMER, { id: 1 }))!
+    const target = toRow ? row : collect
 
     // Opening writes nothing; Close focuses the control and the origin takes the hand-off.
     await open()
@@ -125,10 +130,10 @@ describe.each<[string, string, string]>([
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(origin))
     expect(router.state.historyAction).toBe('POP')
-    await waitFor(async () => expect(await collect()).toHaveFocus())
+    await waitFor(async () => expect(await target()).toHaveFocus())
     expect(peekPaymentReturn()).toBeNull()
     await userEvent.tab()
-    expect(await collect()).not.toHaveFocus()
+    expect(await target()).not.toHaveFocus()
 
     // Open → Back: nothing is left and nothing is focused.
     await open()
@@ -136,14 +141,15 @@ describe.each<[string, string, string]>([
     await waitFor(() => expect(router.state.location.pathname).toBe(origin))
     await pause()
     expect(peekPaymentReturn()).toBeNull()
-    expect(await collect()).not.toHaveFocus()
+    expect(await target()).not.toHaveFocus()
+    if (origin === CUSTOMERS) expect(await row()).not.toHaveFocus()
 
     // Open → save: the origin focuses the customer's control, and the hand-off is taken.
     await open()
     await choosePaymentMethod(userEvent, 'Cash')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(origin))
-    await waitFor(async () => expect(await collect()).toHaveFocus())
+    await waitFor(async () => expect(await target()).toHaveFocus())
     expect(peekPaymentReturn()).toBeNull()
 
     // The next open starts clean: the save left nothing, and a Back right after it focuses nothing.

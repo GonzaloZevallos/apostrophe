@@ -488,7 +488,7 @@ Solo por debajo de 900 px. Cada regla de acá rige bajo ese corte. Las disposici
   - el renombrar, el formulario del aviso de Stock bajo y el formulario de Catalog attributes de un Product;
   - agregar y editar un Payment method.
 - **Excepción conocida**: Change password, el editor de Expense categories y la ventana superpuesta de Customer nuevo de New sale conservan la ventana superpuesta vieja en el celular, sin acción fija. El ADR del `Sheet` (ADR-0062) los nombra. Es una excepción a la acción fija del criterio 19, no una falla de él.
-- **El foco de Record payment**: en el celular, abrirlo pone el foco en su primer campo, no en su título; su diálogo modal de computadora sigue enfocando el título. Cerrar sigue devolviendo el foco al "Collect" o "Record payment" que se tocó (payments.md).
+- **El foco de Record payment**: en el celular, abrirlo pone el foco en su primer campo, no en su título; su diálogo modal de computadora sigue enfocando el título. Cerrar sigue devolviendo el foco al "Collect" o "Record payment" que se tocó, salvo en Customers en el teléfono: ahí el foco va al link de la fila del Customer, el que abre su ficha; en la computadora sigue yendo a "Collect" ([payment-return.md](payment-return.md)).
 - **La elección de pago de New sale**:
   - La elección Paid · Owing sigue visible arriba de la franja inferior del formulario de Sale; bajo Paid, el campo "Payment method" ofrece los medios propios del Business (sales.md, payment-methods.md).
   - Save nunca se deshabilita. No parece listo hasta que se hace una elección: hasta entonces se dibuja como botón secundario y después como botón principal.
