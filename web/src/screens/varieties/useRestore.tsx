@@ -31,6 +31,7 @@ import { useViewport } from '../../shell/useViewport'
 import type { Variety } from '../Variedades'
 import { restoreLanding, type Landing } from './restoreLanding'
 import { VARIETIES_TEXT } from '../../copy/varieties'
+import { reportUnexpected } from '../../errorReports/report'
 
 type Problem = 'gone' | 'offline' | 'failed'
 
@@ -63,6 +64,7 @@ export function useRestore(): {
       await restoreVariety(varietyId)
       onRestored()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         refresh()
         setProblem('gone')

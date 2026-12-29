@@ -1,10 +1,11 @@
-"""The Catalog's text module writes no currency symbol: the symbol is the business's own
-`MoneyFormat` (GH-318). Docstrings may show an example; no other string may hold a `$`."""
+"""The Catalog's domain writes no currency symbol: the symbol is the business's own
+`MoneyFormat` (GH-318), in every layout. Every module of the package is read, so a new one is
+covered. Docstrings may show an example; no other string may hold a `$`."""
 
 import ast
 from pathlib import Path
 
-TEXT_MODULE = Path(__file__).resolve().parents[2] / "app" / "catalog" / "domain" / "text.py"
+DOMAIN = Path(__file__).resolve().parents[2] / "app" / "catalog" / "domain"
 
 
 def dollar_literals(source: str) -> list[int]:
@@ -26,8 +27,13 @@ def dollar_literals(source: str) -> list[int]:
     ]
 
 
-def test_the_catalog_text_module_holds_no_dollar_literal() -> None:
-    assert dollar_literals(TEXT_MODULE.read_text(encoding="utf-8")) == []
+def test_no_catalog_domain_module_holds_a_dollar_literal() -> None:
+    modules = sorted(DOMAIN.glob("*.py"))
+
+    assert {"text.py", "figures.py", "entry.py", "spanish_layout.py"} <= {m.name for m in modules}
+    assert {m.name: dollar_literals(m.read_text(encoding="utf-8")) for m in modules} == {
+        m.name: [] for m in modules
+    }
 
 
 def test_a_dollar_literal_outside_a_docstring_is_found() -> None:
