@@ -3857,6 +3857,75 @@ a.boton--enlace {
   gap: 8px;
 }
 
+/* ===== catalog-message (`CatalogMessage`): today's message, previewed and edited in one place ===== */
+/* One grid cell stacks the preview or the field with invisible sizers, so it is as tall as the
+ * tallest and the field grows with its text without being measured. `::after` sizes the plain
+ * text (its trailing space gives a final line break, and a blank message, their line); `__sizer`
+ * sizes the bold text behind an untouched field. */
+.catalog-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.catalog-message > *,
+.catalog-message::after {
+  grid-area: 1 / 1;
+}
+
+/* One set of text metrics for all four, or their heights disagree. `font` comes first: the
+ * shorthand resets the size and the line height. 16px also keeps iOS from zooming on focus. */
+.catalog-message__preview,
+.catalog-message__field,
+.catalog-message__sizer,
+.catalog-message::after {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radio-panel);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.catalog-message::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+
+.catalog-message__sizer {
+  visibility: hidden;
+}
+
+/* A grid, so a preview stretched by a taller sizer keeps its text at the top (a button centres it). */
+.catalog-message__preview {
+  display: grid;
+  align-content: start;
+  background: var(--superficie);
+  color: var(--tinta);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.catalog-message__field {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+.catalog-message__preview:focus-visible,
+.catalog-message__field:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+/* ===== end catalog-message ===== */
+
 .catalogo__vista-previa {
   white-space: pre-wrap;
   background: var(--superficie);
@@ -6796,7 +6865,8 @@ a.boton--enlace {
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
  *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
- *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), and the selected variants
+ *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), .catalog-message__preview,
+ *   and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
  * .search-field__clear (the search field's ×) stays transparent, since its box reaches the
@@ -6907,7 +6977,8 @@ a.boton--enlace {
     .inicio-segmento--activa,
     /* Expenses' month arrows rest on the --superficie pill, so the --superficie fill shows nothing. */
     .gastos__mes-boton,
-    .selector__campo
+    .selector__campo,
+    .catalog-message__preview
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   background-color: var(--linea);
@@ -6983,7 +7054,8 @@ a.boton--enlace {
     .fila-stock--enlace,
     .selector__campo,
     .selector-lista__fila,
-    .search-field__clear
+    .search-field__clear,
+    .catalog-message__preview
   ) {
   -webkit-user-select: none;
   user-select: none;

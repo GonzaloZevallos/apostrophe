@@ -16,6 +16,7 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'help', key: 'products:publish.nothingToOffer' },
   { kind: 'help', key: 'products:publish.notReady.noBot' },
   { kind: 'help', key: 'products:publish.notReady.noChannel' },
+  { kind: 'help', key: 'products:publish.sendsTheAppsText' },
   { kind: 'help', key: 'products:edit.savedPrices' },
   { kind: 'help', key: 'products:edit.locked' },
   { kind: 'help', key: 'products:priceForm.listPriceHelp' },
