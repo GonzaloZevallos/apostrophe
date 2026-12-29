@@ -127,6 +127,17 @@ test('Copiar still works through the execCommand fallback on a plain-http, non-l
     () => (window as unknown as ExecCommandSpy).__copiedViaExecCommand,
   )
   expect(copied).toEqual([EXPECTED_PLAIN_TEXT])
+
+  // With an edit and the field focused, one tap hands `execCommand` the edited text.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'How it looks in Telegram' }).click()
+  const field = page.getByRole('textbox', { name: 'How it looks in Telegram' })
+  await field.fill('Hola Ana, **2x1** hoy')
+  await expect(field).toBeFocused()
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as ExecCommandSpy).__copiedViaExecCommand.at(-1)))
+    .toBe('Hola Ana, **2x1** hoy')
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
