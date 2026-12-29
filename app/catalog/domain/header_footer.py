@@ -7,6 +7,7 @@ dropped. Inner text, blank lines included, is kept exactly as typed.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.catalog.domain.errors import FooterTooLong, HeaderTooLong
 
@@ -24,6 +25,13 @@ def header_footer_text(raw: str) -> str:
     while end > start and lines[end - 1].strip() == "":
         end -= 1
     return "\n".join(lines[start:end])
+
+
+class CatalogLanguageChoice(StrEnum):
+    """The values of a Business's Catalog language (CONTEXT.md: Catalog language)."""
+
+    ENGLISH = "english"
+    SPANISH = "spanish"
 
 
 @dataclass(frozen=True)
