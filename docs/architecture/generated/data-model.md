@@ -26,6 +26,7 @@ erDiagram
     VARCHAR(64) emoji "nullable"
     INTEGER indica_share "nullable"
     VARCHAR(200) aroma "nullable"
+    VARCHAR(500) description "nullable"
   }
   catalog_header_footer {
     INTEGER id PK
