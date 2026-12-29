@@ -7,6 +7,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, useState, type Ref } from 'react'
 import { describe, expect, test } from 'vitest'
+import css from '../styles/app.css?raw'
 import CatalogMessage from './CatalogMessage'
 
 const LABEL = "Today's message"
@@ -201,5 +202,103 @@ describe('blur', () => {
     expect(field().value).toBe(PLAIN)
     expect(field()).toHaveFocus()
     noPreview()
+  })
+})
+
+const SHARED = [
+  '.catalog-message__preview',
+  '.catalog-message__field',
+  '.catalog-message__sizer',
+  '.catalog-message::after',
+]
+
+/** What the message's rules in `app.css` fail to say (jsdom lays nothing out, so they are read as text). */
+function cssProblems(source: string): string[] {
+  const rules = [...source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({
+    selectors: (rule[1] ?? '').split(',').map((part) => part.trim()),
+    body: (rule[2] ?? '').replace(/\s+/g, ' '),
+  }))
+  const bodyOf = (selector: string) =>
+    rules
+      .filter((rule) => rule.selectors.includes(selector))
+      .map((rule) => rule.body)
+      .join(' ')
+  const problems: string[] = []
+
+  const shared = rules.find((rule) => SHARED.every((selector) => rule.selectors.includes(selector)))?.body ?? ''
+  for (const declaration of [
+    'font: inherit;',
+    'font-size: 16px;',
+    'line-height: 1.6;',
+    'padding: 14px;',
+    'border: 0;',
+    'width: 100%;',
+    'box-sizing: border-box;',
+    'white-space: pre-wrap;',
+    'overflow-wrap: anywhere;',
+  ]) {
+    if (!shared.includes(declaration)) problems.push(`the shared rule lacks ${declaration}`)
+  }
+  if (shared.indexOf('font: inherit') > shared.indexOf('font-size')) {
+    problems.push('the font shorthand comes after font-size and resets it')
+  }
+
+  for (const [selector, declaration] of [
+    ['.catalog-message', 'display: grid;'],
+    ['.catalog-message > *', 'grid-area: 1 / 1;'],
+    ['.catalog-message::after', 'grid-area: 1 / 1;'],
+    ['.catalog-message::after', "content: attr(data-text) ' ';"],
+    ['.catalog-message::after', 'visibility: hidden;'],
+    ['.catalog-message__sizer', 'visibility: hidden;'],
+    ['.catalog-message__preview', 'touch-action: manipulation;'],
+    ['.catalog-message__preview', 'text-align: start;'],
+    ['.catalog-message__field', 'overflow: hidden;'],
+    ['.catalog-message__field', 'resize: none;'],
+    ['.catalog-message__field', 'display: block;'],
+  ] as const) {
+    if (!bodyOf(selector).includes(declaration)) problems.push(`${selector} lacks ${declaration}`)
+  }
+
+  for (const rule of rules) {
+    for (const selector of rule.selectors.filter((each) => each.includes('.catalog-message'))) {
+      if (/min-height|field-sizing/.test(rule.body)) problems.push(`${selector} sets min-height or field-sizing`)
+      if (/(?<!:not\():disabled/.test(selector) || /opacity:/.test(rule.body)) {
+        problems.push(`${selector} changes the look of a disabled preview`)
+      }
+      const blockOrField = /\.catalog-message(__field)?(?![\w-])/.test(selector)
+      if (blockOrField && /user-select: none/.test(rule.body)) problems.push(`${selector} sets user-select: none`)
+      const pressed = rule.selectors.some((each) => each.includes(':active'))
+      if (/\.catalog-message(?![\w-])/.test(selector) && pressed) {
+        problems.push(`${selector} presses the whole block`)
+      }
+    }
+  }
+  return problems
+}
+
+describe('the rules in app.css', () => {
+  test('one grid cell stacks preview, field and sizers with one set of text metrics', () => {
+    expect(cssProblems(css)).toEqual([])
+  })
+
+  test.each([
+    ['.catalog-message__field { min-height: 40px; }', '.catalog-message__field sets min-height or field-sizing'],
+    ['.catalog-message__field { field-sizing: content; }', '.catalog-message__field sets min-height or field-sizing'],
+    ['.catalog-message__field { user-select: none; }', '.catalog-message__field sets user-select: none'],
+    [':is(.boton, .catalog-message) { user-select: none; }', '.catalog-message) sets user-select: none'],
+    [':is(.catalog-message, .boton):active { color: red; }', ':is(.catalog-message presses the whole block'],
+    [
+      '.catalog-message__preview:disabled { color: red; }',
+      '.catalog-message__preview:disabled changes the look of a disabled preview',
+    ],
+  ])('rejects %s', (rule, problem) => {
+    expect(cssProblems(`${css}\n${rule}`)).toContain(problem)
+  })
+
+  test('rejects a sheet without the rules, or with font-size before the shorthand', () => {
+    expect(cssProblems('')).toContain('the shared rule lacks font-size: 16px;')
+    expect(cssProblems('')).toContain('.catalog-message__preview lacks touch-action: manipulation;')
+    const swapped = `${SHARED.join(', ')} { font-size: 16px; font: inherit; }`
+    expect(cssProblems(swapped)).toContain('the font shorthand comes after font-size and resets it')
   })
 })
