@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next'
 import { DATES_TEXT } from '../copy/dates'
-import { INICIO_TEXT } from '../copy/inicio'
 /**
  * Formats API dates (`"YYYY-MM-DD"` strings, the business day, ADR-0001) and API
  * months (`"YYYY-MM"`). The front never reads the device's clock, zone or locale here, and
@@ -118,17 +117,43 @@ export function formatWeekdayDay(iso: string, language: string): string {
   return spanish ? capitalise(text) : text
 }
 
+const WEEKDAY_KEYS = [
+  'inicio:weekday.monday',
+  'inicio:weekday.tuesday',
+  'inicio:weekday.wednesday',
+  'inicio:weekday.thursday',
+  'inicio:weekday.friday',
+  'inicio:weekday.saturday',
+  'inicio:weekday.sunday',
+] as const
+
+const MONTH_KEYS = [
+  'inicio:month.january',
+  'inicio:month.february',
+  'inicio:month.march',
+  'inicio:month.april',
+  'inicio:month.may',
+  'inicio:month.june',
+  'inicio:month.july',
+  'inicio:month.august',
+  'inicio:month.september',
+  'inicio:month.october',
+  'inicio:month.november',
+  'inicio:month.december',
+] as const
+
 /** `"2026-10-29"` → `"Thursday 29 October"`: the weekday, the day with no leading zero and the
- * month, no comma, no year, always in English. The weekday is read in UTC from an instant built
- * from the date's digits, so the device's zone cannot move it; both words come from the copy module. */
-export function formatDateLine(iso: string): string {
+ * month, no comma, no year, in that order in every language. The weekday is read in UTC from an
+ * instant built from the date's digits, so the device's zone cannot move it. The caller passes its
+ * `t`, so both words are resolved on that render and follow a language switch. */
+export function formatDateLine(iso: string, t: TFunction): string {
   const { year, month, day } = parseDate(iso)
   if (!isIsoDate(iso)) throw new Error(`not an API date: ${iso}`)
   const sundayFirst = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()
-  const weekdayWord = INICIO_TEXT.weekdays[(sundayFirst + 6) % 7]
-  const monthWord = INICIO_TEXT.months[Number(month) - 1]
-  if (weekdayWord === undefined || monthWord === undefined) throw new Error(`not an API date: ${iso}`)
-  return `${weekdayWord} ${Number(day)} ${monthWord}`
+  const weekdayKey = WEEKDAY_KEYS[(sundayFirst + 6) % 7]
+  const monthKey = MONTH_KEYS[Number(month) - 1]
+  if (weekdayKey === undefined || monthKey === undefined) throw new Error(`not an API date: ${iso}`)
+  return `${t(weekdayKey)} ${Number(day)} ${t(monthKey)}`
 }
 
 /** `"2026-10-09"` → `"09/10"`, with no "today" to compare against: for a footer

@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 
 def _register(client: TestClient, name: str = "24K Gold") -> int:
@@ -194,3 +196,29 @@ def test_an_archived_variety_is_still_read_by_its_id(client: TestClient) -> None
 
     assert response.status_code == 200
     assert response.json()["archived"] is True
+
+
+def test_archiving_and_restoring_a_variety_keep_its_stored_description(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _register(client)
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+    )
+    assert saved.status_code == 200, saved.text
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": "First line\nSecond line", "id": variety_id},
+        )
+        assert written.rowcount == 1
+    stored = text("SELECT description FROM catalog_attribute WHERE variety_id = :id")
+
+    for action in ("archive", "restore"):
+        response = client.post(f"/api/products/{variety_id}/{action}")
+
+        assert response.status_code == 200, response.text
+        with engine.connect() as connection:
+            kept = connection.execute(stored, {"id": variety_id}).scalar_one()
+        assert kept == "First line\nSecond line", action

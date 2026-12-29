@@ -246,3 +246,233 @@ describe('fill: the placeholders a baseline entry has no argument for', () => {
     expect(mappingProblems(files, [noArgs], bundle)).toEqual([])
   })
 })
+
+describe('parsing the two forms', () => {
+  const parse = (mapping: string) => () => parseMappings('x.json', `{"a.ts:f":${mapping}}`)
+
+  test('reads a rows mapping, with nulls in params and a fill per item', () => {
+    const parsed = parseMappings('x.json', '{"a.ts:f":{"rows":[{"key":"x:a","params":[null,"date"]},{"key":"x:b","fill":{"name":""}}]}}')
+
+    expect(parsed.mappings['a.ts:f']).toEqual({ rows: [{ key: 'x:a', params: [null, 'date'] }, { key: 'x:b', fill: { name: '' } }] })
+  })
+
+  test('reads trim on the single form', () => {
+    expect(parseMappings('x.json', '{"a.ts:f":{"key":"x:a","trim":true}}').mappings['a.ts:f']).toEqual({ key: 'x:a', trim: true })
+  })
+
+  test.each([
+    ['an unknown field', '{"key":"x:a","Secret words":"x"}', 'x.json: a.ts:f has an unknown field'],
+    ['an unknown field beside rows', '{"rows":[{"key":"x:a"}],"params":[]}', 'x.json: a.ts:f has an unknown field'],
+    ['an unknown field in an item', '{"rows":[{"key":"x:a"},{"key":"x:b","Secret words":1}]}', 'x.json: a.ts:f item 1 has an unknown field'],
+    ['key together with rows', '{"key":"x:a","rows":[{"key":"x:a"}]}', 'x.json: a.ts:f holds both key and rows'],
+    ['rows that is empty', '{"rows":[]}', 'x.json: a.ts:f rows is not a list of items'],
+    ['rows that is no list', '{"rows":{}}', 'x.json: a.ts:f rows is not a list of items'],
+    ['an item with no key', '{"rows":[{"params":[]}]}', 'x.json: a.ts:f item 0 is not {key, params?}'],
+    ['an item that is no object', '{"rows":["x:a"]}', 'x.json: a.ts:f item 0 is not {key, params?}'],
+    ['item params holding a number', '{"rows":[{"key":"x:a","params":[1]}]}', 'x.json: a.ts:f item 0 params is not a list of names or nulls'],
+    ['an item fill that is no record of texts', '{"rows":[{"key":"x:a","fill":{"name":1}}]}', 'x.json: a.ts:f item 0 fill is not a record of texts'],
+    ['trim other than true', '{"key":"x:a","trim":false}', 'x.json: a.ts:f trim is not true'],
+    ['trim on the rows form', '{"rows":[{"key":"x:a"}],"trim":true}', 'x.json: a.ts:f trim belongs to the single form only'],
+    ['trim on an item', '{"rows":[{"key":"x:a","trim":true}]}', 'x.json: a.ts:f item 0 trim belongs to the single form only'],
+    ['null in the params of the single form', '{"key":"x:a","params":[null]}', 'x.json: a.ts:f params is not a list of names'],
+  ])('refuses %s', (_shape, mapping, message) => {
+    expect(parse(mapping)).toThrow(new Error(message))
+  })
+})
+
+const only = (source: string, mapping: MappingFile['mappings'][string]): MappingFile[] => [{ file: 'x.json', mappings: { [source]: mapping } }]
+
+describe('rows: one item per committed row', () => {
+  // expiryLine(isNewBusiness, date): the boolean picks the key and no key places it.
+  const expiry: Entry[] = [
+    { source: 'a.ts:expiryLine', args: [false, '28/09'], text: 'Renews on 28/09' },
+    { source: 'a.ts:expiryLine', args: [true, '28/09'], text: 'Free until 28/09' },
+  ]
+  // joinBusiness(name): the key without a name is filled with the null argument, as text.
+  const join: Entry[] = [
+    { source: 'a.ts:joinBusiness', args: ['Rosa Flowers'], text: 'Join Rosa Flowers' },
+    { source: 'a.ts:joinBusiness', args: [null], text: 'Join null' },
+  ]
+  const bundle = { x: { renews: 'Renews on {{date}}', free: 'Free until {{date}}', join: 'Join {{business}}' } }
+  const renews = { key: 'x:renews', params: [null, 'date'] }
+  const free = { key: 'x:free', params: [null, 'date'] }
+  const joined: MappingFile['mappings'][string] = {
+    rows: [
+      { key: 'x:join', params: ['business'] },
+      { key: 'x:join', params: [null], fill: { business: 'null' } },
+    ],
+  }
+
+  test('a branching text passes with a key per branch', () => {
+    expect(mappingProblems(only('a.ts:expiryLine', { rows: [renews, free] }), expiry, bundle)).toEqual([])
+  })
+
+  test('two keys swapped are reported row by row', () => {
+    expect(mappingProblems(only('a.ts:expiryLine', { rows: [free, renews] }), expiry, bundle)).toEqual([
+      'a.ts:expiryLine row 0: renders another text in en',
+      'a.ts:expiryLine row 1: renders another text in en',
+    ])
+  })
+
+  test('a null argument is left unplaced and proved through a fill', () => {
+    const files = only('a.ts:joinBusiness', joined)
+
+    expect(mappingProblems(files, join, bundle)).toEqual([])
+    expect(mappedRows(files, join).rows.map((row) => row.args)).toEqual([{ business: 'Rosa Flowers' }, { business: 'null' }])
+  })
+
+  test('another number of items than of rows is one problem, and the source yields no row', () => {
+    const files = only('a.ts:expiryLine', { rows: [renews] })
+
+    expect(mappingProblems(files, expiry, bundle)).toEqual(['a.ts:expiryLine: 1 items against 2 rows'])
+    expect(mappedRows(files, expiry).rows).toEqual([])
+  })
+
+  test('counts as mapped once for coverage', () => {
+    const files = only('a.ts:expiryLine', { rows: [renews, free] })
+
+    expect(coverageProblems({}, expiry, files)).toEqual([])
+    expect(coverageProblems({}, expiry, [...files, ...files])).toEqual(['a.ts:expiryLine: mapped 2 times'])
+  })
+
+  test.each([
+    ['as many args as params', { key: 'x:renews', params: ['date'] }, 'a.ts:expiryLine row 0: 2 args against 1 params'],
+    ['a name in PLACEHOLDERS', { key: 'x:renews', params: [null, 'stranger'] }, 'a.ts:expiryLine row 0: the param stranger is not in PLACEHOLDERS'],
+    ['a fill name in PLACEHOLDERS', { key: 'x:renews', params: [null, 'date'], fill: { stranger: '' } }, 'a.ts:expiryLine row 0: the fill stranger is not in PLACEHOLDERS'],
+    ['a fill name that is no param', { key: 'x:renews', params: [null, 'date'], fill: { date: '' } }, 'a.ts:expiryLine row 0: the fill date is also a param'],
+    ['a name once in params', { key: 'x:renews', params: ['date', 'date'] }, 'a.ts:expiryLine row 0: the param date is repeated'],
+    ['no boolean placed', { key: 'x:renews', params: ['name', 'date'] }, 'a.ts:expiryLine row 0: argument 0 is not a string or a number'],
+  ])('asks of an item %s', (_rule, item, problem) => {
+    const files = only('a.ts:expiryLine', { rows: [item, free] })
+
+    expect(mappingProblems(files, expiry, bundle)).toEqual([problem])
+    expect(mappedRows(files, expiry).rows.map((row) => row.index)).toEqual([1])
+  })
+})
+
+describe('rows: a fill holds the unplaced arguments and their separators, never words', () => {
+  const promedio: Entry = { source: 'a.ts:n0Promedio12', args: ['12', '$ 11.000', '3,5 g'], text: '12 · average $ 11.000 · 3,5 g' }
+  const bundle = { x: { promedio: '{{name}} · average {{amount}}' } }
+  const item = { key: 'x:promedio', params: ['name', null, null], fill: { amount: '$ 11.000 · 3,5 g' } }
+
+  /** The problems of one committed row mapped by one item, with a key that is `{{name}}{{amount}}`. */
+  const judged = (args: unknown[], params: (string | null)[], amount: string | undefined, text: string): string[] => {
+    const entry: Entry = { source: 'a.ts:f', args, text }
+    const fill: Record<string, string> = amount === undefined ? {} : { amount }
+    return mappingProblems(only('a.ts:f', { rows: [{ key: 'x:f', params, fill }] }), [entry], { x: { f: amount === undefined ? '{{name}}' : '{{name}}{{amount}}' } })
+  }
+
+  test('two amounts joined by a separator pass', () => {
+    expect(mappingProblems(only(promedio.source, { rows: [item] }), [promedio], bundle)).toEqual([])
+  })
+
+  test('the longest argument is matched first', () => {
+    expect(judged(['a', '1', '12'], ['name', null, null], ' 12 · 1', 'a 12 · 1')).toEqual([])
+  })
+
+  test('a repeated unplaced argument is matched as many times as it occurs', () => {
+    expect(judged(['a', '5', '5'], ['name', null, null], ' 5 · 5', 'a 5 · 5')).toEqual([])
+    expect(judged(['a', '5', '5'], ['name', null, null], ' 5', 'a 5')).toEqual(['a.ts:f row 0: argument 2 is in no fill'])
+  })
+
+  test('a null, a boolean and an empty text left unplaced need no fill', () => {
+    expect(judged(['a', null, true, ''], ['name', null, null, null], undefined, 'a')).toEqual([])
+  })
+
+  test.each([
+    ['a word', ['a', '12'], ['name', null], ' of 12', 'a.ts:f row 0: the fill amount holds more than the unplaced arguments'],
+    ['a figure longer than the unplaced 1', ['a', '1'], ['name', null], ' 12', 'a.ts:f row 0: the fill amount holds more than the unplaced arguments'],
+    ['an accented letter', ['a', '12'], ['name', null], ' 12 é', 'a.ts:f row 0: the fill amount holds more than the unplaced arguments'],
+    ['the text of a boolean', ['a', true], ['name', null], ' true', 'a.ts:f row 0: the fill amount holds more than the unplaced arguments'],
+  ])('refuses a fill holding %s', (_what, args, params, amount, problem) => {
+    expect(judged(args, params, amount, `a${amount}`)).toEqual([problem])
+  })
+
+  test('an unplaced amount missing from the fills is a problem, with a fill or none', () => {
+    expect(judged(['a', '$ 5', 7], ['name', null, null], ' $ 5', 'a $ 5')).toEqual(['a.ts:f row 0: argument 2 is in no fill'])
+    expect(judged(['a', '$ 5'], ['name', null], undefined, 'a')).toEqual(['a.ts:f row 0: argument 1 is in no fill'])
+  })
+
+  test.each([
+    ['an object', { total: 1 }],
+    ['a list', ['1']],
+    ['the mark of undefined', { $undefined: true }],
+  ])('refuses %s left unplaced', (_what, value) => {
+    expect(judged(['a', value], ['name', null], undefined, 'a')).toEqual(['a.ts:f row 0: argument 1 cannot be left unplaced'])
+  })
+
+  test('the single form is not judged by the rule', () => {
+    const entry: Entry = { source: 'a.ts:price', args: ['3'], text: '3 x gram' }
+    const files = only('a.ts:price', { key: 'x:price', params: ['amount'], fill: { unitAbbr: 'gram' } })
+
+    expect(mappingProblems(files, [entry], { x: { price: '{{amount}} x {{unitAbbr}}' } })).toEqual([])
+  })
+})
+
+describe('rows: every name is placed by the key', () => {
+  const entry: Entry = { source: 'a.ts:f', args: ['3', 'Ana'], text: '3 g for Ana' }
+  const bundle = { x: { f: '3 g for {{name}}', sales_one: '{{count}} sale', sales_other: '{{count}} sales', none_one: 'One sale', none_other: 'Some sales' } }
+
+  test('an inert fill whose figure is literal in the key', () => {
+    const files = only('a.ts:f', { rows: [{ key: 'x:f', params: [null, 'name'], fill: { amount: '3' } }] })
+
+    expect(mappingProblems(files, [entry], bundle)).toEqual(['a.ts:f row 0: x:f does not place amount'])
+  })
+
+  test('an inert param name', () => {
+    const files = only('a.ts:f', { rows: [{ key: 'x:f', params: ['amount', 'name'] }] })
+
+    expect(mappingProblems(files, [entry], bundle)).toEqual(['a.ts:f row 0: x:f does not place amount'])
+  })
+
+  test('a numeric count in params whose chosen form omits it passes', () => {
+    const counted: Entry = { source: 'a.ts:none', args: [1], text: 'One sale' }
+
+    expect(mappingProblems(only('a.ts:none', { rows: [{ key: 'x:none', params: ['count'] }] }), [counted], bundle)).toEqual([])
+  })
+
+  test('a count in a fill is not exempt', () => {
+    const noun: Entry = { source: 'a.ts:one', args: null, text: 'One sale' }
+
+    expect(mappingProblems(only('a.ts:one', { rows: [{ key: 'x:none_one', fill: { count: '' } }] }), [noun], bundle)).toEqual([
+      'a.ts:one row 0: x:none_one does not place count',
+    ])
+  })
+
+  test('a key that does not resolve gives only the resolver problem', () => {
+    const files = only('a.ts:f', { rows: [{ key: 'x:absent', params: ['amount', 'name'] }] })
+
+    expect(mappingProblems(files, [entry], bundle)).toEqual(['a.ts:f row 0: x:absent: no such key'])
+  })
+})
+
+describe('trim: a noun recorded without its count', () => {
+  const noun: Entry = { source: 'a.ts:salesNoun', args: null, text: 'sale' }
+  const bundle = { x: { sales_one: '{{count}} sale', sales_other: '{{count}} sales', hi: 'Hi {{name}} ' } }
+  const mapping = { key: 'x:sales_one', fill: { count: '' }, trim: true as const }
+
+  test('passes when mapped to the form key with an empty count', () => {
+    expect(mappingProblems(only(noun.source, mapping), [noun], bundle)).toEqual([])
+  })
+
+  test('without trim renders another text', () => {
+    const files = only(noun.source, { key: 'x:sales_one', fill: { count: '' } })
+
+    expect(mappingProblems(files, [noun], bundle)).toEqual(['a.ts:salesNoun row 0: renders another text in en'])
+  })
+
+  test('mapped to the plural base it is a problem', () => {
+    expect(mappingProblems(only(noun.source, { ...mapping, key: 'x:sales' }), [noun], bundle)).toEqual(['a.ts:salesNoun row 0: x:sales: no such key'])
+  })
+
+  test.each([
+    ['args', ['Ana']],
+    ['empty args', []],
+  ])('is a problem on a source with %s', (_what, args) => {
+    const entry: Entry = { source: 'a.ts:hi', args, text: 'Hi Ana' }
+    const files = only('a.ts:hi', { key: 'x:hi', trim: true })
+
+    expect(mappingProblems(files, [entry], bundle)).toEqual(['a.ts:hi: trim on a key with args'])
+    expect(mappedRows(files, [entry]).rows).toEqual([])
+  })
+})
