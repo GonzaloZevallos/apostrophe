@@ -18,7 +18,7 @@ from app.catalog.application.ports import (
     CatalogWordsSource,
 )
 from app.catalog.application.read_catalog import CatalogView, read_catalog
-from app.catalog.domain.header_footer import CatalogHeaderFooter
+from app.catalog.domain.header_footer import CatalogHeaderFooter, CatalogLanguageChoice
 from app.shared.transaction import Transaction
 
 
@@ -27,10 +27,11 @@ def write_header_footer(
     transaction: Transaction,
     header: str,
     footer: str,
+    catalog_language: CatalogLanguageChoice | None = None,
 ) -> None:
     """The write alone, with no catalog read after it: what the spreadsheet import needs,
-    since it discards the answer."""
-    header_footer_repo.put(CatalogHeaderFooter.of(header, footer))
+    since it discards the answer. No `catalog_language` keeps the stored one."""
+    header_footer_repo.put(CatalogHeaderFooter.of(header, footer), catalog_language)
     transaction.commit()
 
 
@@ -48,8 +49,9 @@ def set_header_footer(
     header: str,
     footer: str,
     today: date,
+    catalog_language: CatalogLanguageChoice | None,
 ) -> CatalogView:
-    write_header_footer(header_footer_repo, transaction, header, footer)
+    write_header_footer(header_footer_repo, transaction, header, footer, catalog_language)
     return read_catalog(
         varieties,
         stock,

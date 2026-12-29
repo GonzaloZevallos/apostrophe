@@ -21,7 +21,7 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página.
+- Todavía no se ve en la app nada de lo que describe esta página. Por ahora existe solo la pieza que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`), sin ruta ni pantalla que la use.
 - Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses. El presupuesto todavía no está probado: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
 
 ## La foto
