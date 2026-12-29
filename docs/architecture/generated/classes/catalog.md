@@ -202,7 +202,7 @@ classDiagram
     put(header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice #124; None) None
   }
   class CatalogLanguage {
-    language_of(business_id: int) Language
+    language_of(business_id: int) CatalogTextLanguage
   }
   class CatalogMoneyFormat {
     current() MoneyFormat
