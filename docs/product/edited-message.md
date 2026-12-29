@@ -68,7 +68,7 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 - Es un solo toque, sin confirmación: vuelve el texto de la app, se cierra el campo, la vista previa toma el foco sin mover la página y el Catalog se lee de nuevo. Es la única acción que le da el foco a la vista previa.
 - Si ya no califica nada, lleva al estado vacío, donde no hay vista previa que tome el foco.
 - Lo que se tipea durante esa lectura se conserva. Si la lectura falla, queda el último texto y no aparece ningún mensaje nuevo.
-- La línea mide al menos 44 px de alto y reserva el ancho del botón en todos los estados, así que nada salta cuando aparece. Sin edición, ese lugar no tiene texto ni nombre accesible. En un ancho angosto, como 320 px, la etiqueta puede ocupar más de una línea, y no hay scroll horizontal a 320 px ni a 246 px.
+- La línea mide al menos 44 px de alto y reserva el ancho del botón en todos los estados, así que nada salta cuando aparece. Sin edición, ese lugar no tiene texto ni nombre accesible. En un ancho angosto, como 320 px, la etiqueta puede ocupar más de una línea; en uno todavía más angosto, el botón también. No hay scroll horizontal a 320 px ni a 246 px.
 
 ## Cuando el texto de la app cambia o no se puede leer
 
