@@ -15,6 +15,7 @@ import { ApiError, NetworkError, UNKNOWN_CODE, post } from '../../api/client'
 import { invalidateResource } from '../../api/keys'
 import type { PricingSettings } from '../../api/pricingSettings'
 import type { Unit } from '../../domain/units'
+import { reportUnexpected } from '../../errorReports/report'
 import { chipDate } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
 import { isGone, kindOf } from '../../api/refusals'
@@ -113,6 +114,7 @@ export default function PriceForm({
       invalidateResource(queryClient, 'varieties')
       onDone(PRICE_SAVED)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'varieties')
         onGone()

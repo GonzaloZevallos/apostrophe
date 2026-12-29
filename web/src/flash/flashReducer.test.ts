@@ -535,3 +535,21 @@ describe('the queue of action-less toasts that wait behind an actionable or atte
     expect(holdsAttention(SALE)).toBe(false)
   })
 })
+
+describe('the saleDeletion result', () => {
+  const shown = (result: 'deleted' | 'gone' | 'offline' | 'failed'): FlashState => ({
+    status: 'showing',
+    shownKey: 'b',
+    message: { kind: 'saleDeletion', result },
+    id: 1,
+  })
+  const raise = { type: 'showNow', message: 'Expense saved', id: 2, currentKey: 'b' } as const
+
+  test.each(['offline', 'failed'] as const)('%s is not replaced by a later showNow, which waits', (result) => {
+    expect(flashReducer(shown(result), raise)).toEqual({ ...shown(result), queue: [{ message: TEXT, id: 2 }] })
+  })
+
+  test.each(['deleted', 'gone'] as const)('%s is replaced by a later showNow', (result) => {
+    expect(flashReducer(shown(result), raise)).toEqual({ status: 'showing', shownKey: 'b', message: TEXT, id: 2 })
+  })
+})

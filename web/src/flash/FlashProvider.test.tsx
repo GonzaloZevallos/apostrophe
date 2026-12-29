@@ -448,3 +448,90 @@ test('a toast shown after leaving is dismissed by the timer too', async () => {
 
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
+
+const DELETION_RESULTS = [
+  { result: 'deleted', role: 'status', text: 'Sale deleted', ms: 2500 },
+  { result: 'gone', role: 'status', text: 'That is gone. The list is up to date.', ms: 2500 },
+  { result: 'offline', role: 'status', text: "You're offlineapostrophe needs a connection.", ms: 5000 },
+  { result: 'failed', role: 'alert', text: 'Something went wrong. Try again.', ms: 5000 },
+] as const
+
+/** A page that raises each deletion result, then steps back or stays. */
+function DeletionRaiser() {
+  const flash = useFlash()
+  const navigate = useNavigate()
+  return (
+    <ContentArea as="main">
+      <h1>Deletion raiser</h1>
+      {DELETION_RESULTS.map(({ result }) => (
+        <button
+          key={result}
+          onClick={() => {
+            flash.armAfterLeaving({ kind: 'saleDeletion', result })
+            void navigate(-1)
+          }}
+        >
+          {`${result} and step back`}
+        </button>
+      ))}
+      <button onClick={() => flash.showNow({ kind: 'saleDeletion', result: 'failed' }, { durationMs: 900 })}>
+        failed for a given time
+      </button>
+    </ContentArea>
+  )
+}
+
+async function renderDeletionRaiser() {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Layout />,
+        children: [
+          { path: '/card', element: <Link to="/sale">open the sale</Link> },
+          { path: '/sale', element: <DeletionRaiser /> },
+        ],
+      },
+    ],
+    { initialEntries: ['/card'] },
+  )
+  render(<RouterProvider router={router} />)
+  await user.click(screen.getByRole('link', { name: 'open the sale' }))
+  return user
+}
+
+describe('the saleDeletion toast', () => {
+  it.each(DELETION_RESULTS)('$result survives a step back, floats with its role and leaves at $ms ms', async (row) => {
+    const user = await renderDeletionRaiser()
+
+    await user.click(screen.getByRole('button', { name: `${row.result} and step back` }))
+
+    expect(screen.getByRole('link', { name: 'open the sale' })).toBeInTheDocument()
+    const toast = screen.getByRole(row.role)
+    expect(toast.textContent).toBe(row.text)
+    expect(toast.parentElement).toHaveClass('aviso-flotante')
+    act(() => {
+      vi.advanceTimersByTime(row.ms - 100)
+    })
+    expect(screen.getByRole(row.role)).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(screen.queryByRole(row.role)).not.toBeInTheDocument()
+  })
+
+  it('takes the duration its caller gives over the failure’s own', async () => {
+    const user = await renderDeletionRaiser()
+
+    await user.click(screen.getByRole('button', { name: 'failed for a given time' }))
+
+    act(() => {
+      vi.advanceTimersByTime(800)
+    })
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

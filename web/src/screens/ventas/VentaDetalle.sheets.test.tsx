@@ -12,6 +12,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SALE_DETAIL from '../../api/fixtures/sale-detail.json'
 import { SheetRouterProvider, sheetDepth } from '../../components/useSheetStack'
+import { flashLayoutRoute } from '../../test/flashLayoutRoute'
 import { CUSTOMERS, pathTo, SALE, SALES } from '../../routes'
 import VentaDetalle from './VentaDetalle'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -45,8 +46,10 @@ test('back with Assign customer open closes only the sheet and stays on the deta
   const user = userEvent.setup()
   const router = createMemoryRouter(
     [
-      { path: SALES, element: <h1>Lista de ventas</h1> },
-      { path: SALE, element: <VentaDetalle /> },
+      flashLayoutRoute([
+        { path: SALES, element: <h1>Lista de ventas</h1> },
+        { path: SALE, element: <VentaDetalle /> },
+      ]),
     ],
     { initialEntries: [SALES, pathTo(SALE, { id: 10 })], initialIndex: 1 },
   )
@@ -74,7 +77,7 @@ test('back with Assign customer open closes only the sheet and stays on the deta
 
 test('"Close" on the sheet is the same move as back', async () => {
   const user = userEvent.setup()
-  const router = createMemoryRouter([{ path: SALE, element: <VentaDetalle /> }], {
+  const router = createMemoryRouter([flashLayoutRoute([{ path: SALE, element: <VentaDetalle /> }])], {
     initialEntries: [pathTo(SALE, { id: 10 })],
   })
   render(

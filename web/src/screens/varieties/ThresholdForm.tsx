@@ -26,6 +26,7 @@ import SinConexion from '../../components/SinConexion'
 import { quantityRefusal } from '../../copy/readers/quantityRefusal'
 import { hundredthsOfWire } from '../../domain/stockUnit'
 import type { Unit } from '../../domain/units'
+import { reportUnexpected } from '../../errorReports/report'
 import { parseQuantityInput, quantityFieldTextOf } from '../../format/quantity'
 import { GENERIC_REFUSAL_MESSAGE } from '../Variedades'
 import { THRESHOLD_OVERRIDES, THRESHOLD_SAVED, VARIETIES_TEXT } from '../../copy/varieties'
@@ -90,6 +91,7 @@ export default function ThresholdForm({ varietyId, threshold, unit, onDone, onCa
       invalidateResource(queryClient, 'stock')
       onDone(THRESHOLD_SAVED)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'stock')
         onGone()

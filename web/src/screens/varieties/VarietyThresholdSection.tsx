@@ -19,6 +19,7 @@ import { type VarietyStock, setThreshold } from '../../api/stock'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import Boton from '../../components/Boton'
 import SinConexion from '../../components/SinConexion'
+import { reportUnexpected } from '../../errorReports/report'
 import { useFlash } from '../../flash/useFlash'
 import { useLabel } from '../../i18n/label'
 import { unitOf, warnMeBelowSentence, warningFor } from '../../stock/detail'
@@ -60,6 +61,7 @@ export default function VarietyThresholdSection({
       invalidateResource(queryClient, 'stock')
       flash.showNow(THRESHOLD_SAVED)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         invalidateResource(queryClient, 'stock')
         onGone()
