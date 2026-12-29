@@ -87,7 +87,7 @@ function listen<K extends keyof DocumentEventMap>(on: boolean, type: K, listener
   else document.removeEventListener(type, listener, true)
 }
 
-/** Keeps the one set of `document` listeners while there is a held row, a press or a swallow. */
+/** Keeps the one set of `document` listeners while there is a held row, a pending press or a swallow. */
 function syncDocumentListeners() {
   const needed = held !== null || press !== null || pressedActions !== null || swallow !== null
   if (needed === listening) return
