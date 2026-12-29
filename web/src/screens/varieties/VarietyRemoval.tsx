@@ -34,6 +34,7 @@ import { archiveDetail } from './productQuantityLines'
 import { varietiesByName } from './varietiesByName'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
+import { reportUnexpected } from '../../errorReports/report'
 
 const HAS_HISTORY_CODE = 'variety.has_history'
 
@@ -94,6 +95,7 @@ export default function VarietyRemoval({ varietyId, removal, stock }: Props) {
       else await archiveVariety(varietyId)
       leave()
     } catch (caught) {
+      reportUnexpected(caught)
       setAsking(false)
       if (caught instanceof ApiError && caught.code === HAS_HISTORY_CODE) {
         invalidateResource(queryClient, 'varieties')
