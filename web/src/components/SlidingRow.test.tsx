@@ -1,10 +1,14 @@
 /**
  * `SlidingRow` at the component seam: what the row holds and in which order, what it leaves as
- * the caller wrote it and what its source may not reach for. jsdom lays nothing out and has no
- * finger, so this file says nothing about how the row moves or where it stops.
+ * the caller wrote it, which one row of the page is open, what closes it, what a tap does meanwhile
+ * and what its source may not reach for. jsdom lays nothing out and has no finger, so this file
+ * says nothing about how the row moves or where it stops: a slide here is `scrollLeft` set by hand
+ * and its `scroll` event, and a tap is the three events a browser sends.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { createPortal } from 'react-dom'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { SALES } from '../routes'
@@ -386,6 +390,248 @@ test('a second finger does not replace the press of the first one', () => {
 
   expect(click(link('Beto'))).toBe(false)
   expect(spies.openBeto).not.toHaveBeenCalled()
+})
+
+/** One open row, `Ana`, with the actions given. */
+function renderOpenRow(...actions: [ReactElement, ...ReactElement[]]) {
+  render(
+    <SlidingRow actions={actions}>
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const row = rowOf(screen.getByRole('link', { name: 'Ana' }))
+  slide(row, 160)
+  return row
+}
+
+test('a tap on an action of the open row runs it and closes the row, and its click is not prevented', () => {
+  const { ana, spies } = renderList()
+  slide(ana, 160)
+  const remind = screen.getByRole('button', { name: 'Remind' })
+
+  press(remind)
+  lift(remind)
+  // The lift alone closes nothing: only the action's click does.
+  expect(ana.scrollLeft).toBe(160)
+  expect(click(remind)).toBe(true)
+
+  expect(spies.remind).toHaveBeenCalledOnce()
+  expect(ana.scrollLeft).toBe(0)
+})
+
+test('a keyboard click on an action runs it and leaves the row open', () => {
+  const { ana, spies } = renderList()
+  slide(ana, 160)
+
+  click(screen.getByRole('button', { name: 'Remind' }), 0)
+
+  expect(spies.remind).toHaveBeenCalledOnce()
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test('an action that stops propagation still closes the row', () => {
+  const row = renderOpenRow(
+    <button key="remind" type="button" className={SLIDING_ROW_ACTION_CLASS} onClick={(event) => event.stopPropagation()}>
+      Remind
+    </button>,
+  )
+
+  tap(screen.getByRole('button', { name: 'Remind' }))
+
+  expect(row.scrollLeft).toBe(0)
+})
+
+test.each([
+  ['disabled', { disabled: true }],
+  ['aria-disabled', { 'aria-disabled': true }],
+])('a tap on a %s action leaves the row open', (_, unavailable) => {
+  const row = renderOpenRow(
+    <button key="remind" type="button" className={SLIDING_ROW_ACTION_CLASS} {...unavailable}>
+      <span>Remind</span>
+    </button>,
+  )
+
+  tap(screen.getByText('Remind'))
+
+  expect(row.scrollLeft).toBe(160)
+})
+
+test('an action marked aria-disabled="false" is available', () => {
+  const row = renderOpenRow(
+    <button key="remind" type="button" className={SLIDING_ROW_ACTION_CLASS} aria-disabled="false">
+      Remind
+    </button>,
+  )
+
+  tap(screen.getByRole('button', { name: 'Remind' }))
+
+  expect(row.scrollLeft).toBe(0)
+})
+
+test('a click in a child that an action renders through a portal does not count as the action', () => {
+  const row = renderOpenRow(
+    <div key="remind" className={SLIDING_ROW_ACTION_CLASS}>
+      {createPortal(<button type="button">Confirm</button>, document.body)}
+    </div>,
+  )
+
+  click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(row.scrollLeft).toBe(160)
+})
+
+test.each([
+  ['the page', () => document],
+  ['a pane that holds the row', () => screen.getByTestId('pane')],
+])('a scroll of %s closes the open row', (_, scrolled) => {
+  const { ana } = renderList()
+  slide(ana, 160)
+
+  fireEvent.scroll(scrolled())
+
+  expect(ana.scrollLeft).toBe(0)
+})
+
+test('a scroll of something that does not hold the open row leaves it open', () => {
+  const { ana, outside } = renderList()
+  slide(ana, 160)
+
+  fireEvent.scroll(outside)
+
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test('a tap that started with a row open is swallowed even if a page scroll closed the row under it', () => {
+  const { ana, link } = renderList()
+  slide(ana, 160)
+
+  press(link('Beto'))
+  fireEvent.scroll(document)
+  lift(link('Beto'))
+
+  expect(click(link('Beto'))).toBe(false)
+})
+
+test('a lift never closes a row opened after its press', () => {
+  const { ana, beto, outside } = renderList()
+  slide(ana, 160)
+
+  press(outside)
+  slide(beto, 160)
+  lift(outside)
+
+  expect(beto.scrollLeft).toBe(160)
+})
+
+test('however many rows are mounted there is at most one set of document listeners, and none when idle', () => {
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const types = ['click', 'keydown', 'pointercancel', 'pointerdown', 'pointerup', 'scroll']
+  /** By type, how many listeners are on `document` since the rows were mounted. */
+  const live = () =>
+    types.map(
+      (type) =>
+        added.mock.calls.filter((call) => call[0] === type).length - removed.mock.calls.filter((call) => call[0] === type).length,
+    )
+  const none = types.map(() => 0)
+  const oneSet = types.map(() => 1)
+  const { ana, beto, link, outside } = renderList()
+  added.mockClear()
+  removed.mockClear()
+
+  expect(live()).toEqual(none)
+  slide(ana, 160)
+  expect(live()).toEqual(oneSet)
+  slide(beto, 160)
+  expect(live()).toEqual(oneSet)
+  tap(link('Beto'))
+  expect(live()).toEqual(none)
+
+  slide(beto, 0)
+  slide(beto, 160)
+  tap(outside)
+  expect(live()).toEqual(none)
+  added.mockRestore()
+  removed.mockRestore()
+})
+
+test.each([
+  ['open', () => {}],
+  ['pressed', (link: Element) => press(link)],
+  ['waiting to swallow a click', (link: Element) => (press(link), lift(link))],
+])('unmounting while a row is %s removes the document listeners', (_, leave) => {
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const { ana, link, unmount } = renderList()
+  added.mockClear()
+  removed.mockClear()
+  slide(ana, 160)
+  leave(link('Beto'))
+
+  unmount()
+
+  const pairs = (calls: typeof added.mock.calls) => calls.map(([type, listener]) => [type, listener])
+  expect(pairs(removed.mock.calls)).toEqual(expect.arrayContaining(pairs(added.mock.calls)))
+  expect(removed.mock.calls.length).toBeGreaterThanOrEqual(added.mock.calls.length)
+  added.mockRestore()
+  removed.mockRestore()
+})
+
+/** The list of the tests above, where each row can be taken off the screen. */
+function Removable({ ana, beto }: { ana: boolean; beto: boolean }) {
+  const action = [<button key="act" type="button">Act</button>] as const
+  return (
+    <>
+      {ana && (
+        <SlidingRow key="ana" actions={action}>
+          <a href="#ana">Ana</a>
+        </SlidingRow>
+      )}
+      {beto && (
+        <SlidingRow key="beto" actions={action}>
+          <a href="#beto">Beto</a>
+        </SlidingRow>
+      )}
+      <button type="button">Outside</button>
+    </>
+  )
+}
+
+test('removing the open row frees its place and leaves the next tap alone', () => {
+  const view = render(<Removable ana beto />)
+  slide(rowOf(screen.getByRole('link', { name: 'Ana' })), 160)
+
+  view.rerender(<Removable ana={false} beto />)
+
+  expect(tap(screen.getByRole('link', { name: 'Beto' }))).toBe(true)
+})
+
+test('removing the pressed row drops its press, so the row stays as it was', () => {
+  const view = render(<Removable ana beto />)
+  const ana = rowOf(screen.getByRole('link', { name: 'Ana' }))
+  slide(ana, 160)
+  const beto = screen.getByRole('link', { name: 'Beto' })
+  press(beto)
+
+  view.rerender(<Removable ana beto={false} />)
+  lift(screen.getByRole('button', { name: 'Outside' }))
+
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test('removing the row that waits for a click drops the swallow', () => {
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const view = render(<Removable ana beto />)
+  slide(rowOf(screen.getByRole('link', { name: 'Ana' })), 160)
+  const beto = screen.getByRole('link', { name: 'Beto' })
+  press(beto)
+  lift(beto)
+  removed.mockClear()
+
+  view.rerender(<Removable ana beto={false} />)
+
+  expect(removed).toHaveBeenCalledWith('click', expect.any(Function), true)
+  removed.mockRestore()
 })
 
 /** What the component's source reaches for and may not, as a list of problems. */
