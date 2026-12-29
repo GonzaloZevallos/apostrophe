@@ -167,6 +167,12 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
                 "INSERT INTO first_run (business_id, imported_at) VALUES (?, ?)",
                 (owner, "2026-10-01 12:00:00"),
             )
+        # Only the staying business writes in Spanish, so its value in the export would
+        # show.
+        connection.execute(
+            "UPDATE catalog_header_footer SET catalog_language = 'spanish' WHERE business_id = ?",
+            (other_business_id,),
+        )
     all_tables = _all_table_names(db_path)
     other_before = {name: row_counts(db_path, name, other_business_id) for name in all_tables}
     leaving_before = {name: row_counts(db_path, name, leaving_business_id) for name in all_tables}
@@ -230,7 +236,8 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
     assert first_run["checklist_gone_at"] is None
     assert first_run["import_notice_over_at"] is None
 
-    header_footer = kinds["catalog_header_footer"][0]
+    [header_footer] = kinds["catalog_header_footer"]
+    assert header_footer["catalog_language"] == "english"
     assert header_footer["header"] == CATALOG_HEADER
     assert header_footer["footer"] == CATALOG_FOOTER
 

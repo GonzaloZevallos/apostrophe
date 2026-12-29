@@ -118,6 +118,9 @@ classDiagram
     header : str
     of(header: str, footer: str) CatalogHeaderFooter
   }
+  class CatalogLanguageChoice {
+    name
+  }
   class CatalogPrice {
     bulk_minimum : Quantity #124; None
     bulk_price : Money #124; None

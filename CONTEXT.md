@@ -801,6 +801,10 @@ _Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Dra
 La segunda disposición del texto del Catalog, en español: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre, pero todavía ningún Business puede recibirla, y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
 _Avoid_: translation, es locale, Spanish version, template, Stored language
 
+**Catalog language**:
+El idioma en que la app va a escribir el Catalog de un Business para sus Customers, `english` o `spanish`: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business tiene `english`, y por ahora el valor solo se guarda y sale en el Business export como `catalog_language`: la API todavía no lo lleva, ninguna pantalla lo ofrece y el texto del Catalog no lo usa (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma de las líneas fijas; _In the app_: todavía no tiene palabra propia.
+_Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
+
 **Product photo**:
 La única foto de un Product, que se agrega, se reemplaza, se quita y se comparte desde su página y se ve en miniatura en la lista de Products; se guarda entera y sin metadatos, y nunca se ve desde otro Business. Se comparte junto con el bloque de ese Product en el Catalog, no es uno de los Catalog attributes ni cuenta como Product history, y su regla completa vive en `docs/product/product-photo.md`. _In the app_: Photo.
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image

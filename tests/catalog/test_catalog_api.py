@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tests.fakes.archive import archive_by_hand
@@ -152,6 +153,22 @@ def test_a_too_long_header_or_footer_is_refused_without_echoing_it(
 
     assert response.status_code == 422, response.text
     assert needle not in response.text
+
+
+def test_saving_the_header_and_footer_leaves_the_stored_catalog_language(
+    client: TestClient, engine: Engine
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE catalog_header_footer SET catalog_language = 'spanish'"))
+
+    response = client.put("/catalog/header-footer", json={"header": "Hola", "footer": "Chau"})
+
+    assert response.status_code == 200, response.text
+    with engine.connect() as connection:
+        stored = connection.execute(
+            text("SELECT header, footer, catalog_language FROM catalog_header_footer")
+        ).one()
+    assert tuple(stored) == ("Hola", "Chau", "spanish")
 
 
 def test_an_invalid_emoji_is_refused_without_echoing_the_aroma(client: TestClient) -> None:
