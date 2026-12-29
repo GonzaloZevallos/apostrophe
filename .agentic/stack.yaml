@@ -199,7 +199,7 @@ docs:
 generated:
   - web/src/copy/locales/en-XA/*.json
   - web/src/i18n/resources.generated.d.ts
-# `ci`:the check-run name of ci.yml that gates a merge (agentic-system ADR-0045, GH-216
+# `ci`: the check-run name of ci.yml that gates a merge (agentic-system ADR-0045, GH-216
 # amendment): with it, `agentic merge` decides from GitHub's CI on the reviewed head instead of
 # rerunning every check locally. Only `ci-ok` is named: it `needs` every other job (changes,
 # checks, web, docs, security, pytest, vitest, e2e-shard, e2e, coverage) and reads the `changes`
