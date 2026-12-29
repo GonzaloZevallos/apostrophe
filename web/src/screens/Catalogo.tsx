@@ -2,13 +2,16 @@
  * `Catalogo` at `/varieties/catalog` (`Catalogo.dc.html`, `CatalogoCompu.dc.html`): today's
  * catalog text, built by the backend alone from today's prices and stock. A detail, so
  * (the shell draws its "‹ Variedades", and a computer's rail has its "+ Nueva venta").
- * "Cómo se ve en Telegram" comes only from
- * `telegramPreview(data.text)` (plan, invariants: "No component splits on `**`").
+ * "Cómo se ve en Telegram" is `CatalogMessage`: a preview, bold only from
+ * `telegramPreview(data.text)` (plan, invariants: "No component splits on `**`"), edited in
+ * place for one send (`edited-message.md`). The edit is this screen's state and leaves only
+ * through Compartir or Copiar; leaving with one asks first (`useLeaveGuard`).
  * Compartir hands the native share sheet (`share.ts`, the only module naming it) and
  * Copiar copies (`clipboard.ts`, the one path that works over the home network's plain
- * http, ADR-0002) `plainCopy(text)`: the API's `text` with its paired `**` removed and
- * every line break kept, so it pastes into Telegram with its line breaks; both are enabled only once
- * this mount's own fetch has resolved, so neither can hand over a text a cache kept. A share
+ * http, ADR-0002) the edit exactly, or with none `plainCopy(text)`: the API's `text` with its
+ * paired `**` removed and every line break kept, so it pastes into Telegram with its line
+ * breaks. With no edit both wait for this visit's first successful read and for any read in
+ * flight, so neither can hand over a text a cache kept; a blank edit disables both. A share
  * or copy still pending (an iOS sheet that never finishes) holds neither button: another tap
  * starts a new one, and only the latest tap's outcome shows. No timer, nothing copied on its own.
  * "Qué no sale y por qué" words every variety the server says is out, one reason each
@@ -19,10 +22,12 @@
  * edited from here.
  *
  * The query is `catalogQueryOptions()` (ADR-0022): fetched on every mount, never kept
- * and never refetched on focus or reconnect.
+ * and never refetched on focus or reconnect. A failed read replaces the screen only until
+ * one has succeeded; after that the last text stays.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router'
 import { catalogQueryOptions, type CatalogVarietyState } from '../api/catalog'
@@ -37,11 +42,13 @@ import Insignia, { type InsigniaTono } from '../components/Insignia'
 import ErrorGenerico from '../components/ErrorGenerico'
 import SinConexion from '../components/SinConexion'
 import PinPublish from './PinPublish'
+import CatalogMessage from '../components/CatalogMessage'
+import LeaveConfirm from '../components/LeaveConfirm'
+import { useLeaveGuard } from '../components/useLeaveGuard'
 import { CATALOG_TEXT } from '../copy/catalog'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../copy/emptyStates'
 import { plainCopy } from './catalogCopy'
-import { telegramPreview } from './telegramPreview'
 import { CATALOG_SECTION_ID, SETTINGS_CATALOG_MESSAGE, VARIETY, pathTo } from '../routes'
 import { COMMON_TEXT } from '../copy/common'
 import { STOCK_TEXT } from '../copy/stock'
@@ -74,6 +81,28 @@ export default function Catalogo() {
   const latestShare = useRef(0)
   const latestCopy = useRef(0)
 
+  const [draft, setDraft] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [hasRead, setHasRead] = useState(false)
+  const previewRef = useRef<HTMLButtonElement>(null)
+  const labelId = useId()
+
+  const catalog = catalogQuery.data
+  // Both are read on every render, so the query tells this screen when either changes.
+  const { isFetchedAfterMount, isSuccess } = catalogQuery
+  const text = catalog?.text ?? null
+  const plain = text === null ? null : plainCopy(text).replace(/\r\n?/g, '\n')
+
+  // Adjusted during render, so no frame shows what a new read has already undone.
+  if (!hasRead && isFetchedAfterMount && isSuccess) setHasRead(true)
+  if (draft !== null && draft === plain) setDraft(null)
+  if (catalog?.text === null && draft === null && editing) setEditing(false)
+
+  const edited = draft !== null
+  const blank = /^[ \r\n]*$/.test(draft ?? plain ?? '')
+  const unsendable = blank || (!edited && (!hasRead || catalogQuery.isFetching))
+  const { blocker } = useLeaveGuard(edited)
+
   useEffect(() => {
     if (toast === null) return
     const timer = setTimeout(() => setToast(null), 3000)
@@ -98,7 +127,19 @@ export default function Catalogo() {
     if (mine === latestShare.current) setShareFailed(outcome === 'failed')
   }
 
-  if (catalogQuery.isError) {
+  // What Compartir and Copiar send: the edit exactly, else the server's text made plain.
+  const outgoing = () => draft ?? plainCopy(text ?? '')
+
+  function backToTheOriginal(): void {
+    flushSync(() => {
+      setDraft(null)
+      setEditing(false)
+    })
+    previewRef.current?.focus({ preventScroll: true })
+    void catalogQuery.refetch()
+  }
+
+  if (catalogQuery.isError && !hasRead) {
     if (catalogQuery.error instanceof NetworkError) {
       return (
         <ContentArea as="main" className="pantalla">
@@ -117,8 +158,8 @@ export default function Catalogo() {
     )
   }
 
-  const catalog = catalogQuery.data
-  const settled = catalogQuery.isFetchedAfterMount && !catalogQuery.isFetching
+  const nothingToOffer = catalog !== undefined && text === null && !edited
+  const hasMessage = text !== null || edited
   const leftOut = catalog?.products.filter((variety) => variety.state !== 'in') ?? []
 
   return (
@@ -131,46 +172,48 @@ export default function Catalogo() {
 
         <div className="catalogo__columnas">
         <div className="catalogo__vista">
-        <span className="rotulo">{CATALOG_TEXT.comoSeVeEn}</span>
-        {catalog === undefined ? (
-          <div className="catalogo__vista-previa" />
-        ) : catalog.text === null ? (
+        <div className="catalogo__rotulo">
+          <span id={labelId} className="rotulo">
+            {CATALOG_TEXT.comoSeVeEn}
+          </span>
+          <span className="catalogo__volver" data-reserve={t('products:catalogEdit.backToTheOriginal')}>
+            {edited && (
+              <Boton variant="link" onClick={backToTheOriginal}>
+                {t('products:catalogEdit.backToTheOriginal')}
+              </Boton>
+            )}
+          </span>
+        </div>
+        {nothingToOffer ? (
           <div className="estado-vacio">
             <span className="estado-vacio__titulo">{t(EMPTY_STATE_KEYS.catalogTitle)}</span>
             <span className="estado-vacio__detalle">{t(EMPTY_STATE_KEYS.catalogDetail)}</span>
           </div>
         ) : (
-          <div className="catalogo__vista-previa">
-            {telegramPreview(catalog.text).map((segment, index) =>
-              segment.bold ? (
-                <strong key={index}>{segment.text}</strong>
-              ) : (
-                <span key={index}>{segment.text}</span>
-              ),
-            )}
-          </div>
+          <CatalogMessage
+            marked={text}
+            plain={plain}
+            draft={draft}
+            editing={editing}
+            onEditingChange={setEditing}
+            onChange={(next) => setDraft(next === plain ? null : next)}
+            disabled={!hasRead}
+            labelId={labelId}
+            previewRef={previewRef}
+          />
         )}
         </div>
 
         <div className="catalogo__panel">
-        {catalog !== undefined && catalog.text !== null && (
+        {hasMessage && (
           <>
             <div className="catalogo__acciones">
               {canShare() && (
-                <Boton
-                  icon="compartir"
-                  disabled={!settled}
-                  onClick={() => void onShare(plainCopy(catalog.text as string))}
-                >
+                <Boton icon="compartir" disabled={unsendable} onClick={() => void onShare(outgoing())}>
                   {COMMON_TEXT.share}
                 </Boton>
               )}
-              <Boton
-                variant="secondary"
-                icon="copiar"
-                disabled={!settled}
-                onClick={() => void onCopy(plainCopy(catalog.text as string))}
-              >
+              <Boton variant="secondary" icon="copiar" disabled={unsendable} onClick={() => void onCopy(outgoing())}>
                 {COMMON_TEXT.copy}
               </Boton>
             </div>
@@ -187,7 +230,7 @@ export default function Catalogo() {
           </>
         )}
 
-        <PinPublish />
+        <PinPublish sendsTheAppsText={edited} />
 
         {catalog !== undefined && (
           <>
@@ -223,6 +266,15 @@ export default function Catalogo() {
         </div>
         </div>
       </div>
+      {blocker.state === 'blocked' && (
+        <LeaveConfirm
+          blocker={blocker}
+          question={t('products:catalogEdit.discardTheMessage')}
+          detail={COMMON_TEXT.losesWhatYouEntered}
+          keepLabel={COMMON_TEXT.noKeepEditing}
+          discardLabel={COMMON_TEXT.yesDiscard}
+        />
+      )}
     </ContentArea>
   )
 }
