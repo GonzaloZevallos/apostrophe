@@ -19,6 +19,7 @@ from app.catalog.application.ports import (
     CatalogWordsSource,
 )
 from app.catalog.domain.attributes import CatalogAttributes
+from app.catalog.domain.header_footer import CatalogLanguageChoice
 from app.catalog.domain.product import CatalogPrice, CatalogState, catalog_state
 from app.catalog.domain.text import CatalogEntry, catalog_text, pinned_catalog_text
 
@@ -39,6 +40,7 @@ class CatalogView:
     text: str | None
     header: str
     footer: str
+    catalog_language: CatalogLanguageChoice
     varieties: list[CatalogVarietyView]
 
 
@@ -119,7 +121,11 @@ def read_catalog(
         entries,
     )
     return CatalogView(
-        text=text, header=header_footer.header, footer=header_footer.footer, varieties=views
+        text=text,
+        header=header_footer.header,
+        footer=header_footer.footer,
+        catalog_language=header_footer_repo.get_language(),
+        varieties=views,
     )
 
 
