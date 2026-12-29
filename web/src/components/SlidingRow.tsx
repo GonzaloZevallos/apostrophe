@@ -2,7 +2,8 @@
  * The shared phone list row that slides left to reveal its actions (`docs/product/sliding-row.md`),
  * holding a strip for the phone's Back gesture, the content and the actions group, in that order.
  * The movement is still the browser's own scroll, laid out by `SlidingRow.css`: native listeners
- * only decide which row is open, one in the whole page. It is neutral about what it holds and has no
+ * decide which row is open, one in the whole page, and move a row only to close it or to open it
+ * when an action takes focus. It is neutral about what it holds and has no
  * text of its own. It never asks for the viewport: a caller that mounts it does so in its phone
  * branch.
  */
@@ -50,6 +51,9 @@ let pressedActions: HeldRow | null = null
 /** The marked row whose next click is consumed. */
 let swallow: Element | null = null
 let listening = false
+/** The element that still had the focus when it sent a `focusout`: the window took it, and the
+ * browser brings it back with a `focusin` from nowhere. */
+let leftWithWindow: Element | null = null
 
 const markedRow = (target: EventTarget | null) =>
   target instanceof Element ? target.closest(`[${LIST_ROW_ATTRIBUTE}]`) : null
@@ -59,6 +63,18 @@ const inActions = (row: HeldRow, target: EventTarget | null): target is Element 
   target instanceof Element && row.actions.contains(target)
 
 const isHeldByFocus = (row: HeldRow) => heldByFocus && inActions(row, document.activeElement)
+
+function rememberWindowBlur(event: FocusEvent) {
+  leftWithWindow = event.target === document.activeElement ? document.activeElement : null
+}
+
+/** Whether this `focusin` is the window giving the focus back. Each event is heard twice, on the
+ * `document` and on the actions, so a match is left in place. */
+function returnsWithWindow(event: FocusEvent): boolean {
+  if (event.target === leftWithWindow && event.relatedTarget === null) return true
+  leftWithWindow = null
+  return false
+}
 
 function isUnavailable(target: Element, actions: HTMLElement): boolean {
   const unavailable = target.closest(':disabled, [aria-disabled="true"]')
@@ -83,6 +99,7 @@ function syncDocumentListeners() {
   listen(needed, 'keydown', onKeyDown)
   listen(needed, 'scroll', onPageScroll)
   listen(needed, 'focusin', onFocusLands)
+  listen(needed, 'focusout', rememberWindowBlur)
 }
 
 function onPressStart(event: PointerEvent) {
@@ -147,6 +164,7 @@ function onPageScroll(event: Event) {
 
 /** Focus that lands outside the held row's actions closes it, even if nothing said it left them. */
 function onFocusLands(event: FocusEvent) {
+  if (returnsWithWindow(event)) return
   if (held && held !== pressedActions && !inActions(held, event.target)) held.close()
 }
 
@@ -197,8 +215,8 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
     }
   }
 
-  function onFocusIn() {
-    if (pressedActions === own) return
+  function onFocusIn(event: FocusEvent) {
+    if (returnsWithWindow(event) || pressedActions === own) return
     closing = false
     if (held !== own) held?.close()
     held = own
@@ -208,10 +226,17 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
 
   function onFocusOut(event: FocusEvent) {
+    rememberWindowBlur(event)
     if (pressedActions === own) return
     const { relatedTarget } = event
     if (inActions(own, relatedTarget)) return
-    if (relatedTarget) close()
+    if (relatedTarget) return close()
+    const left = event.target as Element
+    // A removed or disabled action may send this too, and that alone closes nothing. They are told
+    // apart once React has committed: a microtask, which has no delay, is not a timer.
+    queueMicrotask(() => {
+      if (left.isConnected && !left.matches(':disabled') && !actions.contains(document.activeElement)) close()
+    })
   }
 
   actions.addEventListener('focusin', onFocusIn, true)

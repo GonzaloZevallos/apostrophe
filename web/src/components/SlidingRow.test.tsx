@@ -539,7 +539,7 @@ test('a lift never closes a row opened after its press', () => {
 test('however many rows are mounted there is at most one set of document listeners, and none when idle', () => {
   const added = vi.spyOn(document, 'addEventListener')
   const removed = vi.spyOn(document, 'removeEventListener')
-  const types = ['click', 'keydown', 'pointercancel', 'pointerdown', 'pointerup', 'scroll']
+  const types = ['click', 'focusin', 'focusout', 'keydown', 'pointercancel', 'pointerdown', 'pointerup', 'scroll']
   /** By type, how many listeners are on `document` since the rows were mounted. */
   const live = () =>
     types.map(
@@ -790,13 +790,15 @@ test('focus between two actions of a row never sends it back', () => {
 test.each([
   ["the row's own link", (view: FocusView) => view.link('Ana')],
   ['a control outside', (view: FocusView) => view.outside],
-])('focus leaving the actions for %s closes the row', (_, to) => {
+])('focus leaving the actions for %s closes the row before that element hears of it', (_, to) => {
   const view = renderFocusList()
   view.remind.focus()
+  const seen: number[] = []
+  to(view).addEventListener('focus', () => seen.push(view.ana.scrollLeft))
 
   to(view).focus()
 
-  expect(view.ana.scrollLeft).toBe(0)
+  expect(seen).toEqual([0])
 })
 
 test('a keyboard activation has a detail of 0, runs the action once and keeps the row open', async () => {
@@ -919,14 +921,14 @@ test('a tap on another row is swallowed even if the row opened by focus has not 
 })
 
 test('a row held by focus is not released by its own scroll at 0', () => {
-  const { ana, remind } = renderFocusList()
+  const { ana, link, remind } = renderFocusList()
   remind.focus()
-  slide(ana, 0)
-  ana.scrollLeft = 90
 
+  slide(ana, 0)
   scrollPage()
 
-  expect(ana.scrollLeft).toBe(90)
+  // Still the open row: a tap on another one only closes it.
+  expect(tap(link('Beto'))).toBe(false)
 })
 
 test('after a press elsewhere the own scroll at 0 releases the row, and the press is still swallowed', () => {
@@ -1058,6 +1060,198 @@ test('a second tap that reopens a closing row still does not leave it held by fo
   scrollPage()
 
   expect(ana.scrollLeft).toBe(0)
+})
+
+/** Lets what a `focusout` with no `relatedTarget` left for later run. */
+const settle = () => Promise.resolve()
+
+test('focus that leaves the actions for nowhere closes the row', async () => {
+  const { ana, remind } = renderFocusList()
+  remind.focus()
+
+  remind.blur()
+  await settle()
+
+  expect(ana.scrollLeft).toBe(0)
+})
+
+test('an action replaced as it loses the focus leaves its row to the next page scroll', async () => {
+  const { ana, remind, replaceRemind } = renderFocusList()
+  remind.focus()
+
+  remind.blur()
+  replaceRemind()
+  await settle()
+  expect(ana.scrollLeft).toBe(160)
+
+  scrollPage()
+  expect(ana.scrollLeft).toBe(0)
+})
+
+test('focus that comes back to the action at once keeps the row open and held', async () => {
+  const { ana, remind } = renderFocusList()
+  remind.focus()
+
+  remind.blur()
+  remind.focus()
+  await settle()
+  scrollPage()
+
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test('an action disabled as it loses the focus leaves its row open, and holds it again once enabled', async () => {
+  const { ana, remind, disableRemind } = renderFocusList()
+  remind.focus()
+
+  // In this order: jsdom ignores `blur()` on a button that is already disabled.
+  remind.blur()
+  disableRemind(true)
+  await settle()
+  expect(ana.scrollLeft).toBe(160)
+  scrollPage()
+  expect(ana.scrollLeft).toBe(0)
+
+  disableRemind(false)
+  remind.focus()
+  scrollPage()
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test('a press on an unavailable action that takes the focus from another one leaves the row open', async () => {
+  const { ana, remind, later } = renderFocusList()
+  remind.focus()
+
+  press(later)
+  remind.blur()
+  lift(later)
+  await settle()
+  click(later)
+
+  expect(ana.scrollLeft).toBe(160)
+})
+
+/** What a browser sends the focused element when its window loses the focus and gets it back. */
+function switchWindow(element: Element) {
+  fireEvent.focusOut(element)
+  fireEvent.focusIn(element)
+}
+
+/** `Remind` keeps the focus and its row is closed: what a tap on it leaves. */
+function tapAndKeepFocus(view: FocusView) {
+  view.remind.focus()
+  tap(view.remind)
+}
+
+test('coming back from another window does not reopen a row closed with its action focused', () => {
+  const view = renderFocusList()
+  tapAndKeepFocus(view)
+
+  switchWindow(view.remind)
+
+  expect(view.ana.scrollLeft).toBe(0)
+})
+
+test('coming back from another window leaves a row held by focus open and held', async () => {
+  const { ana, remind } = renderFocusList()
+  remind.focus()
+
+  switchWindow(remind)
+  await settle()
+  scrollPage()
+
+  expect(ana.scrollLeft).toBe(160)
+})
+
+test.each([
+  [
+    'the focus leaves and returns',
+    (view: FocusView) => {
+      view.remind.blur()
+      view.remind.focus()
+    },
+  ],
+  [
+    'the focus arrives from somewhere',
+    (view: FocusView) => {
+      fireEvent.focusOut(view.remind)
+      fireEvent.focusIn(view.remind, { relatedTarget: view.outside })
+    },
+  ],
+])('after a window switch, the row is revealed again when %s', (_, comeBack) => {
+  const view = renderFocusList()
+  tapAndKeepFocus(view)
+  switchWindow(view.remind)
+
+  comeBack(view)
+
+  expect(view.ana.scrollLeft).toBe(160)
+})
+
+test.each([
+  ['an action of another row', (view: FocusView) => view.remind],
+  ['a control outside the rows', (view: FocusView) => view.outside],
+])('coming back to %s closes no row slid open meanwhile', (_, focusedOn) => {
+  const view = renderFocusList()
+  const focused = focusedOn(view)
+  focused.focus()
+  slide(view.beto, 160)
+
+  switchWindow(focused)
+
+  expect(view.beto.scrollLeft).toBe(160)
+  expect(view.ana.scrollLeft).toBe(0)
+})
+
+test('what a window switch remembered is forgotten once the focus lands elsewhere', () => {
+  const { ana, remind, outside, replaceRemind } = renderFocusList()
+  outside.focus()
+  slide(ana, 160)
+  fireEvent.focusOut(outside)
+  // With no row open nothing hears the focus leave the control.
+  slide(ana, 0)
+  remind.focus()
+  replaceRemind()
+
+  outside.focus()
+
+  expect(ana.scrollLeft).toBe(0)
+})
+
+test('a press on an action with no row open puts the listeners on, and its click takes them off', () => {
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const { remind } = renderFocusList()
+  added.mockClear()
+  removed.mockClear()
+
+  press(remind)
+  expect(added.mock.calls.map(([type]) => type)).toContain('click')
+  expect(removed).not.toHaveBeenCalled()
+
+  click(remind)
+  expect(removed.mock.calls.length).toBe(added.mock.calls.length)
+  added.mockRestore()
+  removed.mockRestore()
+})
+
+test.each([
+  ['holding the focus', (view: FocusView) => view.remind.focus()],
+  ['with a press pending on its actions', (view: FocusView) => press(view.remind)],
+])('unmounting a row %s removes the document listeners', (_, leave) => {
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const view = renderFocusList()
+  added.mockClear()
+  removed.mockClear()
+  leave(view)
+
+  view.unmount()
+
+  expect(removed.mock.calls.length).toBeGreaterThanOrEqual(added.mock.calls.length)
+  expect(added.mock.calls.length).toBeGreaterThan(0)
+  added.mockRestore()
+  removed.mockRestore()
 })
 
 /** What the component's source reaches for and may not, as a list of problems. */
