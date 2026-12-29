@@ -16,6 +16,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Bulk steps](product/bulk-steps.md)
 - [Catalog](product/catalog.md)
 - [Collect button](product/collect-button.md)
+- [Collect without a total](product/collect-total.md)
 - [Confirmation](product/confirmation.md)
 - [Costo y márgenes](product/cost-and-margins.md)
 - [Clientes](product/customers.md)

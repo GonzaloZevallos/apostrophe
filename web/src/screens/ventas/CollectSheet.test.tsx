@@ -962,7 +962,9 @@ test('during a held save the whole row is inert, and Total stays outside the ine
   await act(async () => {
     collect().click()
   })
-  await screen.findByRole('button', { name: 'Saving…' })
+  const saving = await screen.findByRole('button', { name: 'Saving…' })
+  expect(saving).not.toHaveAttribute('aria-disabled')
+  expect(saving).toHaveAttribute('aria-busy', 'true')
   expect(screen.getByLabelText('Note').closest('[inert]')).not.toBeNull()
   expect(screen.getByRole('button', { name: ROW_TITLE }).closest('[inert]')).not.toBeNull()
   expect(screen.getByText('Total').closest('[inert]')).toBeNull()
@@ -1041,35 +1043,53 @@ const totalRow = () => {
 const NOTE_PAST = 'Prices updated for 28/09'
 const noPriceLine = (name: string) => `${name} has no price on 28/09`
 
-function expectNoFigure(): void {
-  expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument()
+const GETTING_TOTAL = 'Getting total…'
+/** The loading mark has no role, name or text: it is the only thing the Total row hides from assistive technology. */
+const totalMark = () => totalRow().querySelector('[aria-hidden="true"]')
+
+/** No total and nothing to fix: the button says so, is unavailable and busy, and the Total row has its mark. */
+function expectWaiting(): void {
+  const button = screen.getByRole('button', { name: GETTING_TOTAL })
+  expect(button).toHaveTextContent(GETTING_TOTAL)
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(totalMark()).not.toBeNull()
   expect(totalRow().textContent).toMatch(/^Total\s*$/)
+}
+
+/** Something to fix: "Collect", unavailable and not busy, with no figure and no loading mark anywhere. */
+function expectFix(): void {
+  const button = screen.getByRole('button', { name: 'Collect' })
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAttribute('aria-busy', 'false')
+  expect(totalMark()).toBeNull()
+  expect(totalRow().textContent).toMatch(/^Total\s*$/)
+  expect(noteRegion()).toBeEmptyDOMElement()
 }
 
 test.each<[string, 'held' | 'broken']>([
   ['held', 'held'],
   ['failed with a 500', 'broken'],
-])('a price read %s shows no figure, sends nothing and lets Close work', async (_name, answer) => {
+])('a price read %s is waiting, sends nothing and lets Close work', async (_name, answer) => {
   const user = userEvent.setup()
   const onClose = vi.fn()
   mountOn({ products: (date) => (date === PAST ? answer : rosa(1000)), onClose })
   await ready()
   await setDate(user, PAST)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument())
-  expectNoFigure()
-  if (answer === 'held') expect(totalRow().querySelector('[aria-hidden="true"]')).not.toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Collect' }))
+  await screen.findByRole('button', { name: GETTING_TOTAL })
+  expectWaiting()
+  await user.click(screen.getByRole('button', { name: GETTING_TOTAL }))
   await expectPosts(0)
   await user.click(screen.getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
-test.each<[string, () => RenderedCollect, string | null]>([
-  ['held', () => mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) }), PAST],
-  ['failed', () => mountOn({ products: (date) => (date === PAST ? 'broken' : rosa(1000)) }), PAST],
-  ['unpriced', () => mountOn({ products: (date) => rosa(date === PAST ? null : 1000) }), PAST],
-  ['refused', () => mountOn({ products: rosa(1000), shipping: '-5' }), null],
-])('a tap with no figure (%s) changes nothing: focus stays, no refusal, no request', async (_name, mountIt, date) => {
+test.each<[string, () => RenderedCollect, string | null, string]>([
+  ['held', () => mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) }), PAST, GETTING_TOTAL],
+  ['failed', () => mountOn({ products: (date) => (date === PAST ? 'broken' : rosa(1000)) }), PAST, GETTING_TOTAL],
+  ['unpriced', () => mountOn({ products: (date) => rosa(date === PAST ? null : 1000) }), PAST, 'Collect'],
+  ['refused', () => mountOn({ products: rosa(1000), shipping: '-5' }), null, 'Collect'],
+])('a tap or Enter with no total (%s) changes nothing: focus stays, no message, no request', async (_name, mountIt, date, label) => {
   const user = userEvent.setup()
   mountIt()
   if (date === null) await screen.findByRole('button', { name: ROW_TITLE })
@@ -1077,12 +1097,92 @@ test.each<[string, () => RenderedCollect, string | null]>([
     await ready()
     await setDate(user, date)
   }
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument())
-  await user.click(screen.getByRole('button', { name: 'Collect' }))
+  const button = await screen.findByRole('button', { name: label })
+  const received = screen.getByRole('textbox', { name: 'Received' })
+  await user.type(received, '5000')
+  // Enter in a field submits the form even though Collect is `aria-disabled`.
+  await user.keyboard('{Enter}')
+  expect(received).toHaveFocus()
+  await user.click(button)
+  await user.keyboard('{Enter}')
   await expectPosts(0)
-  expect(screen.getByRole('button', { name: 'Collect' })).toHaveFocus()
+  expect(button).toHaveFocus()
   expect(field()).not.toHaveFocus()
+  expect(received).toHaveValue('5000')
   expect(screen.queryByText('Choose how they pay to collect.')).not.toBeInTheDocument()
+})
+
+/** `PAST`'s first read is held; `release` answers it with the same price as every other date. */
+const heldThenRosa = (date: string, call: number) => (date === PAST && call === 1 ? 'held' : rosa(1000))
+
+test('a tap while waiting is not sent when the total arrives: the same button keeps the focus and the next tap sends once', async () => {
+  const user = userEvent.setup()
+  const view = mountOn({ products: heldThenRosa, proposal: 1 })
+  // The payment methods list is read before the Products read is held.
+  await ready()
+  await setDate(user, PAST)
+  const button = await screen.findByRole('button', { name: GETTING_TOTAL })
+  await user.type(screen.getByLabelText('Note'), 'Leave at the door')
+  await user.type(screen.getByRole('textbox', { name: 'Received' }), '5000')
+  await user.click(button)
+  await user.keyboard('{Enter}')
+  view.release(PAST)
+  await waitFor(() => expect(button).toHaveAccessibleName('Collect $ 1.000'))
+  await expectPosts(0)
+  expect(button).toHaveFocus()
+  expect(button).not.toHaveAttribute('aria-disabled')
+  expect(button).toHaveAttribute('aria-busy', 'false')
+  expect(screen.getByLabelText('Note')).toHaveValue('Leave at the door')
+  expect(screen.getByRole('textbox', { name: 'Received' })).toHaveValue('5000')
+  await user.click(button)
+  await waitFor(() => expect(sent).toHaveLength(1))
+  await expectPosts(1)
+  expect(sent[0]?.body).toMatchObject({ date: PAST, note: 'Leave at the door' })
+})
+
+test('the missing-method message appears only on a tap made with a total', async () => {
+  const user = userEvent.setup()
+  const view = mountOn({ products: heldThenRosa })
+  await ready()
+  await setDate(user, PAST)
+  const button = await screen.findByRole('button', { name: GETTING_TOTAL })
+  await user.click(button)
+  view.release(PAST)
+  await waitFor(() => expect(button).toHaveAccessibleName('Collect $ 1.000'))
+  expect(screen.queryByText('Choose how they pay to collect.')).not.toBeInTheDocument()
+  await user.click(button)
+  expect(screen.getByText('Choose how they pay to collect.')).toBeInTheDocument()
+  await expectPosts(0)
+})
+
+test('owing with no Customer keeps its line while waiting, and the tap leaves the focus on Collect', async () => {
+  const user = userEvent.setup()
+  mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) })
+  await ready()
+  await pickMethod(user, 'Owes it')
+  await setDate(user, PAST)
+  const button = await screen.findByRole('button', { name: GETTING_TOTAL })
+  const owingLine = 'Owing needs a customer. Pick one, or choose how they pay.'
+  expect(screen.getByText(owingLine)).toBeInTheDocument()
+  await user.click(button)
+  await expectPosts(0)
+  expect(button).toHaveFocus()
+  expect(screen.getByText(owingLine)).toBeInTheDocument()
+})
+
+test('while saving Collect is never aria-disabled, even if the sale stops being ready', async () => {
+  stubFetch({ reply: 'held' })
+  const user = userEvent.setup()
+  const view = mountOn({ products: rosa(1000), proposal: 1 })
+  await ready()
+  await user.click(collect())
+  const button = await screen.findByRole('button', { name: 'Saving…' })
+  act(() => view.draft().setShipping('-5'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+  expect(button).not.toHaveAttribute('aria-disabled')
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(button).toHaveAccessibleName('Saving…')
+  await act(async () => answerSave?.(json(201, { id: 55 })))
 })
 
 test('a failed read for date A, then B, then A again refetches each date and prices again', async () => {
@@ -1093,7 +1193,7 @@ test('a failed read for date A, then B, then A again refetches each date and pri
   await ready()
   await setDate(user, PAST)
   await waitFor(() => expect(view.requests).toContain(`GET /api/products?on=${PAST}`))
-  await waitFor(() => expectNoFigure())
+  await waitFor(() => expectWaiting())
   await setDate(user, OTHER)
   await waitFor(() => expect(screen.getByRole('button', { name: /^Collect \$/ })).toBeInTheDocument())
   await setDate(user, PAST)
@@ -1229,7 +1329,7 @@ describe('lines without a price on the date', () => {
     const warning = await screen.findByText(noPriceLine('Lirio'))
     expect(warning.closest('[role="status"]')).not.toBeNull()
     expect(warning.closest('[inert]')).toBeNull()
-    expectNoFigure()
+    expectFix()
     await setDate(user, TODAY)
     await waitFor(() => expect(screen.queryByText(noPriceLine('Lirio'))).not.toBeInTheDocument())
     expect(await screen.findByRole('button', { name: /^Collect \$/ })).toBeInTheDocument()
@@ -1324,7 +1424,7 @@ describe('the shipping amount', () => {
     if (opened) await user.click(screen.getByRole('button', { name: ROW_TITLE }))
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
-    expectNoFigure()
+    expectFix()
     if (!opened) await user.click(screen.getByRole('button', { name: ROW_TITLE }))
     const shipping = screen.getByLabelText('Shipping charged')
     await user.clear(shipping)
@@ -1333,23 +1433,30 @@ describe('the shipping amount', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  test('-5 with a failed read keeps the loading mark and shows the refusal', async () => {
+  test.each<[string, 'held' | 'broken']>([
+    ['held', 'held'],
+    ['failed', 'broken'],
+  ])('-5 is fix with the date read %s, its refusal visible with the row closed', async (_name, answer) => {
     const user = userEvent.setup()
-    mountOn({ products: (date) => (date === PAST ? 'broken' : rosa(1000)), shipping: '-5' })
+    const view = mountOn({ products: (date) => (date === PAST ? answer : rosa(1000)), shipping: '-5' })
     await screen.findByRole('button', { name: ROW_TITLE })
     await setDate(user, PAST)
-    await waitFor(() => expect(totalRow().querySelector('[aria-hidden="true"]')).not.toBeNull())
+    await waitFor(() => expect(view.requests).toContain(`GET /api/products?on=${PAST}`))
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    expect(screen.getByRole('button', { name: ROW_TITLE })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
-    expectNoFigure()
+    expectFix()
   })
 
-  test('-5 with an unpriced line shows the refusal and the warning together', async () => {
+  test('-5 with an unpriced line shows both causes with the row closed', async () => {
     const user = userEvent.setup()
     mountOn({ products: (date) => rosa(date === PAST ? null : 1000), shipping: '-5' })
     await screen.findByRole('button', { name: ROW_TITLE })
     await setDate(user, PAST)
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
     expect(await screen.findByText(noPriceLine('Rosa'))).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+    expectFix()
   })
 })
 

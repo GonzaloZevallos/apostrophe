@@ -56,10 +56,12 @@ export interface WalkState {
   /** A GET path held while the state first draws (its loading is read), then let through before the steps run. */
   holds?: RegExp
   /**
-   * A later GET held across these steps after the state's own steps were checked loaded; only its
-   * release is judged, since the form stays drawn and section 10 point 7 is about a held first load.
+   * A later GET held across these steps after the state's own steps were checked loaded. The form stays
+   * drawn and section 10 point 7 is about a held first load, so only the release is judged unless
+   * `heldVisible` is set: then that text must be on screen while the GET is held, and the held screen is
+   * also judged by the `loaded` collectors.
    */
-  refetch?: { holds: RegExp; steps: readonly WalkStep[] }
+  refetch?: { holds: RegExp; steps: readonly WalkStep[]; heldVisible?: string }
   /**
    * The registry row whose page this state ends on, when the steps bring the walk back to it: the
    * state's cells are listed and diffed as that row's, so the row's own offenders are neither

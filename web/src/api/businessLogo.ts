@@ -4,6 +4,7 @@
  * file's bytes, name, size and type are never written anywhere.
  */
 
+import { reportUnexpected } from '../errorReports/report'
 import { ApiError, del, getBlob, putBody } from './client'
 
 const LOGO_PATH = '/api/business/logo'
@@ -17,6 +18,7 @@ export async function getBusinessLogo(): Promise<Blob | null> {
   try {
     return await getBlob(LOGO_PATH)
   } catch (error) {
+    reportUnexpected(error)
     if (isNotFound(error)) return null
     throw error
   }
@@ -32,6 +34,7 @@ export async function deleteBusinessLogo(): Promise<void> {
   try {
     await del<void>(LOGO_PATH)
   } catch (error) {
+    reportUnexpected(error)
     if (!isNotFound(error)) throw error
   }
 }
