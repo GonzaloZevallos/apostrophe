@@ -18,6 +18,10 @@
       "warnBelow": "Warn when below has too many decimals for this unit. Pick another unit."
     }
   },
+  "catalogEdit": {
+    "backToTheOriginal": "Back to the original",
+    "discardTheMessage": "Discard the message?"
+  },
   "searchLabel": "Search products",
   "searchPlaceholder": "Search products",
   "searchClear": "Clear",

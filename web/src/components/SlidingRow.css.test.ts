@@ -1,6 +1,6 @@
 /**
  * `SlidingRow.css` read as raw text: jsdom lays nothing out, so this proves only what the
- * stylesheet declares, not how the row moves, where it stops or which rule wins. Each
+ * stylesheet declares, not how the row moves or looks, where it stops or which rule wins. Each
  * declaration is matched by its enclosing at-rule, its selector and the whole declaration.
  */
 
@@ -27,6 +27,13 @@ const SCROLLBAR = `${ROW}::-webkit-scrollbar`
 const STRIP = `${ROW}__strip`
 const CONTENT = `${ROW}__content`
 const ACTIONS = `${ROW}__actions`
+const ACTION = `${ROW} ${ACTIONS} > ${ROW}__action`
+/** The label `Boton` wraps a plain-text word in, a row of its own in app.css. */
+const LABEL = `${ACTION} .boton__contenido`
+const ICON = `${ACTION} svg`
+const PRESSED = `${ACTION}:active:not(:disabled):not([aria-disabled='true'])`
+const DISABLED = `${ACTION}:disabled`
+const ARIA_DISABLED = `${ACTION}[aria-disabled='true']`
 
 type Expected = readonly [condition: string, selector: string, declaration: string]
 
@@ -59,7 +66,53 @@ const TABLE: readonly Expected[] = [
   ['', ACTIONS, 'align-items: stretch'],
   ['', ACTIONS, 'flex: none'],
   ['', ACTIONS, 'scroll-snap-align: end'],
+  ['', ACTION, 'flex: none'],
+  ['', ACTION, 'width: 80px'],
+  ['', ACTION, 'min-width: var(--alto-tocable)'],
+  ['', ACTION, 'min-height: var(--alto-tocable)'],
+  ['', ACTION, 'height: auto'],
+  ['', ACTION, 'box-sizing: border-box'],
+  ['', ACTION, 'margin: 0'],
+  ['', ACTION, 'border: 0'],
+  ['', ACTION, 'border-radius: 0'],
+  ['', ACTION, 'padding: var(--espacio-sm) var(--espacio-xs)'],
+  ['', ACTION, 'display: flex'],
+  ['', ACTION, 'flex-direction: column'],
+  ['', ACTION, 'align-items: center'],
+  ['', ACTION, 'justify-content: center'],
+  ['', ACTION, 'text-align: center'],
+  ['', ACTION, 'gap: var(--espacio-xs)'],
+  ['', ACTION, 'white-space: normal'],
+  ['', ACTION, 'overflow-wrap: anywhere'],
+  ['', ACTION, 'font-size: 13px'],
+  ['', ACTION, 'font-weight: 600'],
+  ['', ACTION, 'background-color: var(--boton)'],
+  ['', ACTION, 'color: var(--boton-texto)'],
+  ['', ACTION, 'touch-action: manipulation'],
+  ['', LABEL, 'display: flex'],
+  ['', LABEL, 'flex-direction: column'],
+  ['', LABEL, 'align-items: center'],
+  ['', LABEL, 'gap: var(--espacio-xs)'],
+  ['', LABEL, 'white-space: normal'],
+  ['', ICON, 'width: 20px'],
+  ['', ICON, 'height: 20px'],
+  ['', ICON, 'flex: none'],
+  ['', ICON, 'margin: 0'],
+  ['', PRESSED, 'background-color: var(--boton)'],
+  ['', PRESSED, 'color: var(--boton-texto)'],
+  ['', PRESSED, 'box-shadow: inset 0 0 0 3px var(--papel)'],
+  ['', PRESSED, 'transform: none'],
+  ['', PRESSED, 'transition: none'],
+  ['', DISABLED, 'background-color: var(--acento-suave)'],
+  ['', DISABLED, 'color: var(--acento)'],
+  ['', DISABLED, 'opacity: 1'],
+  ['', ARIA_DISABLED, 'background-color: var(--acento-suave)'],
+  ['', ARIA_DISABLED, 'color: var(--acento)'],
+  ['', ARIA_DISABLED, 'opacity: 1'],
 ]
+
+/** The selectors the stylesheet may use for anything but the row itself. */
+const LISTED = new Set(TABLE.map(([, selector]) => selector))
 
 /** What would move the resting point of the row, whatever its value. */
 const MOVES_THE_ROW = /^(gap|column-gap|padding(-inline(-start|-end)?|-left|-right)?|scroll-padding(-.+)?)$/
@@ -177,6 +230,21 @@ function problems(source: string): string[] {
     }
   }
 
+  // Closed list: the row itself is judged by the resting-point ban above; an action may declare only
+  // what TABLE lists, so no other size, weight, colour or way of cutting the word gets in.
+  for (const { condition, selector, declarations } of rules) {
+    if (stylesTheRow(selector)) continue
+    if (!LISTED.has(selector)) {
+      found.push(`${where(condition, selector)}: is not a listed selector`)
+      continue
+    }
+    if (!selector.startsWith(ACTION)) continue
+    for (const declaration of declarations) {
+      const listed = TABLE.some(([at, on, what]) => at === condition && on === selector && what === says(declaration))
+      if (!listed) found.push(`${where(condition, selector)}: may not declare ${says(declaration)}`)
+    }
+  }
+
   for (const [condition, selector, declaration] of TABLE) {
     const declared = rules.some(
       (rule) =>
@@ -215,7 +283,7 @@ const importantOnTheStrip = () =>
   )
 
 describe('SlidingRow CSS', () => {
-  test('the shipped stylesheet declares the geometry and breaks no ban', () => {
+  test('the shipped stylesheet declares the geometry and the look, and breaks no ban', () => {
     expect(problems(css)).toEqual([])
   })
 
@@ -293,13 +361,73 @@ describe('SlidingRow CSS', () => {
     ['a hex colour', () => withRule(`${STRIP} { background: #ffffff }`), 'uses the hex colour #ffffff'],
     ['smooth scrolling moved out of its media query', smoothForEveryone, `${ROW}: scrolls smoothly outside ${MOTION}`],
     ['!important on a listed declaration', importantOnTheStrip, 'uses !important'],
+    [
+      'a word that does not wrap',
+      () => withRule(`${LABEL} { white-space: nowrap }`),
+      `${LABEL}: may not declare white-space: nowrap`,
+    ],
+    [
+      'a word cut with an ellipsis',
+      () => withRule(`${LABEL} { text-overflow: ellipsis }`),
+      `${LABEL}: may not declare text-overflow: ellipsis`,
+    ],
+    [
+      'a line clamp on the word',
+      () => withRule(`${LABEL} { -webkit-line-clamp: 2 }`),
+      `${LABEL}: may not declare -webkit-line-clamp: 2`,
+    ],
+    [
+      'another pixel size',
+      () => withRule(`${ACTION} { font-size: 14px }`),
+      `${ACTION}: may not declare font-size: 14px`,
+    ],
+    [
+      'another font weight',
+      () => withRule(`${ACTION} { font-weight: 700 }`),
+      `${ACTION}: may not declare font-weight: 700`,
+    ],
+    [
+      'another width on the pressed action',
+      () => withRule(`${PRESSED} { width: 60px }`),
+      `${PRESSED}: may not declare width: 60px`,
+    ],
+    [
+      'another fill on the action',
+      () => withRule(`${ACTION} { background-color: var(--superficie) }`),
+      `${ACTION}: may not declare background-color: var(--superficie)`,
+    ],
+    [
+      'a listed declaration inside a media query',
+      () => withRule(`@media (min-width: 600px) { ${ACTION} { margin: 0 } }`),
+      `@media (min-width: 600px) ${ACTION}: may not declare margin: 0`,
+    ],
+    [
+      'the word styled without the prefix',
+      () => withRule(`.boton__palabras { white-space: nowrap }`),
+      '.boton__palabras: is not a listed selector',
+    ],
+    [
+      'every child of the actions group',
+      () => withRule(`${ACTIONS} > * { white-space: nowrap }`),
+      `${ACTIONS} > *: is not a listed selector`,
+    ],
+    [
+      'an action without the full prefix',
+      () => withRule(`${ROW}__action { margin: 0 }`),
+      `${ROW}__action: is not a listed selector`,
+    ],
+    [
+      'an action that only names the row inside :is()',
+      () => withRule(`${ROW}__action:is(${ROW} *) { gap: 4px }`),
+      `${ROW}__action:is(${ROW} *): is not a listed selector`,
+    ],
   ])('refuses %s', (_name, fault, problem) => {
     expect(problems(fault())).toEqual([problem])
   })
 
   test.each([
-    `${ROW} ${ACTIONS} > ${ROW}__action { padding: 0 8px; gap: 4px }`,
-    `${ROW}__action:is(${ROW} *) { gap: 4px }`,
+    `${ACTION} { padding: var(--espacio-sm) var(--espacio-xs); gap: var(--espacio-xs) }`,
+    `${LABEL} { gap: var(--espacio-xs) }`,
   ])('leaves an action rule alone: %s', (rule) => {
     expect(problems(withRule(rule))).toEqual([])
   })
