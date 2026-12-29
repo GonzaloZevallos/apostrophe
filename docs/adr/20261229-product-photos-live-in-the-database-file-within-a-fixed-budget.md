@@ -28,8 +28,9 @@ Business como máximo y 4 Businesses.
 
 - 4 × 65 × 307.200 = 79.872.000 bytes, por debajo de los 94.371.840 (90 MB) de `_MAX_BYTES` en
   `scripts/backup_repository.py`.
-- Sobran 14.499.840 bytes, o 10.305.536 después de cuatro logos de 1 MiB. Ese resto no es espacio libre: ahí también
-  van las páginas de la base, lo que agregan tar y `age`, y todos los demás datos.
+- Sobran 14.499.840 bytes, o 10.305.536 después de cuatro logos de 1 MiB (`MAX_LOGO_BYTES` en
+  `app/business_logo/domain/business_logo.py`). Ese resto no es espacio libre: ahí también van las páginas de la base,
+  lo que agregan tar y `age`, y todos los demás datos.
 - Si la prueba posterior falla, el par de foto y miniatura baja a 250 KB (256.000 bytes). Las 65 fotos no bajan.
 
 ## Lo que no está probado
