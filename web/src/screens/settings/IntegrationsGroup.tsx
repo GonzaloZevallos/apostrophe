@@ -35,6 +35,7 @@ import Boton from '../../components/Boton'
 import BotonLink from '../../components/BotonLink'
 import PinnedActions from '../../components/PinnedActions'
 import MasInfo from '../../components/MasInfo'
+import { reportUnexpected } from '../../errorReports/report'
 import { CATALOG } from '../../routes'
 import {
   CHANNEL_CHAT_HELP,
@@ -167,6 +168,7 @@ export function IntegrationsForm({
       })
       setOwnChatInput(found.own_chat)
     } catch (caught) {
+      reportUnexpected(caught)
       showRefusal(caught)
     } finally {
       setSearching(false)
@@ -194,6 +196,7 @@ export function IntegrationsForm({
       setToast(TEST_SENT_TOAST)
       onSaved?.()
     } catch (caught) {
+      reportUnexpected(caught)
       // A refusal saves nothing and keeps everything typed, the token included.
       showRefusal(caught)
     } finally {
