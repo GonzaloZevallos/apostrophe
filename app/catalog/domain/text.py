@@ -11,17 +11,25 @@ from collections.abc import Sequence
 
 from app.catalog.domain.entry import CatalogEntry
 from app.catalog.domain.figures import money_figure, quantity_figure
-from app.catalog.domain.spanish_layout import SpanishWords, spanish_blocks
+from app.catalog.domain.spanish_layout import SpanishWords, spanish_block, spanish_blocks
 from app.catalog.domain.words import CatalogWords
 from app.shared.money import MoneyFormat
 from app.shared.quantity import Quantity
 from app.shared.unit import Unit
 
-__all__ = ["CatalogEntry", "catalog_text", "pinned_catalog_text"]
+__all__ = [
+    "CatalogEntry",
+    "LayoutWords",
+    "catalog_entry_text",
+    "catalog_text",
+    "pinned_catalog_text",
+]
+
+LayoutWords = CatalogWords | SpanishWords
 
 
 def catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -35,8 +43,16 @@ def catalog_text(
     return _join(header, _blocks(words, money, entries), footer)
 
 
+def catalog_entry_text(words: LayoutWords, money: MoneyFormat, entry: CatalogEntry) -> str:
+    """One Product's block alone, with no header or footer and without the app's marks
+    around the name (docs/product/product-catalog-text.md)."""
+    if isinstance(words, SpanishWords):
+        return spanish_block(words, money, entry)
+    return _block(words, money, entry, name_mark="")
+
+
 def pinned_catalog_text(
-    words: CatalogWords | SpanishWords,
+    words: LayoutWords,
     money: MoneyFormat,
     header: str,
     footer: str,
@@ -52,15 +68,13 @@ def pinned_catalog_text(
     return _join(header, _empty_blocks(words, header, footer), footer)
 
 
-def _blocks(
-    words: CatalogWords | SpanishWords, money: MoneyFormat, entries: Sequence[CatalogEntry]
-) -> list[str]:
+def _blocks(words: LayoutWords, money: MoneyFormat, entries: Sequence[CatalogEntry]) -> list[str]:
     if isinstance(words, SpanishWords):
         return spanish_blocks(words, money, entries)
-    return [_block(words, money, entry) for entry in entries]
+    return [_block(words, money, entry, name_mark="**") for entry in entries]
 
 
-def _empty_blocks(words: CatalogWords | SpanishWords, header: str, footer: str) -> list[str]:
+def _empty_blocks(words: LayoutWords, header: str, footer: str) -> list[str]:
     """English always says there is nothing to offer. The Spanish layout has no line of its
     own for it, so it writes the English one only when Telegram would get no text at all."""
     if isinstance(words, SpanishWords) and (header != "" or footer != ""):
@@ -80,8 +94,8 @@ def _join(header: str, blocks: Sequence[str], footer: str) -> str:
     return "\n\n".join(sections)
 
 
-def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry) -> str:
-    lines = [_name_line(entry)]
+def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry, *, name_mark: str) -> str:
+    lines = [_name_line(entry, name_mark)]
     if entry.attributes.indica_share is not None:
         percent = entry.attributes.indica_share.percent
         lines.append(words.indica(str(percent), str(100 - percent)))
@@ -100,10 +114,11 @@ def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry) -> str:
     return "\n".join(lines)
 
 
-def _name_line(entry: CatalogEntry) -> str:
+def _name_line(entry: CatalogEntry, name_mark: str) -> str:
+    name = f"{name_mark}{entry.name}{name_mark}"
     if entry.attributes.emoji is not None:
-        return f"{entry.attributes.emoji.value} **{entry.name}**"
-    return f"**{entry.name}**"
+        return f"{entry.attributes.emoji.value} {name}"
+    return name
 
 
 def _quantity(quantity: Quantity, unit: Unit, words: CatalogWords) -> str:

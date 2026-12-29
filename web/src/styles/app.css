@@ -259,6 +259,40 @@ textarea.campo__input {
   resize: vertical;
 }
 
+/* Collect draws its own focus, never as the browser does: a thin accent line on each of its fields and
+ * controls (a filled button holds it off its own fill, where it would not show). On `:focus-within` for a
+ * field. The Date is the shared date row, which draws this same line itself. Only Collect: other screens
+ * sharing these classes are not changed. The "How they pay" list, a Sheet of its own on a phone, is drawn
+ * inside the form, so this reaches its rows. */
+.cuerpo:has(> .cobro__formulario)
+  :is(
+    .campo__input:focus-within,
+    .selector__campo:focus-visible,
+    .selector-lista__filas:focus-visible,
+    .selector-lista__fila:focus-visible,
+    .boton--fila:focus-visible,
+    .boton--enlace:focus-visible,
+    .boton-icono:focus-visible,
+    .boton:focus-visible
+  ) {
+  outline: 2px solid var(--acento);
+}
+
+.cuerpo:has(> .cobro__formulario) .boton:focus-visible {
+  outline-offset: 2px;
+}
+
+/* A list cuts what is drawn past itself and its rows, so their line is drawn inside. */
+.cuerpo:has(> .cobro__formulario) :is(.selector-lista__filas:focus-visible, .selector-lista__fila:focus-visible) {
+  outline-offset: -2px;
+}
+
+/* Chromium fills the focused day, month or year of the date row's invisible input, and a page cannot
+ * restyle that one part alone (`:focus` after the pseudo-element never matches), so none is painted. */
+.cuerpo:has(> .cobro__formulario) .date-row__input::-webkit-datetime-edit {
+  opacity: 0;
+}
+
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
  * input keeps its full width and height and the sign is never part of its value. */
 .campo__monto {
@@ -6121,6 +6155,16 @@ a.boton--enlace {
     background: var(--papel);
   }
 
+  /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
+   * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
+   * room, so nothing moves or scrolls. */
+  .sheet__body:has(> .cobro__formulario) .encabezado-fila,
+  .sheet__body:has(> .cobro__formulario) .sheet__actions {
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
+      var(--espacio-sm) 0 0 var(--papel);
+  }
+
   /* A tap on a sheet's control is a tap, never a double-tap zoom (the phone standard's touch). */
   .sheet button {
     touch-action: manipulation;
@@ -8087,6 +8131,12 @@ a.boton--enlace {
   flex-direction: column;
   gap: var(--espacio-md);
   padding-bottom: var(--espacio-md);
+}
+
+/* Collect's open block starts with the date row, a filled box with no label above it: it stands clear of the
+ * toggle's line. */
+.cuerpo:has(> .cobro__formulario) .cobro__fila-extra-cuerpo {
+  padding-top: var(--espacio-md);
 }
 
 /* The date price notice and the invisible sizer that holds its lines share one cell, the whole width. */

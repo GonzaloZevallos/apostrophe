@@ -4910,6 +4910,38 @@
         "title": "ProductStockOut",
         "type": "object"
       },
+      "ProductTextOut": {
+        "properties": {
+          "state": {
+            "enum": [
+              "in",
+              "hidden",
+              "no_price",
+              "sold_out",
+              "no_entries"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "state",
+          "text"
+        ],
+        "title": "ProductTextOut",
+        "type": "object"
+      },
       "ProgressOut": {
         "properties": {
           "can_skip_rest": {
@@ -7492,6 +7524,53 @@
         "summary": "Get Analysis",
         "tags": [
           "results"
+        ]
+      }
+    },
+    "/api/catalog/products/{product_id}/text": {
+      "get": {
+        "operationId": "get_product_text_api_catalog_products__product_id__text_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductTextOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Product Text",
+        "tags": [
+          "catalog"
         ]
       }
     },

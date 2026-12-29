@@ -19,7 +19,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import ts from 'typescript'
-import { loadMappingFiles, type Mapping, type Mappings } from './baselineKeys.ts'
+import { isRowsMapping, loadMappingFiles, type Mapping, type Mappings, type SingleMapping } from './baselineKeys.ts'
 
 export interface SourceFile {
   path: string
@@ -48,7 +48,7 @@ interface Edit {
 /** A copy read to rewrite: the node it replaces and what it becomes. */
 interface Use {
   node: ts.Node
-  mapping: Mapping
+  mapping: SingleMapping
   args: readonly ts.Expression[]
   target: Target
 }
@@ -231,6 +231,8 @@ class FileRewrite {
     const { node: access, mapping } = matched
     const call = ts.isCallExpression(access.parent) && access.parent.expression === access ? access.parent : undefined
     const where = `${id.text}.${names.join('.')}`
+    if (isRowsMapping(mapping)) return this.fail(access, `${where} is mapped by rows, so its reads are rewritten by hand`)
+    if (mapping.trim === true) return this.fail(access, `${where} is mapped with trim, so a t call would not render its text`)
     if (mapping.params !== undefined && mapping.params.length > 0 && call === undefined) return this.fail(access, `${where} is a function and is read without a call`)
     const args = call?.arguments ?? []
     if (call !== undefined) {

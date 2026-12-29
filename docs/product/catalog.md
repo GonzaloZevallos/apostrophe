@@ -257,7 +257,7 @@ $500 c/u · desde 5: $400
   - `app/catalog/domain/text.py` es la única entrada al texto. `catalog_text` y `pinned_catalog_text` aceptan las palabras de cualquiera de las dos disposiciones y eligen la disposición por el tipo de ese valor; nadie que las llame pregunta por el idioma para elegir una.
   - `_join` es el único lugar que une header, bloques y footer.
   - Todo literal en español del Catalog vive en `app/catalog/domain/spanish_layout.py`, con su valor de palabras inmutable y su disposición, y no en el Copy module (ADR-0050): no se agrega ningún `es` en `app/shared/copy/locales/`. Quedan juntos porque más adelante van a ser una plantilla propia de cada Business.
-  - Ese valor recibe de quien lo arma la línea en inglés de nada para ofrecer, así que la línea no se escribe dos veces. Por ahora nada fuera del dominio del Catalog lo arma.
+  - Ese valor recibe de quien lo arma la línea en inglés de nada para ofrecer, así que la línea no se escribe dos veces. Fuera del dominio lo arma solo `BabelCatalogWords`, y todavía ningún Business lo recibe.
   - La cifra de plata y la cifra sola de una cantidad viven en `app/catalog/domain/figures.py`, y `CatalogEntry` en `app/catalog/domain/entry.py`; las dos disposiciones los comparten, y `CatalogEntry` se sigue pudiendo importar desde `text.py`.
 - **Unit**:
   - La lectura del Catalog (`SqlCatalogVarieties.on`) toma la Unit de cada Product de los Products listados que ya leyó y parseó `SqlProducts`, sin parsear la columna otra vez; `CatalogProduct` y `CatalogEntry` llevan `unit`, sin valor por defecto. La tabla y la columna conservan `variety` (ADR-0061).
@@ -296,7 +296,7 @@ $500 c/u · desde 5: $400
 
   0 diferencias.
 - **La misma oferta (criterio 14)**: sobre los datos de ese mismo conjunto, los dos textos ofrecen los mismos Products con las mismas cifras de precio, Bulk price y Bulk minimum. 100% de aprobación.
-- **Nada cambia todavía (criterio 15)**: el texto en inglés tiene 0 diferencias de bytes con `tests/catalog/reference_texts.py`, y nada fuera del dominio del Catalog arma las palabras en español. `tests/architecture/test_no_spanish.py` admite `spanish_layout.py` con su motivo, `tests/architecture/test_catalog_text_no_symbol.py` revisa también los módulos nuevos del dominio y `tests/shared/copy/test_back_sweep.py` sigue pasando.
+- **Nada cambia todavía (criterio 15)**: el texto en inglés tiene 0 diferencias de bytes con `tests/catalog/reference_texts.py`, y ningún Business recibe el texto en español: fuera del dominio solo `BabelCatalogWords` arma sus palabras, y nada se las pide. `tests/architecture/test_no_spanish.py` admite `spanish_layout.py` con su motivo, `tests/architecture/test_catalog_text_no_symbol.py` revisa también los módulos nuevos del dominio y `tests/shared/copy/test_back_sweep.py` sigue pasando.
 - **Cada precio dice su Unit (criterio 11)**:
   - un test de pytest comprueba que el conjunto de claves `catalog.unit_abbr.*` del inglés es exactamente el conjunto de Units: 7 de 7;
   - un test del dominio con una abreviatura de reemplazo (`Z`) da `• Price: $14.000/Z` y `• From 2,5 Z: $12.000/Z`, así que la abreviatura, de los precios y del Bulk minimum, sale solo de las palabras;
