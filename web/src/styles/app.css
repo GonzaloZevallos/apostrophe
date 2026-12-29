@@ -3926,8 +3926,9 @@ a.boton--enlace {
 }
 /* ===== end catalog-message ===== */
 
-/* The line over the message: the label wraps first, and the slot at its right keeps the width of
- * "Back to the original" in every state, from the words in `data-reserve`, so nothing jumps. */
+/* The line over the message: the label wraps first, down to its longest word, and the slot at its
+ * right keeps the width of "Back to the original" in every state, from the words in `data-reserve`,
+ * so nothing jumps. On a narrower line the slot wraps too. */
 .catalogo__rotulo {
   display: flex;
   align-items: center;
@@ -3937,8 +3938,7 @@ a.boton--enlace {
 
 .catalogo__rotulo > .rotulo {
   flex: 1 1 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .catalogo__volver {
@@ -3985,6 +3985,7 @@ a.boton--enlace {
 .catalogo__acciones {
   display: flex;
   gap: var(--espacio-md);
+  flex-wrap: wrap;
 }
 
 /* `CatalogoCompu.dc.html`: the preview on the left, the actions, the pin card and the

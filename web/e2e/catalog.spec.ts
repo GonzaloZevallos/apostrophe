@@ -20,7 +20,7 @@ import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CATALOG, SETTINGS_CATALOG_MESSAGE, STOCK_ENTRY_NEW, VARIETIES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
@@ -138,6 +138,19 @@ test('a seller edits a variety, the header and footer, then copies and shares to
 const MESSAGE = 'How it looks in Telegram'
 const EDITED = 'Hola Ana\n**2x1** hoy'
 
+/** The words of `label` that the browser drew over more than one line. */
+function splitWords(label: Locator): Promise<string[]> {
+  return label.evaluate((element) => {
+    const node = element.firstChild as Text
+    return [...node.data.matchAll(/\S+/g)].flatMap((word) => {
+      const range = document.createRange()
+      range.setStart(node, word.index)
+      range.setEnd(node, word.index + word[0].length)
+      return range.getClientRects().length > 1 ? [word[0]] : []
+    })
+  })
+}
+
 /** The message edited at a phone's size (`edited-message.md`): every send is one tap with the field focused. */
 async function editOnThePhone(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -187,6 +200,12 @@ async function editOnThePhone(page: Page): Promise<void> {
   await field.fill('')
   expect(await fits()).toBe(true)
   expect((await field.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+
+  // At the narrowest width the label and the button's place wrap between words, never inside one.
+  await page.setViewportSize({ width: 246, height: 600 })
+  expect(await splitWords(page.getByText(MESSAGE, { exact: true }))).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 844 })
 
   await field.focus()
   await back.click()
