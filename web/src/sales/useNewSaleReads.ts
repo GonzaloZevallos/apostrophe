@@ -27,8 +27,11 @@ export type NewSaleStatus = 'loading' | 'refreshing' | 'failed' | 'ready'
 export interface NewSaleReads {
   status: NewSaleStatus
   /** The last Products answer, or `null` while none has come. During a date change it is the
-   * previous date's list: only `status === 'ready'` says it is the sale's date's. */
+   * previous date's list: only `dateProducts`, or `status === 'ready'`, says it is the sale's date's. */
   products: readonly Variety[] | null
+  /** The sale's date's Products, or `null` while they are coming or failed. A failed re-read of the date
+   * keeps the answer it already has. */
+  dateProducts: readonly Variety[] | null
   /** The switches of the sale's date, or `null` until they arrive. */
   settings: PricingSettings | null
   /** The suggested Most sold ids, or `null` while that read is pending. */
@@ -89,6 +92,7 @@ export function useNewSaleReads({ date, openedOn }: { date: string; openedOn: st
   return {
     status,
     products: productsQuery.data ?? null,
+    dateProducts: productsQuery.data === undefined || productsQuery.isPlaceholderData ? null : productsQuery.data,
     // The previous date's switches are not the date's: they would price the new date's rows.
     settings:
       settingsQuery.data === undefined || settingsQuery.isPlaceholderData

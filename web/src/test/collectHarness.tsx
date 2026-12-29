@@ -5,7 +5,8 @@
  * `{date, total}` snapshot then (total is the goods total) and again on every reopening after Close.
  *
  * `fetch` is the harness's: Products (`/api/products?on=`, per date: a list, a 500, or held until
- * `release`), Pricing settings, suggestions and Stock answer here, a read can be broken, and every
+ * `release`), Pricing settings, suggestions and Stock answer here, a read can be broken (the Pricing
+ * settings can also answer once and then fail or stay held), and every
  * other request goes to the test's own `fetch` handler (the payment methods and `POST /sales`).
  */
 
@@ -70,6 +71,9 @@ export interface CollectSpec {
   decimals?: number
   /** Reads that fail with a 500 whatever the date. */
   broken?: readonly Exclude<Read, 'products'>[]
+  /** What the Pricing settings do after the answer the Sheet opens with: a later request (another date's)
+   * fails with a 500, or never answers. */
+  settingsLater?: 'broken' | 'held'
   /** The test's own requests (payment methods, `POST /sales`); `undefined` hands the request on. */
   fetch?: (path: string, init?: RequestInit) => Response | Promise<Response> | undefined
   /** The phone goes offline as the Sheet opens, so the reads the Sheet starts are paused. */
@@ -134,6 +138,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
   const requests: string[] = []
   const calls = new Map<string, number>()
   const gates = new Map<string, () => void>()
+  let settingsCalls = 0
   const productsOn = spec.products
 
   vi.stubGlobal(
@@ -144,8 +149,13 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
       const own = spec.fetch?.(path, init)
       if (own !== undefined) return Promise.resolve(own)
       if (path === '/pricing-settings') {
+        settingsCalls += 1
+        const later = settingsCalls > 1 ? spec.settingsLater : undefined
+        if (later === 'held') return new Promise<Response>(() => undefined)
         return Promise.resolve(
-          broken.includes('settings') ? json(500, {}) : json(200, { is_bulk_pricing: true, is_vip_customers: false }),
+          later === 'broken' || broken.includes('settings')
+            ? json(500, {})
+            : json(200, { is_bulk_pricing: true, is_vip_customers: false }),
         )
       }
       if (path === '/stock') {
@@ -186,7 +196,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
     const draft = useSaleDraft({ today: TODAY, customerId, shipping })
     const customer: CustomerView =
       customerId === null ? { kind: 'none' } : { kind: 'known', name: 'Ana Paz', typeId: null, typeName: null }
-    const { pricing, nameOf } = useNewSalePricing({ state: draft.state, customer })
+    const { pricing, lineProblems, nameOf } = useNewSalePricing({ state: draft.state, customer })
     const { proposeMethod, setChoice, addProduct, writeQuantity, editLine, setNote } = draft
     useEffect(() => {
       proposeMethod(proposal)
@@ -229,6 +239,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
       <CollectSheet
         draft={draft}
         pricing={pricing}
+        lineProblems={lineProblems}
         nameOf={nameOf}
         opened={opened}
         customerName={customerName}

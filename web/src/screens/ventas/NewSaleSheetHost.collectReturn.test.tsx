@@ -388,6 +388,21 @@ describe('the total stays missing until the seller fixes something', () => {
     expect(within(dialog).getByText('Ana')).toBeInTheDocument()
   })
 
+  test("it reopens when the date has no price for the line and that date's settings read failed", async () => {
+    let settingsFail = false
+    const h = mountPhone({
+      productsOn,
+      serve: (url) => (url === '/pricing-settings' && settingsFail ? json(500, {}) : undefined),
+    })
+    await owing(h)
+    const dialog = await fields(h)
+    settingsFail = true
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: UNPRICED_DAY } })
+    expect(await within(dialog).findByText(/^Rosa has no price on /)).toBeInTheDocument()
+    await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
+    await reopensWithoutTotal(h, /^Rosa has no price on /)
+  })
+
   test('the reopened Collect compares new totals with the date and total from before the trip', async () => {
     const h = mountPhone({ productsOn })
     await owing(h)
