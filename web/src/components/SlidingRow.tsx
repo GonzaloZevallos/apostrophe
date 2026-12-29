@@ -44,6 +44,9 @@ let held: HeldRow | null = null
 /** Set while the held row was opened by an action taking focus, until a press or its closing. */
 let heldByFocus = false
 let press: Press | null = null
+/** The row whose actions took the last press, until its click or whatever ends it. The focus that
+ * press causes, which a finger brings after its lift, neither opens, closes nor holds that row. */
+let pressedActions: HeldRow | null = null
 /** The marked row whose next click is consumed. */
 let swallow: Element | null = null
 let listening = false
@@ -70,7 +73,7 @@ function listen<K extends keyof DocumentEventMap>(on: boolean, type: K, listener
 
 /** Keeps the one set of `document` listeners while there is a held row, a press or a swallow. */
 function syncDocumentListeners() {
-  const needed = held !== null || press !== null || swallow !== null
+  const needed = held !== null || press !== null || pressedActions !== null || swallow !== null
   if (needed === listening) return
   listening = needed
   listen(needed, 'pointerdown', onPressStart)
@@ -86,6 +89,7 @@ function onPressStart(event: PointerEvent) {
   if (!event.isPrimary) return
   swallow = null
   press = null
+  pressedActions = null
   if (held && held.row.scrollLeft <= 0 && !isHeldByFocus(held)) held = null
   if (held) press = { held, row: markedRow(event.target), onActions: inActions(held, event.target) }
   heldByFocus = false
@@ -107,6 +111,7 @@ function onPressEnd(event: PointerEvent) {
 function onPressCancel(event: PointerEvent) {
   if (!event.isPrimary) return
   press = null
+  pressedActions = null
   syncDocumentListeners()
 }
 
@@ -114,6 +119,7 @@ function onPressCancel(event: PointerEvent) {
 function onClick(event: MouseEvent) {
   const armed = swallow
   swallow = null
+  pressedActions = null
   if (event.detail !== 0) {
     if (armed && markedRow(event.target) === armed) {
       event.preventDefault()
@@ -127,6 +133,7 @@ function onClick(event: MouseEvent) {
 
 function onKeyDown() {
   swallow = null
+  pressedActions = null
   syncDocumentListeners()
 }
 
@@ -140,13 +147,14 @@ function onPageScroll(event: Event) {
 
 /** Focus that lands outside the held row's actions closes it, even if nothing said it left them. */
 function onFocusLands(event: FocusEvent) {
-  if (held && !inActions(held, event.target)) held.close()
+  if (held && held !== pressedActions && !inActions(held, event.target)) held.close()
 }
 
 /** Clears what an unmounting row owns. */
 function forget(own: HeldRow) {
   if (press && (press.row === own.row || (press.row === null && press.held === own))) press = null
   if (swallow === own.row) swallow = null
+  if (pressedActions === own) pressedActions = null
   release(own.row)
 }
 
@@ -170,8 +178,12 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
   const own: HeldRow = { row, actions, close }
 
-  function onPointerDown() {
+  function onPointerDown(event: PointerEvent) {
     closing = false
+    if (event.isPrimary && inActions(own, event.target)) {
+      pressedActions = own
+      syncDocumentListeners()
+    }
   }
 
   function onScroll() {
@@ -186,6 +198,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
 
   function onFocusIn() {
+    if (pressedActions === own) return
     closing = false
     if (held !== own) held?.close()
     held = own
@@ -195,6 +208,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
 
   function onFocusOut(event: FocusEvent) {
+    if (pressedActions === own) return
     const { relatedTarget } = event
     if (inActions(own, relatedTarget)) return
     if (relatedTarget) close()
