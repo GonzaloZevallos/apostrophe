@@ -78,8 +78,6 @@ type SelectorBase = {
    * the open list covered (`inert`) draws the list outside that part and says where here.
    */
   listHost?: HTMLElement | null
-  /** A class for the list a phone opens as a Sheet of its own, outside the screen's own elements. */
-  listClass?: string
   /** The field's value text for the current option, in place of its `label`; the list keeps showing `label`. */
   valueLabel?: string
   /** The trailing part of the field's text that is a figure: it must be a suffix of the text shown. */
@@ -643,10 +641,7 @@ export default function Selector(props: SelectorProps) {
             onClose={closeList}
             initialFocus={initialFocus}
           >
-            <div
-              className={props.listClass === undefined ? 'selector-lista' : `selector-lista ${props.listClass}`}
-              onKeyDown={onListKeyDown}
-            >
+            <div className="selector-lista" onKeyDown={onListKeyDown}>
               <div className="selector-lista__cabecera">
                 <span className="panel__titulo">{label}</span>
                 <span ref={closeRef}>

@@ -190,7 +190,8 @@ export function pricedDraftLines(input: {
 }
 
 /** Whether the total is missing for a cause no retry clears: a refused shipping, or a line with no price on
- * the date, which the pricing knows once the date's reads are in, whatever the Customer type read is doing. */
+ * the date, which the pricing knows once the date's reads are in, whatever the Customer type read is doing.
+ * A problem known while `pricing` is still `notReady` is not counted here: `lineProblemsOf` lists those. */
 export function sellerMustFix(input: { pricing: NewSalePricing; shipping: string; format: MoneyFormat }): boolean {
   const { pricing, shipping, format } = input
   return shippingRefusalOf(shipping, format) !== null || (pricing.kind !== 'notReady' && pricing.unpricedIds.length > 0)

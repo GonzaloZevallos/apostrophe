@@ -270,6 +270,8 @@ describe('lineProblems', () => {
     fakeFetch({ [TODAY]: OFFERED }, null, gates)
     const { result } = render([draftLineOf(4)], customer)
     await waitFor(() => expect(result.current.lineProblems).toEqual([NO_PRICE]))
+    if (gates.failed !== undefined) await waitFor(() => expect(result.current.reads.status).toBe('failed'))
+    expect(result.current.lineProblems).toEqual([NO_PRICE])
   })
 
   /** Loads today's Products, then moves the sale to the other day, whose Products are held or fail. */
@@ -281,6 +283,7 @@ describe('lineProblems', () => {
     )
     const hook = render(lines)
     await waitFor(() => expect(hook.result.current.reads.status).toBe('ready'))
+    expect(hook.result.current.lineProblems, "today's date shows the line's problem").toHaveLength(1)
     hook.rerender({ state: stateOf({ lines, date: OTHER_DAY }) })
     await waitFor(() => expect(hook.result.current.reads.status).toBe(coming === 'held' ? 'refreshing' : 'failed'))
     return { ...hook, gate }

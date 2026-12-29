@@ -471,7 +471,6 @@ export default function CollectSheet({
             <Selector
               {...methodOptions.selector}
               required
-              listClass="selector-lista--cobro"
               options={payView.options}
               placeholder={SALES_TEXT.chooseMethod}
               label={SALES_TEXT.howTheyPay}
