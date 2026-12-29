@@ -85,6 +85,7 @@ Cada fila supone que no hay otro problema conocido; si lo hay, es fix. "Products
 - A 320×568 y a 1280×900, con dos avisos de falta de precio: la recuperación después de una lectura fallida de los Products (de "Getting total…" a los avisos al volver a elegir la fecha, y de ahí al total). En la computadora la Sheet es más alta que la pantalla y se desplaza.
 - A 320×568, mirado otra vez el 2026-12-29: con el campo Date enfocado y desplazado por debajo de Collect o del título, no asoma nada a los costados, arriba ni abajo del pie o del título; fuera de ellos, su borde de foco se ve entero. El papel de las dos filas fijas de las Sheets del teléfono ahora llega más allá de sus costados, sin mover ni agrandar nada.
 - El 2026-12-29, además, a 320, 390, 1024, 1280 y 1440 de ancho, en claro y en oscuro (lista, cargando y con avisos), no se vio texto cortado; en la computadora, donde la Sheet es más alta que la pantalla, se desplaza.
+- El 2026-12-29, a 320, 390, 1024, 1280 y 1440, en claro y en oscuro: el borde de foco de los campos, de How they pay y de los botones de la Sheet es la línea de acento de la app, no la del navegador, y se ve entero. Dentro del campo Date, la parte que se está escribiendo (día, mes o año) y el botón del calendario todavía se resaltan como los dibuja el navegador.
 
 `web/e2e/collectStates.spec.ts` comprueba en cada corrida el primer punto y que nada del campo enfocado asome alrededor de Collect ni del título.
 

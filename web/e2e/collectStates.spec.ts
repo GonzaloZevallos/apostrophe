@@ -2,7 +2,8 @@
  * Collect's three states in a real browser (`docs/product/collect-total.md`): the button keeps its size and
  * place while it goes from ready to waiting and back and on to fix, the unavailable look stays readable
  * in both themes, and on the narrowest phone several warnings stacked under Total are whole and leave the
- * form's last row reachable, and nothing of a focused field shows around the pinned title or Collect. jsdom sees no layout and no colour; what is sent is the component tests'.
+ * form's last row reachable, nothing of a focused field shows around the pinned title or Collect, and
+ * focus is drawn by the app. jsdom sees no layout and no colour; what is sent is the component tests'.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -229,17 +230,55 @@ async function focusBehind(page: Page, field: Locator, pinned: Locator): Promise
   await expect(field).toBeFocused()
 }
 
-/** Whether `field`, focused and clear of the pinned actions, draws an outline on both sides of itself, ending above them. */
+/** Whether `field`, focused and clear of the pinned actions, draws an outline along each third of its four sides, ending above them. */
 async function isOutlinedAbove(page: Page, field: Locator, actions: Locator): Promise<boolean> {
   await field.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await focusAndSettle(page, field)
   const { x, y, width, height } = await boxOf(field)
-  const sides = [x - 3, x + width].map((left) => ({ x: left, y, width: 3, height }))
-  const painted = async (): Promise<Buffer[]> => [await page.screenshot({ clip: sides[0]! }), await page.screenshot({ clip: sides[1]! })]
+  // The corners are round, so each side is measured between them.
+  const corner = 14
+  const tall = (height - 2 * corner) / 3
+  const wide = (width - 2 * corner) / 3
+  const strips = [0, 1, 2].flatMap((third) => {
+    const down = { y: y + corner + third * tall, width: 2, height: tall }
+    const across = { x: x + corner + third * wide, width: wide, height: 2 }
+    return [{ x: x - 2, ...down }, { x: x + width, ...down }, { y: y - 2, ...across }, { y: y + height, ...across }]
+  })
+  const painted = async (): Promise<Buffer[]> => {
+    const shots: Buffer[] = []
+    for (const clip of strips) shots.push(await page.screenshot({ clip }))
+    return shots
+  }
   const focused = await painted()
   await field.blur()
   const blurred = await painted()
-  return y + height + 3 <= (await boxOf(actions)).y && focused.every((side, i) => !side.equals(blurred[i]!))
+  return y + height + 2 <= (await boxOf(actions)).y && focused.every((strip, i) => !strip.equals(blurred[i]!))
+}
+
+/** Whether the focused control's outline is the app's accent line, not the one the browser draws. */
+async function isAppDrawnFocus(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('div'))
+    probe.style.color = 'var(--acento)'
+    const accent = getComputedStyle(probe).color
+    probe.remove()
+    const { outlineStyle, outlineColor } = getComputedStyle(document.activeElement ?? document.body)
+    return outlineStyle === 'solid' && outlineColor === accent
+  })
+}
+
+/** The controls reached by Tab from `first` to `last` whose focus the browser draws. */
+async function browserDrawnFocus(page: Page, first: Locator, last: Locator): Promise<string[]> {
+  const drawn: string[] = []
+  // A key first, so the scripted focus of `first` is shown as a keyboard's.
+  await page.keyboard.press('Shift')
+  await first.focus()
+  for (let step = 0; step < 16; step++) {
+    if (!(await isAppDrawnFocus(page))) drawn.push(await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? ''))
+    if (await last.evaluate((element) => element === document.activeElement)) return drawn
+    await page.keyboard.press('Tab')
+  }
+  throw new Error('the last control was not reached')
 }
 
 test.describe('several warnings on the narrowest phone', () => {
@@ -297,6 +336,10 @@ test.describe('several warnings on the narrowest phone', () => {
     const header = collectDialog(page).getByRole('button', { name: 'Close', exact: true }).locator('..')
     for (const theme of ['claro', 'oscuro']) {
       await page.evaluate((value) => document.documentElement.setAttribute('data-tema', value), theme)
+      const close = collectDialog(page).getByRole('button', { name: 'Close', exact: true })
+      const toggle = collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ })
+      expect(await browserDrawnFocus(page, close, close), `Close, ${theme}`).toEqual([])
+      expect(await browserDrawnFocus(page, toggle, button), `from the date row to Collect, ${theme}`).toEqual([])
       await focusBehind(page, dateField, actions)
       expect(await showsAround(page, actions), `Date behind Collect, ${theme}`).toBe(false)
       await focusBehind(page, dateField, header)
@@ -310,6 +353,14 @@ test.describe('several warnings on the narrowest phone', () => {
       expect(await showsAround(page, pinned)).toBe(true)
       await pinned.evaluate((element) => (element.style.boxShadow = ''))
     }
+    // Both focus measures can fail: the browser's own ring is told apart, and a covered side is not seen whole.
+    await dateField.evaluate((element) => (element.style.outline = '-webkit-focus-ring-color auto 1px'))
+    await dateField.focus()
+    expect(await isAppDrawnFocus(page)).toBe(false)
+    await dateField.evaluate((element) => (element.style.outline = ''))
+    await dateField.evaluate((element) => (element.style.clipPath = 'inset(2px -8px -8px -8px)'))
+    expect(await isOutlinedAbove(page, dateField, actions)).toBe(false)
+    await dateField.evaluate((element) => (element.style.clipPath = ''))
     await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
 
     // The other measures can fail too: a name kept on one line is cut, and a row covered or pushed under Collect is not reachable.

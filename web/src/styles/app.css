@@ -259,6 +259,22 @@ textarea.campo__input {
   resize: vertical;
 }
 
+/* Focus is drawn by the app, never as the browser draws it: a thin accent line, the same on every field
+ * and control (a filled button holds it off its own fill, where it would not show). On `:focus-within` for a
+ * field, so a date field keeps the line while its calendar button or one of its parts has the focus. */
+.campo__input:focus-within,
+.selector__campo:focus-visible,
+.boton--fila:focus-visible,
+.boton--enlace:focus-visible,
+.boton-icono:focus-visible,
+.boton:focus-visible {
+  outline: 2px solid var(--acento);
+}
+
+.boton:focus-visible {
+  outline-offset: 2px;
+}
+
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
  * input keeps its full width and height and the sign is never part of its value. */
 .campo__monto {
