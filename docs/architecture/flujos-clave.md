@@ -429,6 +429,8 @@ La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del 
 
 "Anular" y "Deshacer" comparten una sola mutación de borrado. Vive en la caché, así que termina aunque quien vende salga de la página, y cualquier página de esa venta lee de ahí cómo va. Mientras está pendiente, una página que todavía tiene los datos de la venta la sigue mostrando aunque su propia lectura responda que ya no está. Sin esos datos, muestra la pantalla de venta que ya no está.
 
+Cómo termina depende de dónde se abrió la página. Una que no se abrió desde la cuenta de un Customer va a Ventas. La que se abrió desde la cuenta, mandó el borrado y sigue abierta vuelve un paso, a la tarjeta del Customer. También vuelve así, mientras siga abierta, la página donde se tocó "Anular" cuando la lectura de antes de la pregunta encuentra que la venta ya no está, y la que mandó el borrado cuando este responde que ya no estaba. Cualquier otra página de esa venta abierta desde la cuenta no navega: con el borrado hecho, se queda en la pantalla de venta que ya no está cuando termina su propia lectura, o en su error si esa lectura falló por otro motivo. La regla completa está en [sale-detail.md](../product/sale-detail.md).
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -446,8 +448,15 @@ sequenceDiagram
     API-->>useVoidSale: respuesta del borrado
     useVoidSale->>Caches: si salió bien, marca ventas, stock y clientes como viejos
     Caches-->>useVoidSale: el registro pasa a éxito o a error
-    useVoidSale-->>Pagina: con éxito va a Ventas, con aviso solo si lo vio pendiente y nadie avisó antes
-    useVoidSale->>API: si otro ya la había borrado, la página vuelve a leerla una vez
+    alt la página no se abrió desde la cuenta
+        useVoidSale-->>Pagina: con éxito va a Ventas, con aviso solo si lo vio pendiente y nadie avisó antes
+    else se abrió desde la cuenta, mandó el borrado y sigue abierta
+        useVoidSale-->>Pagina: con éxito le avisa que salga
+        Pagina->>Pagina: vuelve un paso, a la tarjeta, con el aviso
+    else otra página de esa venta abierta desde la cuenta
+        useVoidSale-->>Pagina: con éxito y su lectura terminada, se queda como venta que ya no está
+    end
+    useVoidSale->>API: si ya la había borrado otro y la página no actuó sobre esa respuesta, la vuelve a leer una vez
     Pagina->>Caches: una asignación que responde tarde pregunta por el borrado
 ```
 
@@ -466,5 +475,8 @@ sequenceDiagram
 | 9 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
 | 10 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
 | 11 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | onDeleted |
-| 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | refetch |
-| 13 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | deletionOf |
+| 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | stepsBack |
+| 13 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | stepBack |
+| 14 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | outcomeNow |
+| 15 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | refetch |
+| 16 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | deletionOf |

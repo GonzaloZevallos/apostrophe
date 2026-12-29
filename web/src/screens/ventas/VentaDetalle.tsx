@@ -40,7 +40,9 @@
  * Opened from a Customer's Account (`accountEntry`), the back arrow names that Customer once a
  * loaded Sale gives the name (`useBackParent`); a later read that fails keeps it. A gone Sale
  * declares nothing, and drops the Customer card's cached reads so going back never shows the old
- * Account. While a deletion of the Sale is pending, a gone answer of the read is held back: the
+ * Account; so does a deleted one. There, a deletion steps back to the card (`stepBack`) instead of
+ * going to Sales, and a page that did not send it draws the gone screen. While a deletion of the
+ * Sale is pending, a gone answer of the read is held back: the
  * Sale stays as it was until the deletion answers.
  */
 
@@ -71,6 +73,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
+import { useFlash } from '../../flash/useFlash'
 import { deletionOf, type FailedStep, isGoneAnswer, useVoidSale } from '../../sales/useVoidSale'
 import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
 import { useBackParent } from '../../shell/useBackParent'
@@ -160,6 +163,8 @@ function VentaDetalleScreen() {
 
   const accountPath = accountEntry(location.state)
   const accountCustomerId = accountPath === null ? undefined : matchPath(CUSTOMER, accountPath)?.params.id
+  const fromAccount = accountPath !== null
+  const { armAfterLeaving, showNow } = useFlash()
   const forgetGoneSale = useCallback(() => {
     invalidateResource(queryClient, 'sales', { refetchType: 'none' })
     if (accountCustomerId === undefined) return
@@ -180,38 +185,57 @@ function VentaDetalleScreen() {
     setDeletionNotice(null)
   }
   const voidOpener = useRef<HTMLElement | null>(null)
+  // The history entry already stepped back from: one step per entry.
+  const steppedBackFrom = useRef<string | null>(null)
+  /** The one way an Account page leaves after a deletion or a gone Sale: back to the card. */
+  function stepBack(result: 'deleted' | 'gone'): void {
+    if (steppedBackFrom.current === location.key) return
+    steppedBackFrom.current = location.key
+    forgetGoneSale()
+    armAfterLeaving({ kind: 'saleDeletion', result })
+    void navigate(-1)
+  }
   const voiding = useVoidSale(
     saleId,
     data?.number,
-    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key, refetch },
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key, refetch, fromAccount },
     {
       onGone: () => {
+        if (fromAccount) return stepBack('gone')
         forgetGoneSale()
         navigate(SALES, { replace: true, state: gone() })
       },
       onOffline: (step) => notify(step, 'offline'),
       onFailed: (step) => notify(step, 'failed'),
-      onDeleted: ({ reason, announce }) =>
-        navigate(SALES, {
+      onDeleted: ({ reason, announce, outcome }) => {
+        if (outcome === 'leaving') return stepBack('deleted')
+        if (outcome === 'gone') {
+          if (announce) showNow({ kind: 'saleDeletion', result: 'deleted' })
+          return
+        }
+        void navigate(SALES, {
           replace: true,
           state: announce ? toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) : undefined,
-        }),
+        })
+      },
     },
   )
 
   // A gone answer that the Sale's own deletion may explain waits for that deletion's answer: it
   // draws no gone screen and no error, and forgets nothing.
   const readGone = isGoneAnswer(error)
-  const saleGone = readGone && !voiding.holding
+  const saleGone = voiding.outcome === 'gone' || (readGone && !voiding.holding)
   const readFailed = isError && !(readGone && voiding.holding)
 
   const customerName = data?.customer?.name
   const namesCustomer = accountPath !== null && !saleGone && customerName !== undefined && customerName.trim() !== ''
   useBackParent('sale', namesCustomer ? { title: customerName } : undefined)
 
+  // One boolean, so the card is forgotten once, whatever the page is drawing.
+  const forgetsCard = (saleGone || voiding.deleted) && accountCustomerId !== undefined
   useEffect(() => {
-    if (saleGone && accountCustomerId !== undefined) forgetGoneSale()
-  }, [saleGone, accountCustomerId, forgetGoneSale])
+    if (forgetsCard) forgetGoneSale()
+  }, [forgetsCard, forgetGoneSale])
 
   const assignSheet = useSheet(1)
   // The page's history entry at the "Assign customer" tap.
@@ -247,7 +271,7 @@ function VentaDetalleScreen() {
   // The one share of the screen, called before the error and pending returns: the title row taps
   // `onTap`, the block taps `onCopy`.
   const share = useSaleBillShare({
-    state: data === undefined || voiding.leaving ? { kind: 'loading' } : { kind: 'ready', bill: data.bill },
+    state: data === undefined || voiding.outcome === 'leaving' ? { kind: 'loading' } : { kind: 'ready', bill: data.bill },
     refreshing,
     onCopied: () => setNotice('copied'),
   })
@@ -290,7 +314,7 @@ function VentaDetalleScreen() {
     const { caught } = failed
     if (goneAnswer) {
       // The sale, or the customer just chosen, is gone (a partner deleted
-      // either meanwhile): on the entry, the same gone path a deletion takes above.
+      // either meanwhile): on the entry, it goes to Sales, from an Account too: this is no Void.
       // `refetchType: 'none'`: on the entry, this screen's own Sale query is still
       // mounted for one more tick and would otherwise refetch into a 404 the
       // browser logs on its own (keys.ts). Off it, the list is only left stale.
@@ -331,12 +355,12 @@ function VentaDetalleScreen() {
   )
 
   // Before the error branches: the page's own read may find the deleted Sale gone while it leaves.
-  if (voiding.leaving) return loading
+  if (voiding.outcome === 'leaving') return loading
+
+  // Outside the error branch: a deleted Sale's page may still hold its data, with no failed read.
+  if (saleGone) return <GoneScreen label={COMMON_TEXT.sales} to={SALES} />
 
   if (readFailed) {
-    if (saleGone) {
-      return <GoneScreen label={COMMON_TEXT.sales} to={SALES} />
-    }
     if (error instanceof NetworkError) {
       return (
         <ContentArea as="main" className="pantalla">
