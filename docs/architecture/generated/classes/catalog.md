@@ -16,11 +16,17 @@ classDiagram
   }
   class emoji {
   }
+  class entry {
+  }
   class errors {
+  }
+  class figures {
   }
   class header_footer {
   }
   class product {
+  }
+  class spanish_layout {
   }
   class text {
   }
@@ -29,10 +35,15 @@ classDiagram
   attributes --> emoji
   attributes --> errors
   emoji --> errors
+  entry --> attributes
+  entry --> product
   header_footer --> errors
   product --> attributes
-  text --> attributes
-  text --> product
+  spanish_layout --> entry
+  spanish_layout --> figures
+  text --> entry
+  text --> figures
+  text --> spanish_layout
   text --> words
 ```
 
@@ -144,6 +155,16 @@ classDiagram
     code : ClassVar~str~
   }
   class PriceLine {
+  }
+  class SpanishWords {
+    bulk_from : str
+    hybrid_heading : str
+    indica_heading : str
+    nothing_to_offer : str
+    per_measure : str
+    per_unit : str
+    sativa_heading : str
+    unit_abbr : Mapping~Unit, str~
   }
   AromaTooLong --|> CatalogRuleBroken
   CatalogEntry --> CatalogAttributes : attributes
