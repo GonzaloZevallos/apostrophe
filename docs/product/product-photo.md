@@ -21,7 +21,10 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página. Por ahora existe solo la pieza que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`), sin ruta ni pantalla que la use.
+- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. Por ahora existen dos piezas, sin ruta ni pantalla que las use: la que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`) y la que representa una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`).
+- Una foto lista para guardar es la foto y su miniatura, las dos ya reescritas: no se puede representar una con metadatos ni una que pase estos límites. El lado largo de la foto, hasta 1600 px; la miniatura, cuadrada, hasta 256 px de lado y 15.360 bytes; la foto y la miniatura sumadas, hasta 307.200 bytes. Se miden sobre los archivos ya reescritos, y un valor justo en el límite se acepta.
+- Lo que no es un JPEG legible, los bytes que la reescritura cambiaría al armar la foto directamente y una miniatura que no es cuadrada se rechazan con `product_photo.not_an_image`; pasar un límite, con `product_photo.too_big`. Su `checksum` se calcula siempre a partir de sus propios bytes: el SHA-256, en hexadecimal y minúsculas, de la miniatura seguida de la foto.
+- El máximo de 65 fotos por Business y el de 460.800 bytes para el cuerpo del pedido están solo declarados: todavía nada los aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, que el front todavía no lee.
 - Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses. El presupuesto todavía no está probado: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
 
 ## La foto
