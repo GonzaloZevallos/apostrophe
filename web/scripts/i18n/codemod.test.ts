@@ -216,6 +216,33 @@ describe('the refusals', () => {
     expect(result.errors).toEqual([{ file: target.path, line, message }])
   })
 
+  const BY_HAND: [string, Mappings, string, string][] = [
+    [
+      'a rows mapping, read by name',
+      { 'common.ts:COMMON_TEXT.save': { rows: [{ key: 'common:save' }] } },
+      'COMMON_TEXT.save',
+      'COMMON_TEXT.save is mapped by rows, so its reads are rewritten by hand',
+    ],
+    [
+      'a rows mapping, called',
+      { 'common.ts:COMMON_TEXT.greet': { rows: [{ key: 'common:greet', params: ['name'] }] } },
+      "COMMON_TEXT.greet('Ana')",
+      'COMMON_TEXT.greet is mapped by rows, so its reads are rewritten by hand',
+    ],
+    [
+      'a trim mapping',
+      { 'common.ts:COMMON_TEXT.sale': { key: 'common:sales_one', fill: { count: '' }, trim: true } },
+      'COMMON_TEXT.sale',
+      'COMMON_TEXT.sale is mapped with trim, so a t call would not render its text',
+    ],
+  ]
+
+  test.each(BY_HAND)('%s is refused, and no file changes', (_name, mappings, read, message) => {
+    const target = file(`${IMPORT}function View() {\n  return ${read}\n}\n`)
+
+    expect(run([target], mappings)).toEqual({ errors: [{ file: target.path, line: 3, message }] })
+  })
+
   test('a failing file leaves every other file unwritten', () => {
     const good = file(`${IMPORT}function Good() {\n  return COMMON_TEXT.save\n}\n`, 'web/src/a/Good.tsx')
     const bad = file(body('const copy = COMMON_TEXT\n  return copy'), 'web/src/b/Bad.tsx')

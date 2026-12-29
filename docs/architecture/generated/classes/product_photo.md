@@ -12,8 +12,11 @@ classDiagram
   }
   class jpeg {
   }
+  class photo {
+  }
   class product_photo {
   }
+  photo --> jpeg
 ```
 
 ## domain
@@ -27,6 +30,21 @@ classDiagram
   }
   class NotAnImage {
     code : ClassVar~str~
+  }
+  class PhotoLimitReached {
+    code : ClassVar~str~
+  }
+  class PhotoNotFound {
+    code : ClassVar~str~
+  }
+  class PhotoTooBig {
+    code : ClassVar~str~
+  }
+  class ProductPhoto {
+    checksum : str
+    photo : bytes
+    thumbnail : bytes
+    from_upload(photo: bytes, thumbnail: bytes) ProductPhoto
   }
   class _Frame {
     components : int

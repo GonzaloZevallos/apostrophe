@@ -9,7 +9,7 @@ import { basename, join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { driftProblems, parseBaseline, type Modules } from './baseline.ts'
 import { exceptedRows, exceptionProblems } from './baselineExceptions.ts'
-import { coverageProblems,loadMappingFiles, mappedRows, mappingProblems, MAPPINGS_DIR } from './baselineKeys.ts'
+import { coverageProblems, isRowsMapping, loadMappingFiles, mappedRows, mappingProblems, MAPPINGS_DIR } from './baselineKeys.ts'
 import { loadBundle } from './loadBundle.ts'
 import { pluralProblems } from './plurals.ts'
 
@@ -35,7 +35,13 @@ describe('the real copy files', () => {
     const files = loadMappingFiles().filter((file) => file.file === 'emptyStates.json')
     const picked = files.map((file) => ({ file: file.file, mappings: Object.fromEntries(owes.flatMap((source) => (file.mappings[source] ? [[source, file.mappings[source]]] : []))) }))
 
-    expect(picked.flatMap((file) => Object.values(file.mappings).map((mapping) => mapping.key))).toEqual(['emptyStates:nobodyOwes', 'emptyStates:nobodyOwes'])
+    const keys = picked.flatMap((file) =>
+      Object.entries(file.mappings).map(([source, mapping]) => {
+        if (isRowsMapping(mapping)) throw new Error(`${source}: not a single mapping`)
+        return mapping.key
+      }),
+    )
+    expect(keys).toEqual(['emptyStates:nobodyOwes', 'emptyStates:nobodyOwes'])
     expect(mappedRows(picked, committed).rows.map((row) => row.text)).toEqual(['Nobody owes you', 'Nobody owes you'])
     expect(mappingProblems(picked, committed, loadBundle('en'))).toEqual([])
   })

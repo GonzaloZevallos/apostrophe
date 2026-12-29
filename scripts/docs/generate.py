@@ -31,6 +31,7 @@ from pathlib import Path, PurePosixPath
 from scripts.docs.adr_index import AdrIndexError, index_text
 from scripts.docs.discover import discover
 from scripts.docs.front import (
+    FrontExcludeError,
     direct_name,
     folder_text,
     front_folders,
@@ -436,6 +437,9 @@ def run(
         return 1
     except AdrIndexError as error:
         report(f"docs/adr/{error}")
+        return 1
+    except FrontExcludeError as error:
+        report(str(error))
         return 1
     with tempfile.TemporaryDirectory(prefix="docs-stage-") as stage_name:
         stage = Path(stage_name)
