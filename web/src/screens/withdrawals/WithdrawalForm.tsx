@@ -46,6 +46,7 @@ import SinConexion from '../../components/SinConexion'
 import { QuantityField } from '../../components/QuantityField'
 import { quantityRefusal } from '../../copy/readers/quantityRefusal'
 import type { Unit } from '../../domain/units'
+import { reportUnexpected } from '../../errorReports/report'
 import { parseQuantityInput, quantityFieldTextOf, quantityToWire } from '../../format/quantity'
 import { guiltyKeys, lineChoice, preselected, unitOfLine } from './goneLines'
 import Selector from '../../components/Selector'
@@ -306,6 +307,7 @@ export default function WithdrawalForm({
         staleTime: 0,
       })
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) setOffline(true)
       else setFormError(ERROR_GENERICO_MENSAJE)
       return null
@@ -409,6 +411,7 @@ export default function WithdrawalForm({
       invalidateResource(queryClient, 'stock')
       onDone(STOCK_TEXT.retiroGuardado)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError) {

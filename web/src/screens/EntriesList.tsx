@@ -31,6 +31,7 @@ import Loading from '../components/Loading'
 import SinConexion from '../components/SinConexion'
 import Boton from '../components/Boton'
 import BotonLink from '../components/BotonLink'
+import { reportUnexpected } from '../errorReports/report'
 import { useFlash } from '../flash/useFlash'
 import { formatDate } from '../format/dates'
 import { useMoney } from '../format/moneyContext'
@@ -129,6 +130,7 @@ export default function EntriesList({ varietyId }: Props) {
       await deleteEntry(String(entry.id))
       flash.showNow('common:entryDeleted')
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) setGoneNotice(true)
       else if (caught instanceof NetworkError) setOffline(true)
       else setFailed(true)

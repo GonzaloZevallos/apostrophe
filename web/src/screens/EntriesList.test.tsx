@@ -5,10 +5,10 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, useLocation } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { catalogQueryOptions } from '../api/catalog'
 import type { Me } from '../api/me'
 import { SHOWN_EN } from '../test/shownLanguage'
@@ -24,6 +24,7 @@ import {
   pathTo,
 } from '../routes'
 import { keys } from '../api/keys'
+import { queryClient } from '../queryClient'
 import EntriesList from './EntriesList'
 import VarietyRoute from './varieties/VarietyRoute'
 import { LIMITS } from '../copy/limits'
@@ -88,7 +89,7 @@ function Where({ opens }: { opens?: string }) {
   )
 }
 
-function fakeApi(overrides: Record<string, () => Response> = {}) {
+function fakeApi(overrides: Record<string, () => Response | undefined> = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string | URL | Request, init?: RequestInit) => {
@@ -581,4 +582,43 @@ test('an unreadable figure is never cached under the strict stock key', async ()
 
   expect(client.getQueryData(keys.stock())).toBeUndefined()
   expect(client.getQueryData(keys.stockEntryList())).toBeDefined()
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client.
+describe('the reports', () => {
+  // The stack of an error thrown under test names files that are not the app's, so it would be
+  // ignored as foreign (see `errorReports/report.test.ts`).
+  const stackTraceLimit = Error.stackTraceLimit
+  beforeEach(() => {
+    Error.stackTraceLimit = 0
+    queryClient.setQueryData(keys.me(), ME)
+  })
+  afterEach(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+
+  const kinds = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === '/error-reports')
+      .map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)
+
+  test('deleting an entry that fails unexpectedly sends one report and shows the generic error', async () => {
+    fakeApi({
+      // Answering nothing makes `api/client.ts` throw a real `TypeError`; a rejected `fetch` would be
+      // a `NetworkError`, which is not recorded.
+      'DELETE /stock/entries/12': () => undefined,
+      'POST /error-reports': () => new Response(null, { status: 204 }),
+    })
+    renderAt(STOCK_PATH)
+
+    const rows = await screen.findAllByRole('listitem')
+    await userEvent.click(within(rows[0]!).getByRole('button', { name: 'Delete' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes, delete it' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_ERROR)
+    expect(screen.queryByText('Entry deleted')).not.toBeInTheDocument()
+    await waitFor(() => expect(kinds()).toEqual(['TypeError']))
+  })
 })

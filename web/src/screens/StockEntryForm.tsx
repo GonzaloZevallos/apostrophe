@@ -26,6 +26,7 @@ import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
 import { type Origin, type StockEntry, deleteEntry, editEntry, readStock, recordEntry } from '../api/stock'
 import { unitCost } from '../domain/unitCost'
 import type { Unit } from '../domain/units'
+import { reportUnexpected } from '../errorReports/report'
 import ConfirmDialog from '../components/ConfirmDialog'
 import MoneyInput from '../components/MoneyInput'
 import { QuantityField } from '../components/QuantityField'
@@ -310,6 +311,7 @@ export default function StockEntryForm({
       invalidateResource(queryClient, 'stock', { refetchType: 'none' })
       onSaved()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && mode === 'editar' && isGone(caught.code)) {
         entryIsGone()
         return
@@ -363,6 +365,7 @@ export default function StockEntryForm({
       invalidateResource(queryClient, 'stock', { refetchType: 'none' })
       onDeleted?.()
     } catch (caught) {
+      reportUnexpected(caught)
       setConfirmingDelete(false)
       if (caught instanceof ApiError && isGone(caught.code)) {
         entryIsGone()

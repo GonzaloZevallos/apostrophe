@@ -46,31 +46,12 @@ const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
   '/src/mobile-standard/': 'Tooling, not run by the app.',
 }
 
-const PENDING_SETTINGS_ACCESS_AND_BUSINESS = {
-  '/src/screens/settings/AccountGroup.tsx': 1,
-  '/src/screens/settings/BusinessGroup.tsx': 3,
-  '/src/screens/settings/CatalogMessageForm.tsx': 1,
-  '/src/screens/settings/CurrencyAndDecimals.tsx': 1,
-  '/src/screens/settings/IntegrationsGroup.tsx': 2,
-  '/src/screens/settings/InvitePartner.tsx': 1,
-  '/src/screens/settings/PricingGroup.tsx': 1,
-}
-
 const PENDING_PRODUCTS = {
   '/src/screens/varieties/PriceForm.tsx': 1,
   '/src/screens/varieties/CatalogAttributesForm.tsx': 1,
   '/src/screens/varieties/ThresholdForm.tsx': 1,
   '/src/screens/varieties/VarietyThresholdSection.tsx': 1,
   '/src/screens/varieties/PriceRows.tsx': 1,
-}
-
-const PENDING_STOCK = {
-  '/src/screens/EntriesList.tsx': 1,
-  '/src/screens/StockEntryForm.tsx': 2,
-  '/src/screens/withdrawals/WithdrawalDetail.tsx': 1,
-  '/src/screens/withdrawals/WithdrawalForm.tsx': 2,
-  '/src/screens/usePublishCatalog.ts': 1,
-  '/src/screens/varieties/usePublishFromProducts.ts': 1,
 }
 
 const PENDING_GETTING_IN_AND_ONBOARDING = {
@@ -90,9 +71,7 @@ const LISTS: CatchLists = {
   exemptFiles: EXEMPT_FILES,
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
-    PENDING_SETTINGS_ACCESS_AND_BUSINESS,
     PENDING_PRODUCTS,
-    PENDING_STOCK,
     PENDING_GETTING_IN_AND_ONBOARDING,
   ],
 }

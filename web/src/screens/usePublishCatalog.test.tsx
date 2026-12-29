@@ -7,11 +7,12 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { keys } from '../api/keys'
 import { readPinnedCatalog } from '../api/pinnedCatalog'
 import { PINNED_CATALOG_TEXT } from '../copy/pinnedCatalog'
 import { GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
+import { queryClient } from '../queryClient'
 import { usePublishCatalog } from './usePublishCatalog'
 
 const PINNED = { can_publish: true, publish_blocked_by: null, status: null }
@@ -288,4 +289,46 @@ test('unmounting while the POST is pending throws nothing and the refetch still 
 
   await waitFor(() => expect(api.gets()).toBe(2))
   reader.unmount()
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client.
+describe('the reports', () => {
+  // The stack of an error thrown under test names files that are not the app's, so it would be
+  // ignored as foreign (see `errorReports/report.test.ts`).
+  const stackTraceLimit = Error.stackTraceLimit
+  beforeEach(() => {
+    Error.stackTraceLimit = 0
+    queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  })
+  afterEach(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+
+  const kinds = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === '/error-reports')
+      .map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)
+
+  test('a publish that fails unexpectedly sends one report and is failed with the generic message', async () => {
+    // Answering nothing makes `api/client.ts` throw a real `TypeError`; a rejected `fetch` would be
+    // a `NetworkError`, which is not recorded.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/error-reports' ? new Response(null, { status: 204 }) : (undefined as unknown as Response),
+      ),
+    )
+    const view = renderHook(() => usePublishCatalog(), { wrapper: wrapperFor(new QueryClient()) })
+
+    let result: string | undefined
+    await act(async () => {
+      result = await view.result.current.publish()
+    })
+
+    expect(result).toBe('failed')
+    expect(view.result.current.outcome).toEqual({ kind: 'failed', text: GENERIC_REFUSAL_MESSAGE })
+    await waitFor(() => expect(kinds()).toEqual(['TypeError']))
+  })
 })
