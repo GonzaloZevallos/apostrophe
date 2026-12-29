@@ -152,8 +152,8 @@ def test_deleting_a_variety_removes_the_row_that_holds_its_description(
     assert client.delete(f"/api/products/{variety_id}").status_code == 204
 
     with engine.connect() as connection:
-        held = text("SELECT COUNT(*) FROM catalog_attribute WHERE description IS NOT NULL")
-        assert connection.execute(held).scalar_one() == 0
+        rows = text("SELECT COUNT(*) FROM catalog_attribute WHERE variety_id = :id")
+        assert connection.execute(rows, {"id": variety_id}).scalar_one() == 0
 
 
 def test_deleting_the_last_entry_offers_delete_again(client: TestClient) -> None:
