@@ -11,7 +11,8 @@ from typing import ClassVar
 
 class CatalogRuleBroken(ValueError):
     """A catalog rule was broken; each subclass names which one and carries its own
-    fixed message, never the header, footer, aroma, emoji or name that broke it."""
+    fixed message, never the header, footer, aroma, description, emoji or name that broke
+    it."""
 
 
 class EmojiInvalid(CatalogRuleBroken):
@@ -33,6 +34,13 @@ class AromaTooLong(CatalogRuleBroken):
 
     def __init__(self) -> None:
         super().__init__("an aroma has at most 200 characters")
+
+
+class DescriptionTooLong(CatalogRuleBroken):
+    code: ClassVar[str] = "catalog.description_too_long"
+
+    def __init__(self) -> None:
+        super().__init__("a product description has at most 500 characters")
 
 
 class HeaderTooLong(CatalogRuleBroken):

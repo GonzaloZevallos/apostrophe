@@ -161,6 +161,8 @@ export const STATE_NAMES: readonly string[] = [
   'VariedadRenombrar',
   'VariedadUmbral',
   'CatalogoAtributos',
+  'CatalogoEditado',
+  'CatalogoDescartar',
   'GastoDesdeGastos',
   'GastoEditar',
   'GastoConfirmarBorrado',
