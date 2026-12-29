@@ -102,11 +102,12 @@ classDiagram
   }
   class CatalogAttributes {
     aroma : Aroma #124; None
+    description : ProductDescription #124; None
     emoji : CatalogEmoji #124; None
     indica_share : IndicaShare #124; None
     shown : bool
     default() CatalogAttributes
-    of(shown: bool, emoji: str #124; None, indica_share: int #124; None, aroma: str #124; None) CatalogAttributes
+    of(shown: bool, emoji: str #124; None, indica_share: int #124; None, aroma: str #124; None, description: str #124; None) CatalogAttributes
   }
   class CatalogEmoji {
     value : str
@@ -147,6 +148,9 @@ classDiagram
     price_per_unit
     unit_abbr : Callable~~Unit~, str~
   }
+  class DescriptionTooLong {
+    code : ClassVar~str~
+  }
   class EmojiInvalid {
     code : ClassVar~str~
   }
@@ -164,6 +168,10 @@ classDiagram
   }
   class PriceLine {
   }
+  class ProductDescription {
+    text : str
+    of(raw: str) ProductDescription #124; None
+  }
   class SpanishWords {
     bulk_from : str
     hybrid_heading : str
@@ -179,6 +187,7 @@ classDiagram
   CatalogEntry --> CatalogPrice : price
   CatalogWords --> BulkLine : bulk
   CatalogWords --> PriceLine : price_per_unit
+  DescriptionTooLong --|> CatalogRuleBroken
   EmojiInvalid --|> CatalogRuleBroken
   FooterTooLong --|> CatalogRuleBroken
   HeaderTooLong --|> CatalogRuleBroken
