@@ -16,10 +16,9 @@ class CatalogVarietyNotFound(LookupError):
 
 class CatalogVarietyArchived(LookupError):
     """The Product exists but is archived: its attributes are read-only and its Catalog
-    text is not given. Code-less
-    internal signal: `variety.archived` belongs to one class system-wide
-    (`app.products.application.errors.ProductArchived`) and this application layer
-    cannot import it, so the router raises that class in its place."""
+    text is not given. Code-less internal signal: `variety.archived` belongs to one class
+    system-wide (`app.products.application.errors.ProductArchived`) and this application
+    layer cannot import it, so the router raises that class in its place."""
 
     def __init__(self, variety_id: int) -> None:
         super().__init__(f"variety {variety_id} is archived")
