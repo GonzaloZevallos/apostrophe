@@ -20,7 +20,6 @@ import { invalidateResource } from '../../api/keys'
 import { refreshProgress, type OnboardingTarget } from '../../api/onboarding'
 import type { PricingSettings } from '../../api/pricingSettings'
 import { isGone, kindOf, resolveOverride } from '../../api/refusals'
-import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { GENERIC_REFUSAL_MESSAGE, type Variety } from '../Variedades'
 import {
   fieldOfCode,
@@ -55,15 +54,15 @@ export interface VarietyWithPrice {
 }
 
 /** The line for a refusal no field owns: the generic refusal, or the generic retry. */
-function genericLine(caught: unknown): string {
+function genericLine(generic: string, caught: unknown): string {
   return caught instanceof ApiError && caught.code !== UNKNOWN_CODE && kindOf(caught.code) === 'refusal'
     ? GENERIC_REFUSAL_MESSAGE
-    : ERROR_GENERICO_MENSAJE
+    : generic
 }
 
-function nameLine(t: Translate, caught: unknown): string {
+function nameLine(t: Translate, generic: string, caught: unknown): string {
   const message = caught instanceof ApiError ? resolveOverride(SAVE_OVERRIDES, caught.code) : undefined
-  return message === undefined ? genericLine(caught) : messageText(t, message)
+  return message === undefined ? genericLine(generic, caught) : messageText(t, message)
 }
 
 export function useVarietyWithPrice({
@@ -93,7 +92,7 @@ export function useVarietyWithPrice({
       created = { id: answer.id, name: answer.name }
     } catch (caught) {
       if (caught instanceof NetworkError) setOffline(true)
-      else setNameError(nameLine(t, caught))
+      else setNameError(nameLine(t, t('common:genericError'), caught))
       return null
     }
     invalidateResource(queryClient, 'varieties')
@@ -124,11 +123,11 @@ export function useVarietyWithPrice({
       } else if (caught instanceof ApiError) {
         const mapped = fieldOfCode(caught.code, money.format, 'gram')
         if (mapped !== undefined) setPriceErrors({ [mapped.field]: messageText(t, mapped.message) })
-        else setPriceErrors({ form: genericLine(caught) })
+        else setPriceErrors({ form: genericLine(t('common:genericError'), caught) })
       } else if (caught instanceof NetworkError) {
         setOffline(true)
       } else {
-        setPriceErrors({ form: ERROR_GENERICO_MENSAJE })
+        setPriceErrors({ form: t('common:genericError') })
       }
       return false
     }
