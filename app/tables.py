@@ -19,6 +19,7 @@ from app.payment_methods.adapters import tables as payment_methods_tables
 from app.payments.adapters import tables as payments_tables
 from app.pinned_catalog.adapters import tables as pinned_catalog_tables
 from app.pricing_settings.adapters import tables as pricing_settings_tables
+from app.product_photo.adapters import tables as product_photo_tables
 from app.products.adapters import tables as products_tables
 from app.sales.adapters import tables as sales_tables
 from app.stock.adapters import tables as stock_tables
@@ -38,6 +39,7 @@ TABLE_MODULES = (
     onboarding_tables,
     pricing_settings_tables,
     money_format_tables,
+    product_photo_tables,
 )
 
 metadata: MetaData = Base.metadata
