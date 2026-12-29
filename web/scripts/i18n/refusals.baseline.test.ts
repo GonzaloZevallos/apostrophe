@@ -69,6 +69,12 @@ describe('the walk on fixtures', () => {
     expect(problems).toEqual(['refusals.ts:A: not byte-equal to its baseline text'])
   })
 
+  test('rejects a source mapped by rows, and counts the keys of its items as used', () => {
+    const rows = { ...fixtureMap, 'refusals.ts:B': { rows: [{ key: 'refusals:beta' }] } }
+
+    expect(refusalWalkProblems(fixtureBaseline, rows, fixtureEn)).toEqual(['refusals.ts:B: mapped by rows, which the walk does not prove'])
+  })
+
   test('rejects a key the bundle lacks', () => {
     const lacking = { ...fixtureMap, 'refusals.ts:B': { key: 'refusals:missing' } }
 

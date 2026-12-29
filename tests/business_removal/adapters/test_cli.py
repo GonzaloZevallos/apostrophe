@@ -56,6 +56,8 @@ from tests.business_removal.english_words import baseline_text
 from tests.conftest import FRONT_HEADERS, MovableClock
 
 BUSY_MESSAGE = baseline_text("operator.removal.busy")
+LEAVING_DESCRIPTION = "Cosecha propia, año 2026\n\nSecada al aire — ñandú 🌿"
+STAYING_DESCRIPTION = "Kq9 la del otro negocio"
 NO_PHONE_CUSTOMER_NAME = "Sin Numero"  # exported only in the export test; not counted
 # elsewhere, so the shared `seed()`'s own row counts stay untouched.
 
@@ -137,7 +139,7 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
     db_path = tmp_path / "apostrophe.db"
     export_dir = tmp_path / "exports"
     clock = MovableClock(seed_instant)
-    token_a, _token_b = seed(db_path, clock)
+    token_a, token_b = seed(db_path, clock)
     set_env(monkeypatch, db_path, export_dir)
     days = seeded_days(clock)
 
@@ -149,6 +151,16 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
         extra_client.headers["Authorization"] = f"Bearer {token_a}"
         no_phone = extra_client.post("/customers", json={"name": NO_PHONE_CUSTOMER_NAME})
         assert no_phone.status_code == 201, no_phone.text
+        # Catalog attributes for the staying business too: `seed()` saves them only for
+        # the leaving one.
+        extra_client.headers["Authorization"] = f"Bearer {token_b}"
+        product = extra_client.post("/api/products", json={"name": "Menta"})
+        assert product.status_code == 201, product.text
+        saved = extra_client.put(
+            f"/catalog/products/{product.json()['id']}",
+            json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+        )
+        assert saved.status_code == 200, saved.text
     engine.dispose()
 
     with sqlite3.connect(db_path) as connection:
@@ -167,6 +179,16 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
                 "INSERT INTO first_run (business_id, imported_at) VALUES (?, ?)",
                 (owner, "2026-10-01 12:00:00"),
             )
+        written = connection.execute(
+            "UPDATE catalog_attribute SET description = ? WHERE business_id = ?",
+            (LEAVING_DESCRIPTION, leaving_business_id),
+        )
+        assert written.rowcount == 1
+        written = connection.execute(
+            "UPDATE catalog_attribute SET description = ? WHERE business_id = ?",
+            (STAYING_DESCRIPTION, other_business_id),
+        )
+        assert written.rowcount == 1
     all_tables = _all_table_names(db_path)
     other_before = {name: row_counts(db_path, name, other_business_id) for name in all_tables}
     leaving_before = {name: row_counts(db_path, name, leaving_business_id) for name in all_tables}
@@ -248,6 +270,8 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
     assert attributes["is_shown"] is True
     assert attributes["aroma"] == "floral"
     assert attributes["indica_share"] == 50
+    assert attributes["description"] == LEAVING_DESCRIPTION
+    assert STAYING_DESCRIPTION not in files[0].read_text()
 
     sale = kinds["sale"][0]
     assert sale["note"] == SALE_NOTE
@@ -309,6 +333,8 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
         PHONE,
         SALE_NOTE,
         EXPENSE_DETAIL,
+        *LEAVING_DESCRIPTION.split("\n\n"),
+        STAYING_DESCRIPTION,
     ):
         assert secret not in output
         assert secret not in captured.out

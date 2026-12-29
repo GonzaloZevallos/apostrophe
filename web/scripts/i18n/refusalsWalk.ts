@@ -13,7 +13,7 @@
 
 import { resolveKey, type Bundle } from '../../src/i18n/resolve.ts'
 import type { Entry } from './baseline.ts'
-import type { Mappings } from './baselineKeys.ts'
+import { isRowsMapping, type Mappings } from './baselineKeys.ts'
 
 const SOURCE_PREFIX = 'refusals.ts:'
 const KEY_PREFIX = 'refusals:'
@@ -26,7 +26,13 @@ export function refusalWalkProblems(committed: readonly Entry[], mappings: Mappi
   for (const source of sources) {
     if (!Object.hasOwn(mappings, source)) problems.push(`${source}: not mapped`)
   }
-  const used = new Set(Object.values(mappings).map(({ key }) => key))
+  const used = new Set<string>()
+  for (const [source, mapping] of Object.entries(mappings)) {
+    if (isRowsMapping(mapping)) {
+      problems.push(`${source}: mapped by rows, which the walk does not prove`)
+      for (const item of mapping.rows) used.add(item.key)
+    } else used.add(mapping.key)
+  }
   const bundle = en['refusals']
   const entries: [string, unknown][] = typeof bundle === 'object' && bundle !== null ? Object.entries(bundle) : []
   const leaves = entries.filter(([, value]) => typeof value !== 'object' || value === null).map(([leaf]) => leaf)
@@ -35,7 +41,8 @@ export function refusalWalkProblems(committed: readonly Entry[], mappings: Mappi
   }
   for (const entry of committed) {
     const mapping = Object.hasOwn(mappings, entry.source) ? mappings[entry.source] : undefined
-    if (mapping === undefined) continue
+    // A rows source is already reported above.
+    if (mapping === undefined || isRowsMapping(mapping)) continue
     try {
       if (resolveKey(en, mapping.key) !== entry.text) problems.push(`${entry.source}: not byte-equal to its baseline text`)
     } catch {

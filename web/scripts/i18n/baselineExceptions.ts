@@ -15,9 +15,9 @@
  */
 
 import { isCounted } from '../../src/copy/baselineArgs.ts'
-import { resolveKey, type Bundle } from '../../src/i18n/resolve.ts'
+import type { Bundle } from '../../src/i18n/resolve.ts'
 import type { Entry, Modules } from './baseline.ts'
-import { mappedRows, type MappedRow, type MappingFile } from './baselineKeys.ts'
+import { isRowsMapping, mappedRows, renderRow, type MappedRow, type MappingFile } from './baselineKeys.ts'
 
 export const EXCEPTION_ISSUES = [350, 351, 352, 353] as const
 
@@ -62,7 +62,7 @@ function isCountedSource(modules: Modules, source: string): boolean {
 
 function differs(en: Bundle, row: MappedRow): boolean {
   try {
-    return resolveKey(en, row.key, row.args) !== row.text
+    return renderRow(en, row) !== row.text
   } catch {
     return false
   }
@@ -106,6 +106,7 @@ function check(raw: unknown, committed: readonly Entry[], files: readonly Mappin
     else {
       const mapping = files.find((file) => Object.hasOwn(file.mappings, source))?.mappings[source]
       if (mapping === undefined) named('source is not mapped')
+      else if (isRowsMapping(mapping)) named('source is mapped by rows, which takes no exception')
       else if (mapping.key !== key) named('key is not the key its mapping gives')
       else if (!isCountedSource(modules, source)) named('source is not wrapped in counted()')
       else if (!hasText(en, key, 'one') || !hasText(en, key, 'other')) named('key has no _one and _other forms in en')

@@ -46,6 +46,11 @@ function noPriceOnDateText(name: string, date: string): string {
   return `${name} has no price on ${date}`
 }
 
+/** A line's refused quantity, named by its Product; `sentence` is the line's own, unchanged. Reached as `SALES_TEXT.lineQuantityRefused`. */
+function lineQuantityRefusedText(name: string, sentence: string): string {
+  return `${name}: ${sentence}`
+}
+
 /** The sale bill: the Share/Copy button, its outcomes and the fixed words of the text a
  * seller sends the customer. The separator is " · ". The bill adds no formatting of its
  * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. The bill
@@ -179,6 +184,7 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: RECEIVED_HELP },
   { kind: 'notice', text: repriceNoteText(SAMPLES.date) },
   { kind: 'notice', text: noPriceOnDateText(SAMPLES.name, SAMPLES.date) },
+  { kind: 'notice', text: lineQuantityRefusedText(SAMPLES.name, 'Enter a quantity above 0.') },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.hint },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.searchLabel },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.recentHeading },
@@ -232,6 +238,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'SALES_TEXT.dateShippingNoteSummaryShipping': [[M]],
   'SALES_TEXT.repriceNote': [[D]],
   'SALES_TEXT.noPriceOnDate': [['Rosa', D]],
+  'SALES_TEXT.lineQuantityRefused': [['Rosa', 'Enter a quantity above 0.']],
   'SALES_TEXT.saleInProgressName': [
     ['2 products', M],
     ['1 product', null],
@@ -348,6 +355,8 @@ export const SALES_TEXT = {
   repriceNote: repriceNoteText,
   /** A Product with no price on the chosen date; `date` is dd/mm. Not placed on a screen yet. */
   noPriceOnDate: noPriceOnDateText,
+  /** A line's refused quantity, under the Collect Sheet's Total: "{name}: {sentence}". */
+  lineQuantityRefused: lineQuantityRefusedText,
   receivedLabel: 'Received',
   receivedHelp: RECEIVED_HELP,
   changeLabel: COMMON_TEXT.change,

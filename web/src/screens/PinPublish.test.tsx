@@ -13,6 +13,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { PINNED_CATALOG_REASON_LABEL } from '../api/refusals'
 import { copyProblems, measure } from '../copy/limits'
 import PinPublish from './PinPublish'
+import { LIMITED_COPY as PRODUCTS_COPY } from '../copy/productsPublish'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import * as pinPublishMessages from '../copy/pinnedCatalog'
 import type { PinReason } from '../api/refusals'
@@ -37,6 +38,7 @@ const UP_TO_DATE = { state: 'up_to_date', reason: null, last_published_on: '2026
 function renderPin(
   pinned: unknown,
   overrides?: (url: string, init?: RequestInit) => Response | undefined,
+  props: { sendsTheAppsText?: boolean } = {},
 ) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
     Promise.resolve(overrides?.(url, init) ?? jsonResponse(200, pinned)),
@@ -45,7 +47,7 @@ function renderPin(
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <PinPublish />
+        <PinPublish {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -222,4 +224,57 @@ test('Up to date has no attention icon, and Publish is icon + text with its icon
   expect(publish).toHaveTextContent('Publish')
   expect(publish.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   expectIconAndTextRule(document.body)
+})
+
+const APPS_TEXT_LINE = "Publish sends the app's text, not your edit."
+
+/** Whether `later` comes after `earlier` in the document. */
+function follows(earlier: Element, later: Element): boolean {
+  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+}
+
+test('without the prop, the line about the app text is absent', async () => {
+  renderPin({ can_publish: true, publish_blocked_by: null, status: UP_TO_DATE })
+
+  await screen.findByRole('button', { name: 'Publish' })
+  expect(screen.queryByText(APPS_TEXT_LINE)).not.toBeInTheDocument()
+})
+
+test('with the prop, the line stands under Publish and is registered as help', async () => {
+  renderPin({ can_publish: true, publish_blocked_by: null, status: UP_TO_DATE }, undefined, {
+    sendsTheAppsText: true,
+  })
+
+  const publish = await screen.findByRole('button', { name: 'Publish' })
+  const line = screen.getByText(APPS_TEXT_LINE)
+  expect(follows(publish, line)).toBe(true)
+  expect(line).toHaveClass('campo__ayuda')
+  expect(publish).toBeEnabled()
+  expect(PRODUCTS_COPY).toContainEqual({ kind: 'help', key: 'products:publish.sendsTheAppsText' })
+})
+
+test('when Publish is blocked, the line comes after the reason', async () => {
+  renderPin({ can_publish: false, publish_blocked_by: 'not_tested', status: null }, undefined, {
+    sendsTheAppsText: true,
+  })
+
+  expect(await screen.findByRole('button', { name: 'Publish' })).toBeDisabled()
+  const reason = screen.getByText(/Test it first to see how it looks/)
+  expect(follows(reason, screen.getByText(APPS_TEXT_LINE))).toBe(true)
+})
+
+test('after a failed tap, the line stays before the refusal', async () => {
+  renderPin(
+    { can_publish: true, publish_blocked_by: null, status: UP_TO_DATE },
+    (url, init) =>
+      url === '/pinned-catalog/publish' && init?.method === 'POST'
+        ? jsonResponse(422, { detail: 'refused', code: 'pinned_catalog.bot_cannot_post' })
+        : undefined,
+    { sendsTheAppsText: true },
+  )
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+
+  const refusal = await screen.findByRole('alert')
+  expect(follows(screen.getByText(APPS_TEXT_LINE), refusal)).toBe(true)
 })

@@ -239,8 +239,16 @@ describe('readLinesOf', () => {
       [5, 400, false, 900],
     ])
     expect(refused).toEqual([
-      { productId: 2, refusal: 'Enter a quantity above 0.' },
-      { productId: 3, refusal: PRODUCT_GONE },
+      { productId: 2, cause: 'text', refusal: 'Enter a quantity above 0.' },
+      { productId: 3, cause: 'gone', refusal: PRODUCT_GONE },
+    ])
+  })
+
+  test('a null Unit is gone whatever the text, and a refused text on a known Unit is text', () => {
+    const { refused } = readLinesOf([line(3, 'abc'), line(1, '0')], unitOf)
+    expect(refused.map((r) => [r.productId, r.cause])).toEqual([
+      [3, 'gone'],
+      [1, 'text'],
     ])
   })
 

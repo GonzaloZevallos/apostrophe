@@ -47,5 +47,6 @@
   "^src/screens/inicio/today/",
   "^src/api/fixtures/unitVariants\\.ts$",
   "^src/screens/clientes/SameNameNotice\\.tsx$",
+  "^src/components/CatalogMessage\\.tsx$",
   "^src/components/SlidingRow\\.tsx$"
 ]

@@ -141,12 +141,12 @@ files that hold the checks do change, because the keyed check lives in them:
   one missing in another real language is skipped; a key outside `NAMESPACE` fails; the
   over-80 scan walks the namespace's leaves (a plural base listed covers its forms).
 - **`web/src/copy/baselineKeys/<ns>.json`** maps a baseline `source` to
-  `{key, params?}`, `params[i]` naming the placeholder that receives `args[i]` of each
-  recorded row. Every mapped row renders in `en` equal to its baseline `text`. Every
+  `{key, params?, fill?, trim?}`, `params[i]` naming the placeholder that receives `args[i]`
+  of each recorded row, or to `{rows}` (see the amendment of 2026-12-29). Every mapped row renders in `en` equal to its baseline `text`. Every
   committed baseline entry is **either still exported by a `.ts` file or mapped exactly
   once, never both and never neither**; every entry the modules hold is in the committed
   baseline. A function wrapped in `counted()` maps to a plural base with `count` among its
-  params; any other branching function is not mappable and stays in `.ts`.
+  params; any other branching function is mapped by `rows`.
 - **`web/scripts/i18n/codemod.ts`** (committed, on the TypeScript compiler API, no new
   dependency) rewrites `OBJ.name` into `t('<ns>:name')` and `OBJ.fn(a, b)` into
   `t('<ns>:fn', {p1: a, p2: b})` with the parameter names from `baselineKeys/<ns>.json`,
@@ -192,3 +192,19 @@ files that hold the checks do change, because the keyed check lives in them:
 - **What does not change.** The English Catalog lines still come from the copy module, and
   the domain still imports no translation library. The English nothing-to-offer line is
   passed into the Spanish value by whoever builds it, so it is not written twice.
+
+## Amendment (2026-12-29): the baseline proves texts that branch (GH-350)
+
+- **Two forms.** A source maps to one key for all its rows (`{key, params?, fill?, trim?}`),
+  or to `{rows: [{key, params?, fill?}]}`, one item per committed row, in order. In an item a
+  `null` in `params` leaves that argument unplaced.
+- **Fill.** In an item, every unplaced text or number is in a `fill` value (a null argument
+  is the text `null`), and what is left after removing them holds no letter or digit, so a
+  `fill` never carries words. A boolean or a null needs no `fill`.
+- **Placement.** In an item, every `params` and `fill` name is a placeholder of the key's
+  text, except a numeric `count` given through `params`, which may only pick the form.
+- **`trim`** is for a source with no args: the rendered text is trimmed before it is compared.
+- A row whose text omits a text or number argument still cannot be proved by `rows`, except
+  through a numeric `count`.
+- The exceptions file, the refusal walk and the codemod refuse a `rows` mapping; the codemod
+  refuses `trim` too.
