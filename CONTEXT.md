@@ -812,3 +812,7 @@ _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 **Product description**:
 Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes y no reemplaza al Aroma; se nombra siempre con las dos palabras. Por ahora solo se guarda y sale en el Business export: ninguna ruta ni pantalla la acepta, ninguna lectura la devuelve y el Catalog no la muestra (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
 _Avoid_: Aroma, Note, detail, "description" a secas
+
+**Sliding row**:
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+_Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable
