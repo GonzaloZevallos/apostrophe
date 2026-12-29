@@ -34,7 +34,6 @@ import { consumePaymentReturn, setPaymentReturn } from '../paymentReturn'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import Inicio, { PINNED_CATALOG_OUT_OF_DATE } from './Inicio'
 import { baselineText, testT } from '../i18n/testing'
-import { SIN_CONEXION_MENSAJE } from '../copy/common'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
 const NOBODY_OWES = baselineText('inicio.ts:NOBODY_OWES')
@@ -459,7 +458,7 @@ test('shows "Sin conexión" when the panel fetch fails, with no figures', async 
   )
   renderInicio()
 
-  expect(await screen.findByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
+  expect(await screen.findByText(testT('common:offline'))).toBeInTheDocument()
   expect(screen.queryByText('You sold today')).not.toBeInTheDocument()
 })
 
