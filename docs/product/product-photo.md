@@ -13,8 +13,8 @@ La app todavía no guarda ninguna foto de un Product y ninguna pantalla la ofrec
 Vale para cualquier Business, venda lo que venda, y quien vende no tiene ninguna configuración, paso ni aviso para esto.
 
 - **Conserva** solo lo que hace falta para mostrar la imagen, según una lista cerrada de partes permitidas del JPEG. Los datos de la imagen quedan iguales byte por byte, y el ancho y el alto son los que declara el archivo.
-- **Descarta, sin rechazar el archivo**, los metadatos de aplicación (la ubicación EXIF incluida), los comentarios, los bytes de relleno repetidos y todo lo que venga después del primer fin de imagen. También descarta los metadatos y comentarios que estén entre las pasadas de un JPEG progresivo.
-- **Rechaza entero** cualquier archivo que no pueda leer por completo: un PNG, un archivo cortado, uno en CMYK, uno con una parte que no está en la lista o con una estructura inválida. El rechazo es siempre `product_photo.not_an_image`, y su mensaje nombra la regla y nunca los datos. Un archivo nunca sale limpiado a medias.
+- **Descarta, sin rechazar el archivo**, los metadatos de aplicación (la ubicación EXIF y la miniatura que traigan adentro incluidas), los comentarios, los bytes de relleno repetidos y todo lo que venga después del primer fin de imagen, aunque sea otro JPEG. También descarta los metadatos y comentarios que estén entre las pasadas de un JPEG progresivo.
+- **Rechaza entero** cualquier archivo que no pueda leer por completo: un PNG, un archivo cortado, uno en CMYK, uno con una parte que no está en la lista o con una estructura inválida. También rechaza uno que no empieza con el inicio de imagen y uno con un segundo inicio de imagen antes del primer fin de imagen, porque está dañado o trae otra imagen adentro. El rechazo es siempre `product_photo.not_an_image`, y su mensaje nombra la regla y nunca los datos. Un archivo nunca sale limpiado a medias.
 
 Reescribir un archivo ya reescrito devuelve los mismos bytes.
 
