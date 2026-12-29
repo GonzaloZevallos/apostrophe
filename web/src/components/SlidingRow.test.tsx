@@ -356,6 +356,18 @@ test('a row slid back can be slid again, and so can one closed while already at 
   expect(tap(link('Beto'))).toBe(false)
 })
 
+test('the scroll of a row slid back to 0 releases it, before any press', () => {
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const { ana } = renderList()
+  slide(ana, 160)
+  expect(removed).not.toHaveBeenCalled()
+
+  slide(ana, 0)
+
+  expect(removed).toHaveBeenCalledWith('pointerdown', expect.any(Function), true)
+  removed.mockRestore()
+})
+
 test('a row closed by a tap can be slid again once it reaches 0', () => {
   const { ana, link, outside } = renderList()
   slide(ana, 160)
@@ -577,7 +589,7 @@ test.each([
   removed.mockRestore()
 })
 
-/** The list of the tests above, where each row can be taken off the screen. */
+/** Two sliding rows and a control outside them, where either row can be taken off the screen. */
 function Removable({ ana, beto }: { ana: boolean; beto: boolean }) {
   const action = [<button key="act" type="button">Act</button>] as const
   return (
@@ -604,6 +616,32 @@ test('removing the open row frees its place and leaves the next tap alone', () =
   view.rerender(<Removable ana={false} beto />)
 
   expect(tap(screen.getByRole('link', { name: 'Beto' }))).toBe(true)
+})
+
+test('removing the open row during a press outside every row drops that press', () => {
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const view = render(<Removable ana beto />)
+  slide(rowOf(screen.getByRole('link', { name: 'Ana' })), 160)
+  press(screen.getByRole('button', { name: 'Outside' }))
+  expect(removed).not.toHaveBeenCalled()
+
+  view.rerender(<Removable ana={false} beto />)
+
+  expect(removed).toHaveBeenCalledWith('pointerup', expect.any(Function), true)
+  removed.mockRestore()
+})
+
+test('removing the open row during a press on another row still swallows that click, and only that one', () => {
+  const view = render(<Removable ana beto />)
+  slide(rowOf(screen.getByRole('link', { name: 'Ana' })), 160)
+  const beto = screen.getByRole('link', { name: 'Beto' })
+  press(beto)
+
+  view.rerender(<Removable ana={false} beto />)
+  lift(beto)
+
+  expect(click(beto)).toBe(false)
+  expect(tap(beto)).toBe(true)
 })
 
 test('removing the pressed row drops its press, so the row stays as it was', () => {

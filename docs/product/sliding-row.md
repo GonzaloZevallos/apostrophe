@@ -90,7 +90,7 @@ El toque siguiente al que cerró la fila funciona como siempre.
 - Un click hecho con el teclado o con un lector de pantalla nunca se anula y nunca cierra la fila por sí mismo: sobre una acción de la fila abierta, la ejecuta y la fila sigue abierta.
 - Un click en un diálogo que la fila dibuja fuera de ella (un portal) no cuenta como un click dentro de la fila.
 - Si el navegador ya devolvió la fila abierta a su posición cerrada, el toque siguiente en otra fila funciona como siempre.
-- Si la fila abierta desaparece de la pantalla, no queda nada pendiente.
+- Si la fila abierta desaparece de la pantalla, deja de contar como abierta. Un toque que en ese momento ya había empezado en otra fila marcada sigue sin abrir ni disparar nada, y el toque siguiente funciona como siempre.
 
 ## Cómo se mide
 
