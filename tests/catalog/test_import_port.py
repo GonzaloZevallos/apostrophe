@@ -13,6 +13,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -240,3 +241,25 @@ def test_write_header_footer_with_blank_cells_writes_a_blank_header_and_footer(
         stored = SqlCatalogHeaderFooter(session, business_id=1).get()
         assert stored.header == ""
         assert stored.footer == ""
+
+
+def test_write_header_footer_leaves_the_stored_catalog_language(
+    client: TestClient, engine: Engine
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE catalog_header_footer SET catalog_language = 'spanish'"))
+
+    with Session(engine) as session:
+        port = CatalogImport(session, business_id=1)
+        port.write_header_footer(
+            HeaderFooterCells(header="Encabezado importado", footer="Pie importado"),
+            TODAY,
+            NoCommit(),
+        )
+        session.commit()
+
+    with engine.connect() as connection:
+        stored = connection.execute(
+            text("SELECT header, footer, catalog_language FROM catalog_header_footer")
+        ).one()
+    assert tuple(stored) == ("Encabezado importado", "Pie importado", "spanish")
