@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from 'vitest'
 import { loadBundle } from '../../scripts/i18n/loadBundle.ts'
-import { parseMappings } from '../../scripts/i18n/baselineKeys.ts'
+import { isRowsMapping, parseMappings } from '../../scripts/i18n/baselineKeys.ts'
 import { resolveKey, type Args } from '../i18n/resolve.ts'
 import mappingRaw from './baselineKeys/common.json?raw'
 import * as common from './common.ts'
@@ -52,6 +52,7 @@ describe('MOVED_TO_KEYS', () => {
   test.each(Object.entries(moved).flatMap(([name, value]) => leaves(name, value)))('%s renders what its key renders', (path, value) => {
     const mapping = mappings[`common.ts:${path}`]
     if (mapping === undefined) throw new Error(`${path}: not mapped`)
+    if (isRowsMapping(mapping)) throw new Error(`${path}: not a single mapping`)
     if (typeof value === 'string') {
       // A fragment is checked through its fill; a plain text through the key alone.
       expect(value).toBe(resolveKey(en, mapping.key, mapping.fill))
