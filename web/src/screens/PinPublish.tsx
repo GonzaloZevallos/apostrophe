@@ -96,7 +96,13 @@ function BlockedReason({ blockedBy }: { blockedBy: PublishBlockedBy }) {
   )
 }
 
-export default function PinPublish() {
+interface PinPublishProps {
+  /** True while the message on screen is edited: says that Publish does not send the edit. */
+  sendsTheAppsText?: boolean
+}
+
+export default function PinPublish({ sendsTheAppsText = false }: PinPublishProps) {
+  const { t } = useTranslation()
   const query = useQuery({
     queryKey: keys.pinnedCatalog(),
     queryFn: readPinnedCatalog,
@@ -121,6 +127,7 @@ export default function PinPublish() {
         {PINNED_CATALOG_TEXT.publish}
       </Boton>
       {blockedBy !== null && <BlockedReason blockedBy={blockedBy} />}
+      {sendsTheAppsText && <span className="campo__ayuda">{t('products:publish.sendsTheAppsText')}</span>}
       {(outcome.kind === 'refused' || outcome.kind === 'failed') && (
         <span className="campo__error" role="alert">
           {outcome.text}

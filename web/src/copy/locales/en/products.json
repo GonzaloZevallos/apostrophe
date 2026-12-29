@@ -44,7 +44,8 @@
       "noBot": "No bot is set up for the catalog: add it in Integrations.",
       "noChannel": "The catalog channel is not set up: add it in Integrations."
     },
-    "nothingToOffer": "Add a product with a price and its stock"
+    "nothingToOffer": "Add a product with a price and its stock",
+    "sendsTheAppsText": "Publish sends the app's text, not your edit."
   },
   "unit": {
     "unit": { "name": "Unit", "plural": "units", "pluralCapitalized": "Units", "abbr": "u", "nameLower": "unit" },

@@ -23,6 +23,7 @@
 
   --acento: #1e6b47;
   --acento-suave: #e2f1e8;
+  --fondo-foco: var(--acento-suave); /* la fila con foco */
   --acento-oscuro: #14532f;
   --acento-calido: #e3a23b;
   --acento-calido-texto: #15201a;
