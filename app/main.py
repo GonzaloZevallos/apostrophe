@@ -31,6 +31,7 @@ from app.catalog.adapters.business_language import SqlCatalogLanguage
 from app.catalog.adapters.leaving import SqlCatalogLeaving
 from app.catalog.adapters.onboarding_facts import SqlCatalogFacts
 from app.catalog.adapters.opening import CatalogHeaderFooterOpening
+from app.catalog.adapters.router import product_text_router
 from app.catalog.adapters.router import router as catalog_router
 from app.clock import Clock, system_clock
 from app.customer_types.adapters.router import build_router as build_customer_types_router
@@ -481,6 +482,8 @@ def create_app(
     app.include_router(stock_router, dependencies=money_upkeep_gated)
     app.include_router(stock_reasons_router, dependencies=gated)
     app.include_router(catalog_router, dependencies=upkeep_gated)
+    # Not `upkeep_gated`: a read never touches the pin.
+    app.include_router(product_text_router, dependencies=gated)
     app.include_router(payment_methods_router, dependencies=gated)
     app.include_router(payments_router, dependencies=money_gated)
     app.include_router(payments_customers_router, dependencies=money_gated)

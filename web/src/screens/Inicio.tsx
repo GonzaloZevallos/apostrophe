@@ -25,6 +25,7 @@
 import { CATALOG } from '../routes'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useOutletContext } from 'react-router'
 import InAppLink from '../components/InAppLink'
 import { owedPlace, useReturnToPlace } from '../components/useReturnToPlace'
@@ -37,17 +38,15 @@ import ErrorGenerico from '../components/ErrorGenerico'
 import Loading from '../components/Loading'
 import { AvisoCuerpo } from '../components/AvisoAmbar'
 import SinConexion from '../components/SinConexion'
-import { PINNED_CATALOG_OUT_OF_DATE } from '../copy/inicio'
 import InicioPanel from './inicio/InicioPanel'
 import ContentArea from '../components/ContentArea'
-
-export { PINNED_CATALOG_OUT_OF_DATE }
 
 interface PinnedCatalogStatus {
   status: { state: 'up_to_date' | 'out_of_date' } | null
 }
 
 export default function Inicio() {
+  const { t } = useTranslation()
   const me = useOutletContext<Me>()
   const [tab, setTab] = useState<PanelTab>('today')
 
@@ -75,7 +74,7 @@ export default function Inicio() {
         {pinOutOfDate && (
           <InAppLink to={CATALOG} className="aviso-ambar aviso-ambar--atencion" role="status">
             <AvisoCuerpo attention>
-              <span className="aviso-ambar__titulo">{PINNED_CATALOG_OUT_OF_DATE}</span>
+              <span className="aviso-ambar__titulo">{t('inicio:pinnedCatalogOutOfDate')}</span>
             </AvisoCuerpo>
           </InAppLink>
         )}

@@ -63,6 +63,8 @@ classDiagram
   }
   class read_catalog {
   }
+  class read_product_text {
+  }
   class set_header_footer {
   }
   class set_variety_attributes {
@@ -71,6 +73,9 @@ classDiagram
   any_qualifies --> read_catalog
   read_archived --> ports
   read_catalog --> ports
+  read_product_text --> errors
+  read_product_text --> ports
+  read_product_text --> read_catalog
   set_header_footer --> ports
   set_header_footer --> read_catalog
   set_variety_attributes --> errors
@@ -245,6 +250,10 @@ classDiagram
   }
   class HeaderFooterDefaults {
     for_language(language: Language) CatalogHeaderFooter
+  }
+  class ProductTextView {
+    state : Literal
+    text : str #124; None
   }
 ```
 

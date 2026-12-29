@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.catalog.application.read_archived import ArchivedCatalogVarietyView
 from app.catalog.application.read_catalog import CatalogVarietyView, CatalogView
+from app.catalog.application.read_product_text import ProductTextView
 from app.catalog.domain.header_footer import CatalogLanguageChoice
 from app.catalog.domain.product import CatalogState
 
@@ -59,6 +60,15 @@ class CatalogOut(BaseModel):
             catalog_language=view.catalog_language,
             products=[CatalogProductOut.of(v) for v in view.varieties],
         )
+
+
+class ProductTextOut(BaseModel):
+    state: CatalogState
+    text: str | None
+
+    @classmethod
+    def of(cls, view: ProductTextView) -> ProductTextOut:
+        return cls(state=view.state, text=view.text)
 
 
 class ArchivedCatalogProductOut(BaseModel):
