@@ -4,7 +4,7 @@
 
 - Cuando mis Customers leen un idioma distinto del que uso yo en la app, quiero que mi Business recuerde en qué idioma se escribe su Catalog, para que el Catalog de cada día salga listo para mandar sin que yo reescriba ni traduzca nada.
 
-Por ahora la app solo guarda el idioma. El job todavía no está completo: nadie puede elegirlo y el Catalog no se escribe en él.
+Por ahora el idioma se puede guardar y leer solo por la API. El job todavía no está completo: ninguna pantalla lo ofrece y el Catalog no se escribe en él. Las dos cosas son otras partes de GH-2301.
 
 ## Qué es
 
@@ -14,35 +14,59 @@ Es una elección propia del Business, separada de su Stored language, que es el 
 
 ## Cómo se comporta hoy
 
-- Todo Business tiene `english`: los que ya existían lo recibieron con la actualización, y uno nuevo se abre con ese valor sea cual sea su Stored language.
-- Guardar el Catalog header and footer sin indicar un Catalog language, o correr un Spreadsheet import, deja el valor guardado como está.
-- El Business export lo incluye como `catalog_language`, tal como está guardado y solo para ese Business. Por ahora el Operator es el único que lo ve.
-- La API todavía no lo acepta ni lo devuelve, y ninguna pantalla lo ofrece.
-- Ningún código lo lee para armar un texto. El Catalog y el Pinned catalog salen igual que antes, y sus líneas fijas siguen el Shown language del Business.
+- Todo Business arranca con `english`: los que ya existían lo recibieron con la actualización, y uno nuevo se abre con ese valor sea cual sea su Stored language.
+- El Business export lo incluye como `catalog_language`, tal como está guardado y solo para ese Business.
+- Ninguna pantalla lo ofrece ni lo muestra.
+- Ningún código lo lee para armar un texto. El Catalog y el Pinned catalog salen idénticos byte a byte con `english` o con `spanish`, y sus líneas fijas siguen el Shown language del Business.
+
+### Guardarlo
+
+Solo lo acepta el guardado del Catalog header and footer, `PUT /catalog/header-footer`, en el campo opcional `catalog_language`:
+
+| Lo que llega | Qué pasa |
+|---|---|
+| `english` o `spanish` | Se guarda y se devuelve |
+| Sin el campo, o con null | Se conserva el valor guardado |
+| Cualquier otro valor | Se rechaza con el 422 de validación de siempre, sin un código `catalog.*` propio, y no cambia nada, tampoco el header ni el footer |
+| Un header o un footer inválido | Se rechaza, y el Catalog language guardado no cambia |
+
+Un Spreadsheet import conserva el valor guardado.
+
+### Leerlo
+
+Lo devuelve, como `catalog_language`, toda respuesta de la API que trae el Catalog: `GET /catalog`, `PUT /catalog/header-footer` y `PUT /catalog/products/{product_id}`.
+
+### Los Businesses nunca se mezclan
+
+El Business sale de la Session, nunca de la solicitud. La elección de un Business nunca cambia ni revela la de otro.
 
 ## El valor nunca se supone
 
 - La base de datos rechaza una fila sin Catalog language; no hay un valor por defecto que complete el hueco.
-- Un valor distinto de `english` y `spanish` nunca se lee como `english`: el código que lo interprete tiene que fallar. Hoy ningún código lo interpreta, y el Business export lo copia tal como está.
+- Un valor guardado distinto de `english` y `spanish` nunca se lee como `english`: leer el Catalog por la API falla. Publicar en Telegram no lo lee, así que no se ve afectado, y el Business export lo copia tal como está.
 
 ## Volver a la versión anterior
 
-Si el Operator vuelve a la versión anterior, se pierde solo la elección del Catalog language, aunque sea `spanish`, y nada lo frena por eso. Todos los demás registros se conservan, incluidas las Sales y las filas que las referencian.
+Si el Operator vuelve a la versión anterior a la que empezó a guardar el Catalog language, se pierde solo esa elección, aunque sea `spanish`, y nada lo frena por eso. Todos los demás registros se conservan, incluidas las Sales y las filas que las referencian.
 
 Para volver más atrás de una revisión que puede negarse, como la `0038`, el Operator tiene que ir de a una revisión por vez.
 
 ## Fuera de alcance por ahora
 
-- Elegir el Catalog language, por la API o en una pantalla.
+- Elegir o mostrar el Catalog language en una pantalla.
 - Escribir el Catalog en el idioma elegido. La disposición en español ya está definida en [Catalog](catalog.md), pero ningún Business puede recibirla.
 - Traducir la app o el texto propio de quien vende.
 
 ## Métricas
 
-Todavía no hay un uso que medir, porque nadie puede elegir el idioma. Esta parte se juzga con los tests:
+Todavía no hay un uso que medir, porque ninguna pantalla ofrece la elección. Se juzga con los tests:
 
-- Todos los Businesses, existentes y nuevos, tienen `english` guardado.
-- Ningún cambio en el texto del Catalog, el Pinned catalog, el contrato de la API ni los demás datos guardados.
+- **La elección se recuerda**: un guardado con `spanish` lo guarda y las tres respuestas lo devuelven; uno posterior sin el campo o con null, o un Spreadsheet import, lo conserva; uno con `english` lo vuelve a cambiar.
+- **Nadie ve una diferencia todavía**: el texto del Catalog y el que se publica en Telegram son idénticos byte a byte con los dos valores.
+- **Nada queda a medias**: un idioma desconocido, o un header o un footer inválido, no cambia ni el idioma ni el header y el footer.
+- **Nada se filtra**: el guardado de un Business nunca cambia el valor de otro.
+- **El contrato de la API solo suma**: el campo nuevo de la respuesta no rompe a ningún cliente.
+- Todo Business nuevo arranca con `english` guardado, y los que ya existían lo recibieron con la actualización.
 - El Business export muestra el valor guardado, solo para ese Business.
 - Ningún registro perdido al volver a la versión anterior, salvo la elección del Catalog language.
 

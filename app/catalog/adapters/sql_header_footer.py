@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.catalog.adapters.tables import CatalogHeaderFooterRow
-from app.catalog.domain.header_footer import CatalogHeaderFooter
+from app.catalog.domain.header_footer import CatalogHeaderFooter, CatalogLanguageChoice
 
 
 class SqlCatalogHeaderFooter:
@@ -23,9 +23,20 @@ class SqlCatalogHeaderFooter:
         assert row is not None, "every business has a catalog_header_footer row"
         return CatalogHeaderFooter.of(row.header, row.footer)
 
-    def put(self, header_footer: CatalogHeaderFooter) -> None:
+    def get_language(self) -> CatalogLanguageChoice:
         row = self._row()
         assert row is not None, "every business has a catalog_header_footer row"
+        return CatalogLanguageChoice(row.catalog_language)
+
+    def put(
+        self, header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice | None
+    ) -> None:
+        row = self._row()
+        assert row is not None, "every business has a catalog_header_footer row"
+        # Resolved before any assignment: keeping a corrupt value raises with nothing
+        # changed, and naming one replaces it without converting it.
+        resolved = language if language is not None else CatalogLanguageChoice(row.catalog_language)
+        row.catalog_language = resolved.value
         row.header = header_footer.header
         row.footer = header_footer.footer
         self._session.flush()
