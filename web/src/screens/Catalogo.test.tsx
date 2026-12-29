@@ -774,12 +774,10 @@ test('text typed while Back reads again is kept, and can be sent at once', async
   expect(copy()).toBeDisabled()
   await edit('otra cosa')
   expect(copy()).toBeEnabled()
-  await act(async () => {
-    read.resolve(jsonResponse(200, { ...CATALOG, text: 'texto nuevo' }))
-    await vi.waitFor(() => expect(queryClient.getQueryData(['catalog'])).toMatchObject({ text: 'texto nuevo' }))
-    // TanStack tells its observers on the next macrotask.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  read.resolve(jsonResponse(200, { ...CATALOG, text: 'texto nuevo' }))
+  await waitFor(() => expect(queryClient.getQueryData(['catalog'])).toMatchObject({ text: 'texto nuevo' }))
+  // TanStack tells its observers on the next macrotask.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
   expect(field()).toHaveValue('otra cosa')
 })
