@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.settings import Settings
@@ -219,6 +220,47 @@ def test_a_hidden_product_gives_its_text_and_stays_hidden(client: TestClient) ->
     assert [(row["shown"], row["state"]) for row in catalog["products"]] == [(False, "hidden")]
     _attributes(client, product, indica_share=60)
     assert answer == {"state": "in", "text": _catalog_block(client, "Gelato")}
+
+
+def _describe(engine: Engine, product: int, description: str) -> None:
+    """No route accepts a description, so a test writes the column of a row already saved."""
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": description, "id": product},
+        )
+        assert written.rowcount == 1
+
+
+DESCRIPTION = "Grown **indoors**.\n\nSmall batch."
+
+
+def test_a_stored_description_ends_the_text_as_it_ends_the_catalog_block(
+    client: TestClient, engine: Engine
+) -> None:
+    product = _offered(client, "Gelato")
+    _attributes(client, product)
+    _describe(engine, product, DESCRIPTION)
+
+    answer = _read(client, product)
+
+    assert answer == {"state": "in", "text": f"{GELATO}\n{DESCRIPTION}"}
+    assert answer["text"] == _catalog_block(client, "Gelato")
+
+
+def test_a_hidden_product_gives_its_description_and_keeps_it_out_of_the_catalog(
+    client: TestClient, engine: Engine
+) -> None:
+    product = _offered(client, "Gelato")
+    _offered(client, "Another one")
+    _attributes(client, product, shown=False)
+    _describe(engine, product, DESCRIPTION)
+
+    assert _read(client, product) == {"state": "in", "text": f"{GELATO}\n{DESCRIPTION}"}
+    catalog_text = client.get("/catalog").json()["text"]
+    assert "Another one" in catalog_text
+    assert "Gelato" not in catalog_text
+    assert DESCRIPTION not in catalog_text
 
 
 def test_a_hidden_product_with_no_price_says_no_price(client: TestClient) -> None:

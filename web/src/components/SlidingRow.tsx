@@ -1,12 +1,13 @@
 /**
  * The shared phone list row that slides left to reveal its actions (`docs/product/sliding-row.md`),
  * holding a strip for the phone's Back gesture, the content and the actions group, in that order.
- * The movement is the browser's own scroll, laid out by `SlidingRow.css`, so the row has no event
- * handler. It is neutral about what it holds and has no text of its own. It never asks for the
- * viewport: a caller that mounts it does so in its phone branch.
+ * The movement is still the browser's own scroll, laid out by `SlidingRow.css`: native listeners
+ * only decide which row is open, one in the whole page. It is neutral about what it holds and has no
+ * text of its own. It never asks for the viewport: a caller that mounts it does so in its phone
+ * branch.
  */
 
-import type { ReactElement, ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useRef } from 'react'
 import './SlidingRow.css'
 
 /** The class every action wears. */
@@ -23,12 +24,175 @@ interface SlidingRowProps {
   actions: readonly [ReactElement, ...ReactElement[]]
 }
 
+/** The one open row of the page. */
+interface HeldRow {
+  row: HTMLElement
+  actions: HTMLElement
+  close: () => void
+}
+
+/** A finger that went down while a row was held, until it lifts or the browser takes it over. */
+interface Press {
+  held: HeldRow
+  /** The marked row it landed on, if any. */
+  row: Element | null
+  /** A press on the held row's actions is left to the action's own click. */
+  onActions: boolean
+}
+
+let held: HeldRow | null = null
+let press: Press | null = null
+/** The marked row whose next click is consumed. */
+let swallow: Element | null = null
+let listening = false
+
+const markedRow = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest(`[${LIST_ROW_ATTRIBUTE}]`) : null
+
+/** Whether `target` is in the row's actions, by the DOM: a portal's content is not. */
+const inActions = (row: HeldRow, target: EventTarget | null): target is Element =>
+  target instanceof Element && row.actions.contains(target)
+
+function isUnavailable(target: Element, actions: HTMLElement): boolean {
+  const unavailable = target.closest(':disabled, [aria-disabled="true"]')
+  return unavailable !== null && actions.contains(unavailable)
+}
+
+/** Adds or removes one capture listener of `document`. */
+function listen<K extends keyof DocumentEventMap>(on: boolean, type: K, listener: (event: DocumentEventMap[K]) => void) {
+  if (on) document.addEventListener(type, listener, true)
+  else document.removeEventListener(type, listener, true)
+}
+
+/** Keeps the one set of `document` listeners while there is a held row, a press or a swallow. */
+function syncDocumentListeners() {
+  const needed = held !== null || press !== null || swallow !== null
+  if (needed === listening) return
+  listening = needed
+  listen(needed, 'pointerdown', onPressStart)
+  listen(needed, 'pointerup', onPressEnd)
+  listen(needed, 'pointercancel', onPressCancel)
+  listen(needed, 'click', onClick)
+  listen(needed, 'keydown', onKeyDown)
+  listen(needed, 'scroll', onPageScroll)
+}
+
+function onPressStart(event: PointerEvent) {
+  if (!event.isPrimary) return
+  swallow = null
+  press = null
+  if (held && held.row.scrollLeft <= 0) held = null
+  if (held) press = { held, row: markedRow(event.target), onActions: inActions(held, event.target) }
+  syncDocumentListeners()
+}
+
+/** A lift is the tap: iOS Safari sends no click for plain areas. */
+function onPressEnd(event: PointerEvent) {
+  if (!event.isPrimary) return
+  const taken = press
+  press = null
+  if (taken && !taken.onActions) {
+    swallow = taken.row
+    if (taken.held === held) held.close()
+  }
+  syncDocumentListeners()
+}
+
+function onPressCancel(event: PointerEvent) {
+  if (!event.isPrimary) return
+  press = null
+  syncDocumentListeners()
+}
+
+/** A `detail` of 0 is a click from the keyboard or a screen reader: it is left alone. */
+function onClick(event: MouseEvent) {
+  const armed = swallow
+  swallow = null
+  if (event.detail !== 0) {
+    if (armed && markedRow(event.target) === armed) {
+      event.preventDefault()
+      event.stopPropagation()
+    } else if (held && inActions(held, event.target) && !isUnavailable(event.target, held.actions)) {
+      held.close()
+    }
+  }
+  syncDocumentListeners()
+}
+
+function onKeyDown() {
+  swallow = null
+  syncDocumentListeners()
+}
+
+/** A scroll of whatever holds the open row, the page included; a row's own scroll is not one. */
+function onPageScroll(event: Event) {
+  if (held && event.target instanceof Node && event.target !== held.row && event.target.contains(held.row)) {
+    held.close()
+  }
+}
+
+/** Clears what an unmounting row owns. */
+function forget(own: HeldRow) {
+  if (press && (press.row === own.row || (press.row === null && press.held === own))) press = null
+  if (swallow === own.row) swallow = null
+  release(own.row)
+}
+
+function release(row: Element) {
+  if (held?.row === row) held = null
+  syncDocumentListeners()
+}
+
+/** The row's own listeners, and what undoes them. */
+function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
+  /** Set while this row is on its way back to 0, so its own scroll does not mark it open again. */
+  let closing = false
+
+  function close() {
+    release(row)
+    if (row.scrollLeft > 0) closing = true
+    row.scrollLeft = 0
+  }
+  const own: HeldRow = { row, actions, close }
+
+  function onPointerDown() {
+    closing = false
+  }
+
+  function onScroll() {
+    if (row.scrollLeft <= 0) {
+      closing = false
+      release(row)
+    } else if (!closing && held !== own) {
+      held?.close()
+      held = own
+      syncDocumentListeners()
+    }
+  }
+
+  row.addEventListener('pointerdown', onPointerDown, true)
+  row.addEventListener('scroll', onScroll)
+  return () => {
+    row.removeEventListener('pointerdown', onPointerDown, true)
+    row.removeEventListener('scroll', onScroll)
+    forget(own)
+  }
+}
+
 export default function SlidingRow({ children, actions }: SlidingRowProps) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!rowRef.current || !actionsRef.current) return
+    return watchRow(rowRef.current, actionsRef.current)
+  }, [])
+
   return (
-    <div className="sliding-row" {...{ [LIST_ROW_ATTRIBUTE]: '' }}>
+    <div ref={rowRef} className="sliding-row" {...{ [LIST_ROW_ATTRIBUTE]: '' }}>
       <div className="sliding-row__strip" />
       <div className="sliding-row__content">{children}</div>
-      <div className="sliding-row__actions">{actions}</div>
+      <div ref={actionsRef} className="sliding-row__actions">{actions}</div>
     </div>
   )
 }

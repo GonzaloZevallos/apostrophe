@@ -1,10 +1,15 @@
-"""`Aroma.of`, `IndicaShare` and `CatalogAttributes.of` / `.default` (CODING_STANDARDS
-section 5: domain unit test, no infrastructure)."""
+"""`Aroma.of`, `ProductDescription.of`, `IndicaShare` and `CatalogAttributes.of` / `.default`
+(CODING_STANDARDS section 5: domain unit test, no infrastructure)."""
 
 import pytest
 
-from app.catalog.domain.attributes import Aroma, CatalogAttributes, IndicaShare
-from app.catalog.domain.errors import AromaTooLong, IndicaShareInvalid
+from app.catalog.domain.attributes import (
+    Aroma,
+    CatalogAttributes,
+    IndicaShare,
+    ProductDescription,
+)
+from app.catalog.domain.errors import AromaTooLong, DescriptionTooLong, IndicaShareInvalid
 
 
 def test_aroma_collapses_whitespace_runs_line_breaks_included_and_trims() -> None:
@@ -89,3 +94,76 @@ def test_of_with_nothing_set_leaves_every_optional_field_none() -> None:
     assert attributes.emoji is None
     assert attributes.indica_share is None
     assert attributes.aroma is None
+
+
+def test_a_description_turns_crlf_and_lone_cr_into_lf_and_keeps_inner_blank_lines() -> None:
+    description = ProductDescription.of("  \r\n one\r\ntwo\r\rthree  four\r\n\r\n ")
+
+    assert description is not None
+    assert description.text == "one\ntwo\n\nthree  four"
+
+
+@pytest.mark.parametrize("raw", ["", "   \r\n\t\r  "], ids=["empty", "blank"])
+def test_a_blank_description_is_none(raw: str) -> None:
+    assert ProductDescription.of(raw) is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["a" * 500, "\U0001f352" * 500, "a\n" * 249 + "ab"],
+    ids=["letters", "emoji", "line breaks"],
+)
+def test_a_description_of_500_code_points_is_accepted(raw: str) -> None:
+    assert len(raw) == 500
+
+    description = ProductDescription.of(raw)
+
+    assert description is not None
+    assert description.text == raw
+
+
+def test_a_descriptions_length_is_counted_after_normalising() -> None:
+    description = ProductDescription.of("  " + "a\r\n" * 249 + "ab  ")
+
+    assert description is not None
+    assert len(description.text) == 500
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["a" * 501, "\U0001f352" * 501, "a\n" * 250 + "b"],
+    ids=["letters", "emoji", "line breaks"],
+)
+def test_a_description_of_501_code_points_is_refused_without_repeating_it(raw: str) -> None:
+    assert len(raw) == 501
+
+    with pytest.raises(DescriptionTooLong) as refused:
+        ProductDescription.of(raw)
+
+    assert str(refused.value) == "a product description has at most 500 characters"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", " secret", "secret\n", "one\r\nsecret", "secret\rtwo"],
+    ids=["empty", "leading space", "trailing break", "crlf", "lone cr"],
+)
+def test_a_description_refuses_direct_construction_with_non_normalised_text(raw: str) -> None:
+    with pytest.raises(ValueError) as refused:
+        ProductDescription(raw)
+
+    assert not isinstance(refused.value, DescriptionTooLong)
+    assert str(refused.value) == (
+        "a ProductDescription holds normalised, non-empty text; "
+        "build it through ProductDescription.of"
+    )
+
+
+def test_of_builds_the_description_and_is_none_without_one() -> None:
+    described = CatalogAttributes.of(
+        shown=True, emoji=None, indica_share=None, aroma=None, description=" one\r\ntwo "
+    )
+
+    assert described.description == ProductDescription("one\ntwo")
+    assert CatalogAttributes.of(True, None, None, None).description is None
+    assert CatalogAttributes.default().description is None
