@@ -2,7 +2,7 @@
  * Collect's three states in a real browser (`docs/product/collect-total.md`): the button keeps its size and
  * place while it goes from ready to waiting and back and on to fix, the unavailable look stays readable
  * in both themes, and on the narrowest phone several warnings stacked under Total are whole and leave the
- * form's last row reachable. jsdom sees no layout and no colour; what is sent is the component tests'.
+ * form's last row reachable, and nothing of a focused field shows around the pinned title or Collect. jsdom sees no layout and no colour; what is sent is the component tests'.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -190,6 +190,58 @@ async function isReachableAbove(row: Locator, button: Locator): Promise<boolean>
   }, limit)
 }
 
+/**
+ * Whether what is scrolled behind a pinned row (the title, the actions) paints anything in the row's band, from
+ * one edge of the screen to the other: the band as it is against the band with the row's siblings hidden.
+ */
+async function showsAround(page: Page, pinned: Locator): Promise<boolean> {
+  const { y, height } = await boxOf(pinned)
+  const clip = { x: 0, y, width: 320, height }
+  const painted = await page.screenshot({ clip })
+  const setRest = (visibility: string) =>
+    pinned.evaluate((element, value) => {
+      for (const sibling of element.parentElement?.children ?? []) if (sibling !== element) (sibling as HTMLElement).style.visibility = value
+    }, visibility)
+  await setRest('hidden')
+  const alone = await page.screenshot({ clip })
+  await setRest('')
+  return !painted.equals(alone)
+}
+
+/** Focuses `field` and has the scroll that gives it (`shell/keepFocusVisible.ts`) happen now, so it moves nothing later. */
+async function focusAndSettle(page: Page, field: Locator): Promise<void> {
+  await field.focus()
+  await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
+}
+
+/** Focuses `field` and scrolls the Sheet until the field's middle is the middle of the pinned row. */
+async function focusBehind(page: Page, field: Locator, pinned: Locator): Promise<void> {
+  await focusAndSettle(page, field)
+  const behind = await boxOf(pinned)
+  await field.evaluate((element, middle) => {
+    const { top, height } = element.getBoundingClientRect()
+    let scroller = element.parentElement
+    while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement
+    scroller?.scrollBy(0, top + height / 2 - middle)
+  }, behind.y + behind.height / 2)
+  const { y, height } = await boxOf(field)
+  expect(Math.abs(y + height / 2 - (behind.y + behind.height / 2)), 'the field is behind the pinned row').toBeLessThan(2)
+  await expect(field).toBeFocused()
+}
+
+/** Whether `field`, focused and clear of the pinned actions, draws an outline on both sides of itself, ending above them. */
+async function isOutlinedAbove(page: Page, field: Locator, actions: Locator): Promise<boolean> {
+  await field.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await focusAndSettle(page, field)
+  const { x, y, width, height } = await boxOf(field)
+  const sides = [x - 3, x + width].map((left) => ({ x: left, y, width: 3, height }))
+  const painted = async (): Promise<Buffer[]> => [await page.screenshot({ clip: sides[0]! }), await page.screenshot({ clip: sides[1]! })]
+  const focused = await painted()
+  await field.blur()
+  const blurred = await painted()
+  return y + height + 3 <= (await boxOf(actions)).y && focused.every((side, i) => !side.equals(blurred[i]!))
+}
+
 test.describe('several warnings on the narrowest phone', () => {
   test.use({ viewport: { width: 320, height: 568 } })
 
@@ -238,9 +290,39 @@ test.describe('several warnings on the narrowest phone', () => {
       expect(await isReachableAbove(howTheyPayField(page), button), `How they pay, ${theme}`).toBe(true)
     }
 
-    // Both measures can fail: a name kept on one line is cut, and a row pushed under Collect is not reachable.
+    // A field's focus outline is drawn outside it: behind the pinned actions or title none of it shows, and clear of them all of it does.
+    await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
+    const dateField = collectDialog(page).getByLabel('Date', { exact: true })
+    const actions = button.locator('..')
+    const header = collectDialog(page).getByRole('button', { name: 'Close', exact: true }).locator('..')
+    for (const theme of ['claro', 'oscuro']) {
+      await page.evaluate((value) => document.documentElement.setAttribute('data-tema', value), theme)
+      await focusBehind(page, dateField, actions)
+      expect(await showsAround(page, actions), `Date behind Collect, ${theme}`).toBe(false)
+      await focusBehind(page, dateField, header)
+      expect(await showsAround(page, header), `Date behind the title, ${theme}`).toBe(false)
+      expect(await isOutlinedAbove(page, dateField, actions), `Date above Collect, ${theme}`).toBe(true)
+    }
+    // Without the paper past their sides, the outline does show beside each row.
+    for (const pinned of [actions, header]) {
+      await pinned.evaluate((element) => (element.style.boxShadow = 'none'))
+      await focusBehind(page, dateField, pinned)
+      expect(await showsAround(page, pinned)).toBe(true)
+      await pinned.evaluate((element) => (element.style.boxShadow = ''))
+    }
+    await collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ }).click()
+
+    // The other measures can fail too: a name kept on one line is cut, and a row covered or pushed under Collect is not reachable.
     await warnings.first().evaluate((element) => ((element as HTMLElement).style.whiteSpace = 'nowrap'))
     expect(await cutWarnings(warnings)).toHaveLength(1)
+    await page.evaluate(() => {
+      const cover = document.createElement('div')
+      cover.id = 'cover'
+      cover.style.cssText = 'position: fixed; inset: 0; z-index: 999'
+      document.body.append(cover)
+    })
+    expect(await isReachableAbove(warnings.last(), button)).toBe(false)
+    await page.evaluate(() => document.getElementById('cover')?.remove())
     await warnings.last().evaluate((element) => {
       const row = element as HTMLElement
       row.style.position = 'fixed'

@@ -5976,6 +5976,17 @@ a.boton--enlace {
     background: var(--papel);
   }
 
+  /* The paper of a sheet's two pinned rows reaches past both their sides: a field scrolled behind one
+   * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
+   * room, so nothing moves or scrolls. */
+  .sheet__body .encabezado-fila,
+  .sheet__body .gasto-form__cabecera,
+  .sheet__actions {
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
+      var(--espacio-sm) 0 0 var(--papel);
+  }
+
   /* A tap on a sheet's control is a tap, never a double-tap zoom (the phone standard's touch). */
   .sheet button {
     touch-action: manipulation;
