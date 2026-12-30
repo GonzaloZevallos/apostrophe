@@ -497,7 +497,7 @@ Un idioma al que se puede configurar un Business: todo idioma con textos complet
 _Avoid_: supported language, available locale
 
 **Shown language**:
-El idioma en que se muestran los textos de un Business: su Stored language, salvo que la Forced language lo reemplace. Hasta #317 todo Business está en inglés. En la app: no tiene palabra propia.
+El idioma en que se muestran las pantallas de la app a un Business: su Stored language, salvo que la Forced language lo reemplace. No decide el texto del Catalog, que sigue al Catalog language. Hasta #317 todo Business está en inglés; en la app no tiene palabra propia.
 _Avoid_: display locale, UI language
 
 **Test locale**:
@@ -505,7 +505,7 @@ _Avoid_: display locale, UI language
 _Avoid_: pseudo-language, fake language
 
 **Forced language**:
-El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language y al Pre-sign-in language, nunca a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
+El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language, al Pre-sign-in language y al texto del Catalog solo cuando el Catalog language es `english`; nunca al de `spanish`, a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
 _Avoid_: override mode, debug language
 
 **Pre-sign-in language**:
@@ -802,7 +802,7 @@ La segunda disposición del texto del Catalog, en español, que recibe un Busine
 _Avoid_: translation, es locale, Spanish version, template, Stored language
 
 **Catalog language**:
-El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
+El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: la única elección del Business que lo decide, nunca su Stored language, y que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
 _Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
 
 **Product photo**:
