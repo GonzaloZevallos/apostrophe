@@ -100,9 +100,12 @@ test('a move asked for during momentum waits for the page to settle and runs onc
 test('a queued move that is cancelled never runs, and cancelling a started one does nothing', async () => {
   const fake = fakeScroller()
   mount(fake)
+  const settled = vi.fn()
+  whenPageSettled(settled)
   movePageTo(500)()
   await elapse(fake)
   expect(fake.smoothMoves).toEqual([])
+  expect(settled).toHaveBeenCalledTimes(1)
 
   const cancel = movePageTo(300)
   await elapse(fake)
