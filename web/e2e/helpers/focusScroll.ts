@@ -11,8 +11,9 @@ import type { Page } from '@playwright/test'
  * test's own scroll or measurement rather than at some point during it. A test that scrolls once
  * and then checks calls this before the scroll, never between the two.
  *
- * It works only if the field already has the focus: before its `focusin` nothing is listening, and
- * the scroll can still come afterwards. Where the app focuses the field, assert that first.
+ * It works only once the field has taken the focus, even if the focus has moved on since: before its
+ * `focusin` nothing is listening, and the scroll can still come afterwards. Where the app focuses the
+ * field, assert that first.
  */
 export async function settleFocusScroll(page: Page): Promise<void> {
   await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
