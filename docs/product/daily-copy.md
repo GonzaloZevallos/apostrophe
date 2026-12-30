@@ -8,6 +8,7 @@ La copia cifrada de la base de datos viva pensada para guardarse todos los días
 - Cuando quiero saber si la instalación está cubierta si su base de datos se perdiera ahora mismo, en una revisión de rutina o antes de algo riesgoso como un deploy, yo, el Operator, quiero un solo comando que me diga si la copia más nueva del repositorio privado es lo bastante reciente, para enterarme de que las copias se frenaron antes de necesitar una.
 - Cuando la base de datos viva tiene registros que no existen en ningún otro lado (al final de un día de ventas, o antes de algo riesgoso como un deploy), yo, el Operator, quiero un solo comando que saque de esta máquina una copia cifrada y actual, para que, si pierdo la máquina o la base, pueda restaurar todos los Businesses y perder como mucho lo registrado desde esa corrida.
 - Cuando saco de la máquina de la app una copia nueva de toda la instalación, yo, el Operator, quiero que esa misma corrida saque las copias de más de 30 días y que el flujo esté escrito, para poder seguir restaurando todos los Businesses desde una copia reciente, que los datos viejos de los Customers no se acumulen fuera de la máquina y saber qué hace una corrida o una revisión sin leer el código.
+- Cuando compruebo si una Sealed copy puede traer de vuelta los Businesses, yo, el Operator, quiero que el Restore drill falle si le falta una Product photo o tiene una dañada, y quiero la prueba, antes de que alguien pueda agregar una foto, de que la copia sigue entrando con cada Business en su límite de fotos, para no confiar nunca en una copia que perdió las fotos de quien vende y para que las fotos nunca frenen las copias.
 
 Restaurar todos los Businesses va primero: si limpiar y conservar una copia buena chocan, gana conservar la copia.
 
@@ -18,6 +19,7 @@ Restaurar todos los Businesses va primero: si limpiar y conservar una copia buen
 - Para llegar al repositorio real hace falta la clave de deploy del dueño en la máquina.
 - El Operator puede revisar la copia más nueva con `python -m scripts.daily_copy --check`.
 - El Restore drill y los comandos de `deploy/README.md` no usan todavía `--now` para elegir la copia más nueva. La protección contra copias con fecha futura rige para quien la pide y para `--check`, que la aplica siempre.
+- Todavía nadie puede agregar una Product photo ([product-photo.md](product-photo.md)), así que las copias de hoy no llevan ninguna.
 - El recorrido de una corrida y el de una revisión están dibujados en [flujos-clave.md](../architecture/flujos-clave.md).
 
 ## Hacer y subir una copia
@@ -59,6 +61,29 @@ Una corrida que no sale bien da una sola línea fija por stderr. Si se cumple m�
 ### Límite conocido
 
 Un final forzado, como un SIGKILL o un corte de luz, puede dejar el directorio temporal con datos sin cifrar y sin ninguna línea que lo avise.
+
+## Las fotos en la copia
+
+Las **Product photo**s, con sus miniaturas, están dentro de la base de datos, así que cada copia lleva las de todos los Businesses tal como estaban en ese momento.
+
+### Una foto dañada no frena la copia
+
+El comando no comprueba las fotos. Si una está dañada en la base viva, la copia se hace, se sube y termina igual que siempre: encontrar el daño es trabajo del Restore drill, que no pasa sobre esa copia. Mientras el daño siga en la base viva, tampoco va a pasar sobre las siguientes, y las copias buenas anteriores se borran al vencer. Qué hacer está en [restore-drill.md](restore-drill.md).
+
+### Cuánto sobrevive una foto quitada
+
+Quitar o reemplazar una foto, o eliminar su Product, no cambia las copias ya hechas.
+
+- **En el repositorio**, la foto sigue en cada copia que se hizo mientras existía, hasta que esa copia tiene más de 30 días y una corrida posterior sube la suya y borra las vencidas. Si nadie corre el comando, o si las corridas fallan, no se borra nada y la foto sobrevive más tiempo.
+- **Fuera del repositorio**, una copia que el Operator guardó aparte no vence sola: las fotos que alguien quitó después siguen en ella hasta que el Operator la borre.
+
+### Cuánto pesan cuatro Businesses en su límite
+
+La prueba de tamaño sella, con el código real, 4 Businesses con 65 fotos cada uno de 307.200 bytes (foto y miniatura sumadas, con datos que no se comprimen), más 4 rellenos de 1.048.576 bytes en lugar de los **Business logo**s. Ese contenido suma 84.066.304 bytes. La copia sellada tiene que quedar por debajo del límite de 94.371.840 bytes (90 MB), y el Restore drill tiene que pasar sobre ella.
+
+- **Peso medido.** Falta anotar acá el peso de la copia sellada que mide la prueba y el lugar que queda hasta el límite, calculado desde ese peso y no desde la suma del contenido.
+- **Qué no cubre.** La prueba cuenta solo fotos y logos. Las Sales, los Customers y todos los demás registros ocupan parte del lugar que queda.
+- **Si una copia supera el límite**, la corrida termina con la línea de siempre, la de que supera el límite de tamaño, y no se sube una copia nueva para ningún Business. No hay ningún aviso antes de llegar al límite.
 
 ## Nombre de una copia
 
@@ -120,7 +145,7 @@ Un final forzado, como un SIGKILL o un corte de luz, puede dejar el directorio t
 
 ### Límites conocidos
 
-- **Copias con fecha futura.** La lista de vencidas no las deja afuera. Mientras haya una, ella cuenta como la más nueva, y la última copia real pierde su protección: `expired` la listaría al pasar los 30 días. En una corrida del comando eso no deja sin copia buena, porque la que se acaba de subir no está vencida.
+- **Copias con fecha futura.** La lista de vencidas no las deja afuera. Mientras haya una, ella cuenta como la más nueva, y la última copia real pierde su protección: `expired` la listaría al pasar los 30 días. En una corrida del comando eso no deja sin copia reciente, porque la que se acaba de subir no está vencida.
 - **Reloj adelantado.** Si el reloj de la máquina está más de 30 días adelantado, una corrida exitosa da por vencidas todas las copias reales y las borra, y queda solo la nueva. Qué hacer con esto está sin decidir, y conviene decidirlo antes de la primera corrida contra el repositorio real.
 
 ## Operaciones sobre el repositorio de copias
@@ -149,7 +174,7 @@ Una subida o un borrado nunca se da por bueno si git no lo confirmó.
 
 ## Seguridad
 
-Las copias tienen nombres, teléfonos y saldos de los Customers de todos los Businesses.
+Las copias tienen nombres, teléfonos y saldos de los Customers de todos los Businesses, y las fotos de sus Products.
 
 - Ningún error muestra la salida de git, la dirección del repositorio, la ruta de la clave ni un secreto. Las líneas de `scripts.daily_copy`, con o sin `--check`, tampoco muestran el texto de una excepción, la dirección configurada de la base ni datos de un Business. La ruta de la base aparece solo en la línea de éxito de una copia hecha.
 - La base viva se abre solo para lectura. Su contenido lo lee únicamente la API de backup de SQLite, y la única otra lectura comprueba si tiene tablas. Nunca se copia, mueve, escribe ni cambia de permisos de otra forma.
@@ -164,7 +189,9 @@ Las copias tienen nombres, teléfonos y saldos de los Customers de todos los Bus
 
 No se registra ningún dato de uso. Se juzga con los tests:
 
-- Copias subidas por el comando sobre las que el Restore drill no pasa: 0.
+- Copias subidas por el comando sobre las que el Restore drill no pasa, salvo por una foto que ya estaba dañada en la base viva: 0.
+- Corridas que terminan distinto por una foto dañada en la base viva: 0.
+- Con cuatro Businesses en su límite de fotos y los rellenos de los logos, la copia sellada pesa menos de 94.371.840 bytes y el Restore drill pasa sobre ella: sí.
 - Corridas que terminan con 0 sin una subida confirmada, sin haber terminado bien el borrado de las vencidas o sin confirmar que el directorio temporal se borró: 0.
 - Cambios en la base viva después de una corrida: 0.
 - Corridas, terminadas o interrumpidas por una señal que atienden, que dejan un archivo sin cifrar sin avisarlo cuando se puede escribir en stderr: 0.
