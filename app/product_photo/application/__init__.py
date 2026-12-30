@@ -1,1 +1,1 @@
-"""Product photo application: use cases and ports come with a later part."""
+"""Product photo application: the `ProductPhotos` port and its signals. No use case yet."""
