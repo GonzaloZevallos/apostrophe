@@ -209,7 +209,7 @@ classDiagram
   }
   class CatalogAttributesRepository {
     all() dict~int, CatalogAttributes~
-    put(variety_id: int, attributes: CatalogAttributes) None
+    put(variety_id: int, attributes: CatalogAttributes, description: ProductDescription #124; None #124; Keep) None
   }
   class CatalogHeaderFooterRepository {
     get() CatalogHeaderFooter
@@ -261,6 +261,9 @@ classDiagram
   }
   class HeaderFooterDefaults {
     for_language(language: Language) CatalogHeaderFooter
+  }
+  class Keep {
+    name
   }
   class ProductTextView {
     state : Literal
