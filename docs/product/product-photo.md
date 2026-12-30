@@ -109,7 +109,7 @@ No hay una vista ampliada.
 
 - Hace falta un **Current price** hoy y Stock mayor que cero. Con Stock bajo se puede.
 - Un **Hidden product** se puede compartir: su texto es el que le daría el Catalog si estuviera visible, y su marca no cambia.
-- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el **Shown language** y sin VIP price.
+- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el mismo idioma que el Catalog ([catalog-language.md](catalog-language.md)) y sin VIP price.
 - Share y "Copy text" comprueban el precio y el Stock en ese momento, no cuando se abrió la página. Si el Product ya no se puede compartir, no se manda ni se copia nada y la línea con el motivo ocupa el lugar de las acciones. Si no se puede obtener el texto actual, tampoco se manda ni se copia nada, y la página lo dice. Nunca se usa un precio viejo.
 - Share manda la foto y el texto por la hoja de compartir del celular. Donde no se pueden compartir archivos, van "Save photo" y "Copy text" en su lugar. Es lo que pasa en la red de casa por http, porque el navegador solo comparte archivos en una dirección https; las dos acciones funcionan ahí.
 - Nada se copia solo. Cerrar la hoja de compartir sin mandar no es una falla y no muestra ningún error.
