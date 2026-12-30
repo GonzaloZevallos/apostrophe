@@ -18,19 +18,29 @@ classDiagram
   }
   class leaving {
   }
+  class manage_photo {
+  }
   class photo {
   }
   class ports {
   }
   class product_photo {
   }
+  class router {
+  }
   class sql_product_photos {
   }
   class tables {
   }
   leaving --> tables
+  manage_photo --> photo
+  manage_photo --> ports
   photo --> jpeg
   ports --> photo
+  router --> application
+  router --> errors
+  router --> photo
+  router --> sql_product_photos
   sql_product_photos --> errors
   sql_product_photos --> photo
   sql_product_photos --> tables

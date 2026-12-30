@@ -25,6 +25,7 @@ from app.catalog.application.ports import (
     CatalogMoneyFormat,
     CatalogPricingSettings,
     CatalogWordsSource,
+    Keep,
 )
 from app.catalog.application.read_archived import read_archived
 from app.catalog.application.read_catalog import read_catalog
@@ -187,6 +188,7 @@ def put_variety_attributes(
                 body.emoji,
                 body.indica_share,
                 body.aroma,
+                Keep.KEEP,
                 today,
             )
         except CatalogVarietyArchived as exc:

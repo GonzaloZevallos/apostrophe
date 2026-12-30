@@ -203,6 +203,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - **Disparadores**:
   - Price entries registradas o eliminadas;
   - Catalog attributes, header, footer o Catalog language (catalog-language.md). Un solo guardado que cambia el header, el footer y el idioma juntos hace una sola edición;
+  - un cambio guardado del idioma de la app (stored-language.md). Nunca cambia el texto, así que no edita un Pinned catalog al día: solo reintenta una edición que había fallado;
   - un Product renombrado;
   - un Product archivado o restaurado (varieties.md);
   - Stock entries registradas, editadas o eliminadas;
@@ -262,7 +263,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 ### El texto
 
 - Exactamente el texto del Catalog del único autor (ADR-0022), que nunca incluye un Archived product, nunca lleva un VIP price y lleva la línea de Bulk price solo mientras Bulk price está activado (catalog.md).
-- Su disposición y su idioma los decide el Catalog language del Business (catalog-language.md), igual en Test it, Publish y la Upkeep.
+- Su disposición y su idioma los decide el Catalog language del Business (catalog-language.md), nunca su Stored language, igual en Test it, Publish y la Upkeep.
 - Los marcadores `**` pasan a ser negrita real de Telegram, emparejados de izquierda a derecha. Un `**` final sin pareja se muestra como se tipeó.
 - El Test send y la copia publicada son idénticos para los mismos datos.
 - **Largo**: se mide como lo mide Telegram, sobre el mensaje tal como se envía. Por encima del límite de Telegram nunca se parte ni se corta; se rechaza, como se dijo arriba.
@@ -306,6 +307,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
   - un guardado que cambia el idioma y el texto hace exactamente 1 edición en el lugar, 0 mensajes nuevos y no pide otro Test send;
   - un guardado que cambia el header, el footer y el idioma juntos hace exactamente 1 edición; uno que deja el texto idéntico hace 0;
   - dos Businesses con idiomas distintos reciben cada uno su texto en la misma corrida de comienzo del día;
+  - un cambio del idioma de la app hace 0 ediciones con el Pinned catalog al día; después de una edición fallida la reintenta exactamente 1 vez, con 0 mensajes nuevos;
   - con `spanish` y nada para ofrecer, Telegram recibe solo el header y el footer, o "Nothing to offer for now." si los dos están en blanco;
   - con un valor guardado desconocido, Test it, Publish y la Upkeep hacen 0 llamadas a Telegram y el log no tiene ningún texto del Catalog.
 
