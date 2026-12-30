@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.catalog.adapters.leaving import SqlCatalogLeaving
 from app.catalog.adapters.sql_attributes import SqlCatalogAttributes
+from app.catalog.application.ports import Keep
 from app.catalog.domain.attributes import CatalogAttributes
 from app.db import make_engine
 from app.migrations.runner import upgrade_to_head
@@ -86,7 +87,7 @@ def _seed_variety(engine: Engine) -> int:
         SqlProducts(session, BUSINESS).save(variety)
         SqlThresholds(session, BUSINESS).set(variety.id, Threshold(Quantity.of("5")))
         attributes = CatalogAttributes.of(shown=True, emoji=None, indica_share=50, aroma="dulce")
-        SqlCatalogAttributes(session, BUSINESS).put(variety.id, attributes)
+        SqlCatalogAttributes(session, BUSINESS).put(variety.id, attributes, Keep.KEEP)
         session.commit()
         return variety.id
 

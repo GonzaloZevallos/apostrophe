@@ -14,7 +14,7 @@ Configurar los Catalog attributes y el Catalog header and footer es el paso de c
 
 **Cuando** un producto que cargué por error, o uno con el que ya no trabajo, sigue apareciendo en mis listas y selectores, **quiero** sacarlo desde el teléfono en pocos toques, eliminándolo si nunca se movió y archivándolo si tiene historial, **para que** mis listas muestren solo lo que todavía vendo, ninguna cifra pasada de ventas, stock, costo o Profit cambie, y pueda volver a tenerlo exactamente como estaba si empiezo a venderlo de nuevo. (Acá lo sirve dejar los Archived products fuera del texto y de lo que no sale; se define en varieties.md.)
 
-**Cuando** mi negocio trabaja en un idioma que no es el inglés, **quiero** que el Catalog de mis clientes hable ese idioma de punta a punta, incluidas las líneas fijas y no solo el header y el footer que tipeé, y que un negocio abierto en ese idioma arranque con su header, su footer y sus Expense categories ya en él, **para que** lo que leen los clientes sea coherente y yo no tenga nada que traducir ni volver a tipear. Mientras mi negocio está en inglés, no cambia absolutamente nada de lo que vemos yo o mis clientes. (Compartido con stored-language.md: acá lo sirven las líneas fijas, cuyo idioma se define en catalog-language.md, y los valores por defecto del header y el footer, que siguen al Stored language al abrirse.)
+**Cuando** abro mi negocio en un idioma que no es el inglés, **quiero** que arranque con su header, su footer y sus Expense categories ya en ese idioma, **para** no tener que traducirlos ni volver a tipearlos. (Compartido con stored-language.md: acá lo sirven los valores por defecto del header y el footer. El idioma de las líneas fijas es otra elección, catalog-language.md.)
 
 **Cuando** mis clientes leen español y les mando el Catalog del día, **quiero** que salga ya escrito y ordenado en español como lo escribiría yo, **para** mandarlo sin reescribir nada y que encuentren lo que buscan, y su precio, de un vistazo. (GH-2301. Lo dispara el idioma que leen los clientes, no el de la app. Lo sirve "La disposición en español", que recibe un Business con Catalog language `spanish`, también en su Pinned catalog. El job se completa cuando una parte posterior muestre la elección en una pantalla; hasta entonces se guarda solo por la API, catalog-language.md.)
 
@@ -89,13 +89,13 @@ Criterios de éxito:
   - Admite hasta 200 caracteres.
   - Vacío significa que no hay, y la línea se deja afuera.
   - Se permite `*` (ver Marcadores de negrita).
-- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. Todavía ninguna ruta ni pantalla la acepta (`product-description.md`).
+- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. La acepta `PUT /catalog/products/{product_id}`; todavía ninguna pantalla la ofrece (`product-description.md`).
 - **Se muestra**: sí o no.
   - Sí por defecto para un Product nuevo.
   - Sí para cada Product que existía cuando salió el Catalog.
 - **Cuáles se pueden editar**: todo Product sin archivar, incluidos los que quedan afuera por falta de precio o de Stock. Los atributos de un Archived product son de solo lectura hasta que se restaura, y archivarlo o restaurarlo los conserva, incluida la marca de si se muestra (varieties.md).
 - **Sin efectos colaterales**: los atributos nunca tocan precios, Stock ni Sales.
-- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog.
+- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog. La excepción es la Product description, que por ahora se guarda solo por la API.
 
 ### Catalog header and footer, por negocio
 
@@ -141,7 +141,7 @@ Criterios de éxito:
 - **Frescura**: el texto se calcula en cada apertura a partir de los datos, las Pricing settings, el idioma (catalog-language.md) y el Money format tal como están. No se guarda nada, y la pantalla no se actualiza sola mientras está abierta. Disparan la Upkeep del Pinned catalog (pinned-catalog.md, stored-language.md, money.md):
   - un guardado de Prices que cambia cualquiera de los dos interruptores;
   - un guardado del Catalog language;
-  - un cambio del Stored language;
+  - un cambio del Stored language, que no altera el texto y solo reintenta una edición fallida;
   - un cambio guardado del símbolo o de los decimales en Settings → Currency and decimals.
 - **El cambio de redacción de la parte 8 de GH-390**: no se fuerza nada al hacer el deploy, no hay migración y no se le avisa nada al vendedor. Cada Pinned catalog toma el texto nuevo con la Upkeep normal, en el lugar, en el próximo cambio que pueda afectar su texto o al comenzar el próximo día en hora de Argentina; un vendedor que lo quiere antes tiene Publish.
 - **El Bulk minimum en su Unit (#1363)**: para un Product en gram el texto es idéntico al de antes, así que por esta parte ningún Pinned catalog se edita, ninguno queda Out of date y no hay ninguna edición de Upkeep. Un Pinned catalog con la línea de un Product en otra Unit toma el texto nuevo con la Upkeep normal: se edita en el lugar, nunca se envía ni se fija de nuevo. No se le avisa nada al vendedor.
@@ -196,7 +196,7 @@ $500 c/u · desde 5: $400
 
 ### Marcadores de negrita
 
-- **Permitidos en todos lados**: el vendedor puede tipear `**` en el header, el footer, el Aroma y el nombre del Product. Ningún campo rechaza `*`.
+- **Permitidos en todos lados**: el vendedor puede tipear `**` en el header, el footer, el Aroma, la Product description y el nombre del Product. Ningún campo rechaza `*`.
 - **Se conservan en el texto como se tipearon**: el texto del Catalog (`catalog.text`, y lo que envía el Pinned catalog) conserva cada marcador exactamente como se tipeó. No se escapa ni se quita nada, tampoco cuando un nombre que contiene `**` queda envuelto en los `**` propios de la app.
 - **Regla de emparejamiento**: lo que sea que muestre el texto lee los marcadores `**` de izquierda a derecha y los empareja en orden.
   - El texto entre cada par va en negrita, y los marcadores de ese par se ocultan.
@@ -270,7 +270,7 @@ $500 c/u · desde 5: $400
   - La cifra sola de una cantidad, sin punto de miles, sale de un solo lugar del backend, `figures.py`, para las dos disposiciones. En la de siempre, `_quantity(quantity, unit, words)` es el único que arma el Bulk minimum: le suma a esa cifra un espacio común y la abreviatura de `words.unit_abbr(unit)`, y nunca lleva una Unit fija. En esa disposición ninguna abreviatura, de un precio o de una cantidad, sale de un literal; las de la disposición en español son literales de `spanish_layout.py`. Si aparece otro formateador de cantidades en el backend, no se toca: se registra como hallazgo para su propia parte.
 - **Idioma**:
   - El dominio del Catalog no importa ninguna biblioteca de traducción. Las líneas fijas de la disposición de siempre le llegan como un valor `CatalogWords` simple a través de `CatalogWordsSource`, un puerto en la capa de aplicación del Catalog.
-  - El idioma del texto le llega al Catalog solo a través de `CatalogLanguage`, implementado en un adaptador propio del Catalog (`SqlCatalogLanguage`), el mismo para la pantalla, Test it, Publish y la Upkeep. Ese adaptador lee primero el Catalog language del Business que le pasan, y es el único lugar donde se aplica el reemplazo forzado; la regla está en catalog-language.md.
+  - El idioma del texto le llega al Catalog solo a través de `CatalogLanguage`, implementado en un adaptador propio del Catalog (`SqlCatalogLanguage`), el mismo para la pantalla, Test it, Publish y la Upkeep. Ese adaptador lee solo el Catalog language del Business que le pasan, y es el único lugar donde se aplica el reemplazo forzado; la regla está en catalog-language.md.
   - La Upkeep lee el idioma en su propia sesión, después del commit que la dispara.
   - Ninguna ruta, consulta ni cuerpo nombra un Business. El único idioma que viaja en un cuerpo es el Catalog language (catalog-language.md), y ningún dato de una solicitud elige `en-XA`.
 
@@ -347,7 +347,7 @@ $500 c/u · desde 5: $400
 - **Sin eco**: ninguna negativa ni línea de log contiene el header, el footer, el Aroma, la Product description ni el emoji tipeados; después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ningún texto del Catalog.
 - **Diseño**: `scripts/design/compare.sh` corre antes y después para la pantalla del Catalog, en teléfono y computadora, adjunto al PR.
 - **El inglés sin cambios (criterio 8)**: cada línea fija y los valores por defecto del header y el footer se muestran en inglés exactamente como en `en.baseline.json`. La actualización de esa línea de base en la parte 8 de GH-390 toca solo la línea de precio, la línea de Bulk price y las abreviaturas nuevas; la de #1363 toca a lo sumo el nombre del lugar de la plantilla de Bulk price. El conjunto de referencia con el Money format por defecto, más el caso vacío, muestra 0 diferencias con la línea de base.
-- **Sigue al idioma (criterio 7)**: con un `de` de prueba (`selectable_languages=("en","de")`), un Business con Catalog language `english` guardado como `de` recibe las líneas fijas de `de`, abreviaturas de Unit incluidas, desde `GET /catalog`, Test it, Publish y la corrida de comienzo del día del Ticker, mientras que un Business en `en` en la misma corrida sigue idéntico byte a byte a la línea de base. Las pruebas unitarias del dominio arman `CatalogWords` a mano. 100% de aprobación.
+- **Sigue al Catalog language (criterio 7)**: con un `de` de prueba (`selectable_languages=("en","de")`), un Business con Catalog language `english` y Stored language `de` recibe el texto en inglés, idéntico byte a byte a la referencia, desde `GET /catalog`, Test it, Publish y la corrida de comienzo del día del Ticker. Las pruebas unitarias del dominio arman `CatalogWords` a mano. 100% de aprobación.
 - **Sin inglés sobrante**: con el `en-XA` forzado y Catalog language `english`, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto que muestra la fuente de valores por defecto contienen, después de quitar los segmentos `⟦…⟧`, los datos guardados, los tokens de plata y la cifra del Bulk minimum, 0 letras; las abreviaturas de Unit, también la del Bulk minimum, son palabras del Catalog y pasan por `en-XA` como las demás. Un literal plantado hace fallar el control.
 - **Los docs dicen lo que hace el código (parte 3 del plan de GH-1285)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre las líneas que esa parte escribe o cambia en este archivo da 0 resultados, y ninguna regla de link desactivado queda en él.
 - **Los docs de Publish concuerdan (parte 7 de GH-499)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre este archivo da 0 resultados; ninguna línea de este archivo le da a la pantalla del Catalog un presupuesto de 2 toques ni le da a "Publish catalog" de Products un estado desactivado; y este archivo cuenta los dos caminos a Publish igual que pinned-catalog.md, navigation.md y la entrada **Publish** de CONTEXT.md (pinned-catalog.md, criterio 17).

@@ -27,12 +27,12 @@ from app.accounts.domain.session_token import SessionSigner
 from app.browser_protection import ProtectedFastAPI
 from app.catalog.adapters.babel_defaults import BabelHeaderFooterDefaults
 from app.catalog.adapters.babel_words import BabelCatalogWords
-from app.catalog.adapters.business_language import SqlCatalogLanguage
 from app.catalog.adapters.leaving import SqlCatalogLeaving
 from app.catalog.adapters.onboarding_facts import SqlCatalogFacts
 from app.catalog.adapters.opening import CatalogHeaderFooterOpening
 from app.catalog.adapters.router import product_text_router
 from app.catalog.adapters.router import router as catalog_router
+from app.catalog.adapters.sql_catalog_language import SqlCatalogLanguage
 from app.clock import Clock, system_clock
 from app.customer_types.adapters.router import build_router as build_customer_types_router
 from app.customers.adapters.customers_in_type import SqlCustomersInType
@@ -92,6 +92,7 @@ from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
 from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSettings
 from app.product_photo.adapters.leaving import SqlProductPhotoLeaving
+from app.product_photo.adapters.router import router as product_photo_router
 from app.products.adapters.onboarding_facts import SqlProductFacts
 from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
@@ -373,7 +374,8 @@ def create_app(
     # The catalog's fixed lines, built once over the copy module (docs/adr/0050).
     app.state.catalog_words = BabelCatalogWords(copy_catalog)
     # What the catalog text is written in: `SqlCatalogLanguage` reads the stored Catalog
-    # language first, per call, then the app language, with the forced one read once here.
+    # language, per call, never the app language; the forced one, read once here, replaces
+    # only its English.
     app.state.catalog_language = partial(SqlCatalogLanguage, forced=settings.forced_language)
     # Deleting a variety removes what stock, the catalog and the Product photo keep of it
     # (docs/adr/0006).
@@ -470,6 +472,7 @@ def create_app(
     # Not `upkeep_gated`, on purpose: the request wires `Depends(schedule_upkeep)` here, but
     # then `en -> en` would still sync. Only a changed language can owe the pin an edit, so
     # the router schedules upkeep itself when it did (ADR-0014, as pricing settings does).
+    # The app language never alters the catalog text: that call retries a pin edit that failed.
     app.include_router(language_router, dependencies=gated)
     app.include_router(products_router, dependencies=money_upkeep_gated)
     app.include_router(customers_router, dependencies=money_gated)
@@ -502,6 +505,9 @@ def create_app(
     # touch the pin, and its router decides (ADR-0014).
     app.include_router(money_format_router, dependencies=gated)
     app.include_router(front_reports_router, dependencies=gated)
+    # Not `upkeep_gated`: a photo is no part of what the pinned catalog says. Not
+    # `money_gated`: no amount is answered.
+    app.include_router(product_photo_router, dependencies=gated)
     # After the last router: a failure's Error record names its route from this map.
     app.state.route_templates = route_templates(app.routes)
     filter_server_log()

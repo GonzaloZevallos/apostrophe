@@ -1,8 +1,9 @@
-"""What the catalog text is written in: the stored Catalog language first (`spanish` gets the
-Spanish layout), else the business's shown app language (docs/adr/0050). `GET /catalog`, the
-attribute and header/footer PUTs, Test it / Publish, the upkeep after a write and the
-Ticker's start-of-day run, over fixture locales (`en`, `en-XA`, a generated `de`), with
-real adapters and the fake Telegram port."""
+"""What the catalog text is written in: the stored Catalog language alone. `spanish` gets the
+Spanish layout; `english` is English, or the operator's forced language, whatever the
+business's stored app language (docs/adr/0050). `GET /catalog`, the attribute and
+header/footer PUTs, Test it / Publish, the upkeep after a write and the Ticker's start-of-day
+run, over fixture locales (`en`, `en-XA`, a generated `de`), with real adapters and the fake
+Telegram port."""
 
 from __future__ import annotations
 
@@ -92,21 +93,32 @@ def _spanish_gelato(price: str = "$11.000 x g") -> str:
     return f"Hola\n\n\U0001f319 \u00cdNDICA\n\nGelato (60%)\n{price}\n\nChau"
 
 
-def test_a_german_business_reads_german_lines_while_an_english_one_stays_english(
+def _english_source(price: str = "$11.000/g") -> str:
+    """The English text as `GET /catalog` gives it, the name still in its markers."""
+    return (
+        "Hola\n\n**Gelato**\n\u2022 60% indica / 40% sativa\n\u2022 Aroma/flavor: Citrus\n"
+        f"\u2022 Price: {price}\n\nChau"
+    )
+
+
+def _english_sent(price: str = "$11.000/g") -> str:
+    """The English text as Telegram receives it."""
+    return (
+        "Hola\n\nGelato\n\u2022 60% indica / 40% sativa\n\u2022 Aroma/flavor: Citrus\n"
+        f"\u2022 Price: {price}\n\nChau"
+    )
+
+
+def test_an_english_business_reads_english_whatever_its_stored_language(
     client: TestClient, other_client: TestClient
 ) -> None:
     for each in (client, other_client):
         _attributes(each, _qualifying_variety(each, "Gelato"))
+        _save(each)
     _change_language(client, "de")
 
-    german = _text(client)
-    english = _text(other_client)
-
-    assert f"{MARK}• 60% indica / 40% sativa" in german
-    assert f"{MARK}• Aroma/flavor: Citrus" in german
-    assert f"{MARK}• Price: $11.000/{MARK}g" in german
-    assert "• 60% indica / 40% sativa" in english
-    assert MARK not in english
+    assert _text(client) == _english_source()
+    assert _text(other_client) == _english_source()
 
 
 def test_the_puts_answer_with_the_text_the_next_get_gives(
@@ -118,9 +130,10 @@ def test_the_puts_answer_with_the_text_the_next_get_gives(
             _change_language(each, "de")
         saved = _attributes(each, variety)
         assert saved["text"] == _text(each)
+        assert MARK not in saved["text"]
         header = each.put("/catalog/header-footer", json={"header": "Hi", "footer": "Bye"})
         assert header.json()["text"] == _text(each)
-        assert (MARK in header.json()["text"]) is (tag == "de")
+        assert MARK not in header.json()["text"]
 
 
 def _publish(client: TestClient, token: str) -> None:
@@ -141,30 +154,45 @@ TOKEN_DE = "123456789:token-de"
 TOKEN_EN = "123456789:token-en"
 
 
-def test_test_it_and_publish_send_german_lines_for_a_german_business(
+def test_test_it_and_publish_send_english_for_a_german_stored_language(
     client: TestClient, telegram: FakeTelegram
 ) -> None:
     _attributes(client, _qualifying_variety(client, "Gelato"))
+    _save(client)
     _change_language(client, "de")
 
     _publish(client, TOKEN_DE)
 
-    sends = _sent(telegram, "send", TOKEN_DE)
-    assert len(sends) == 2
-    assert all(f"{MARK}• Aroma/flavor: Citrus" in text for text in sends)
+    assert _sent(telegram, "send", TOKEN_DE) == [_english_sent()] * 2
 
 
-def test_a_language_change_edits_the_pin_once_with_no_post_pin_or_new_test(
+def test_the_upkeep_after_a_write_edits_in_english_for_a_german_stored_language(
+    client: TestClient, telegram: FakeTelegram
+) -> None:
+    variety = _qualifying_variety(client, "Gelato")
+    _attributes(client, variety)
+    _save(client)
+    _publish(client, TOKEN_DE)
+    _change_language(client, "de")
+    telegram.calls.clear()
+
+    _new_price(client, variety, "2026-10-01")
+
+    assert _sent(telegram, "edit", TOKEN_DE) == [_english_sent("$12.000/g")]
+
+
+def test_a_language_change_leaves_the_text_and_calls_nothing_for_an_up_to_date_pin(
     client: TestClient, telegram: FakeTelegram
 ) -> None:
     _attributes(client, _qualifying_variety(client, "Gelato"))
+    _save(client)
     _publish(client, TOKEN_DE)
     telegram.calls.clear()
 
     _change_language(client, "de")
 
-    assert [call[0] for call in telegram.calls] == ["edit"]
-    assert f"{MARK}• Price: $11.000/{MARK}g" in telegram.calls[0][3]
+    assert telegram.calls == []
+    assert _text(client) == _english_source()
     status = client.get("/pinned-catalog/status").json()["status"]
     assert status["state"] == "up_to_date"
     assert client.post("/pinned-catalog/publish").status_code == 200
@@ -190,7 +218,7 @@ def _start_of_day(app: FastAPI, clock: MovableClock) -> None:
     run_tick(app.state, business_day(clock()))
 
 
-def test_the_start_of_day_run_gives_each_pin_its_own_language(
+def test_the_start_of_day_run_edits_in_english_for_a_german_stored_language(
     app: FastAPI,
     engine: Engine,
     clock: MovableClock,
@@ -198,14 +226,19 @@ def test_the_start_of_day_run_gives_each_pin_its_own_language(
     client: TestClient,
     other_client: TestClient,
 ) -> None:
-    _two_pinned_businesses(client, other_client, telegram)
+    for each, token in ((client, TOKEN_DE), (other_client, TOKEN_EN)):
+        variety = _qualifying_variety(each, "Gelato")
+        _attributes(each, variety)
+        _save(each)
+        _publish(each, token)
+        _new_price(each, variety, "2026-10-03")
     _set_stored_language(engine, 1, "de")
+    telegram.calls.clear()
 
     _start_of_day(app, clock)
 
-    assert f"{MARK}• Aroma/flavor: Citrus" in _sent(telegram, "edit", TOKEN_DE)[0]
-    english_edit = _sent(telegram, "edit", TOKEN_EN)
-    assert english_edit == [] or MARK not in english_edit[0]
+    assert _sent(telegram, "edit", TOKEN_DE) == [_english_sent("$12.000/g")]
+    assert _sent(telegram, "edit", TOKEN_EN) == [_english_sent("$12.000/g")]
 
 
 def test_the_forced_language_reaches_both_pins_and_changes_no_stored_language(
@@ -236,39 +269,6 @@ def test_the_forced_language_reaches_both_pins_and_changes_no_stored_language(
         assert MARK not in edits[0]
     with Session(engine) as session:
         assert [row.language for row in session.scalars(select(BusinessRow))] == ["de", "en"]
-
-
-def test_a_language_without_a_compiled_catalog_renders_english_and_stays_stored(
-    engine: Engine,
-    clock: MovableClock,
-    telegram: FakeTelegram,
-    settings: Settings,
-    tmp_path: Path,
-) -> None:
-    locales = build_fixture_locales(tmp_path / "no-mo")
-    (locales / "de" / "LC_MESSAGES" / "apostrophe.mo").unlink()
-    app = create_app(
-        replace(settings, locales_dir=locales),
-        engine=engine,
-        clock=clock,
-        hasher=TEST_HASHER,
-        telegram=telegram,
-        upkeep_ticker=False,
-    )
-    with TestClient(app) as http:
-        client = signed_in(http, open_business(http, engine, clock, "Uno", "uno@example.com"))
-        _attributes(client, _qualifying_variety(client, "Gelato"))
-        _publish(client, TOKEN_DE)
-        telegram.calls.clear()
-
-        _change_language(client, "de")
-
-        assert "• Aroma/flavor: Citrus" in _text(client)
-        assert MARK not in _text(client)
-        assert client.get("/business").json()["language"] == "de"
-        status = client.get("/pinned-catalog/status").json()["status"]
-        assert status["state"] == "up_to_date"
-        assert [call[0] for call in telegram.calls] == []
 
 
 def test_a_business_removed_between_the_listing_and_its_snapshot_calls_nothing(

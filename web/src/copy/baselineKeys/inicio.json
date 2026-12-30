@@ -31,5 +31,7 @@
   "inicio.ts:INICIO_TEXT.vendisteEsteMes": { "key": "inicio:vendisteEsteMes" },
   "inicio.ts:INICIO_TEXT.giftsWithoutCost": { "key": "inicio:giftsWithoutCost" },
   "inicio.ts:INICIO_TEXT.pendingCostNote": { "key": "inicio:pendingCostNote" },
-  "inicio.ts:INICIO_TEXT.n0Promedio12": { "rows": [{ "key": "inicio:n0Promedio12", "params": ["sales", null, null], "fill": { "amount": "$ 11.000 · 3,5 g" } }] }
+  "inicio.ts:INICIO_TEXT.n0Promedio12": { "rows": [{ "key": "inicio:n0Promedio12", "params": ["sales", null, null], "fill": { "amount": "$ 11.000 · 3,5 g" } }] },
+  "analysis.ts:ANALYSIS_TEXT.regalaste": { "key": "inicio:regalaste" },
+  "inicio.ts:INICIO_TEXT.regalaste": { "key": "inicio:regalaste" }
 }

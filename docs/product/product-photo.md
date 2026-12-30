@@ -35,7 +35,8 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`), pero ninguna ruta, pantalla ni caso de uso lo llama, así que en la app en marcha la tabla `product_photo` sigue vacía. Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
+- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`). Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
+- Por HTTP ya se puede servir la foto y su miniatura, y quitarlas ([Las rutas](#las-rutas)). Todavía no hay ninguna ruta para guardar o reemplazar una foto y ninguna pantalla llama a las que existen, así que en la app en marcha la tabla `product_photo` sigue vacía.
 - Eliminar un Product ya se lleva su foto, si tiene una.
 - En el front, la pieza que achica en el dispositivo la imagen elegida (`web/src/photo/reducePhoto.ts`) ya existe, pero ninguna pantalla la usa todavía.
 - La tabla admite como máximo una foto por Product dentro de su Business, con su miniatura. El Business export y la Business removal ya la incluyen, y funcionan igual cuando está vacía ([Almacenamiento y copias](#almacenamiento-y-copias)).
@@ -95,6 +96,29 @@ Un cambio rechazado deja todo como estaba. Los motivos se comprueban en este ord
 
 Ningún mensaje de error lleva un id ni un dato guardado.
 
+### Las rutas
+
+Todas exigen una **Session** y actúan solo sobre el Business del User que la inició. Guardar o reemplazar todavía no tiene ruta.
+
+| Ruta | Si sale bien |
+|---|---|
+| `DELETE /api/products/{product_id}/photo` | 204; se borran la foto y su miniatura |
+| `GET /api/products/{product_id}/photo/{version}` | La foto, `image/jpeg` |
+| `GET /api/products/{product_id}/photo/{version}/thumbnail` | La miniatura, `image/jpeg` |
+
+Los rechazos al quitar, todos 404 y en este orden:
+
+| Orden | Caso | Código |
+|---|---|---|
+| 1 | El Product no existe o es de otro Business | `variety.not_found` |
+| 2 | Es un Archived product | `variety.archived` |
+| 3 | El Product no tiene foto, también al quitarla por segunda vez | `product_photo.not_found` |
+
+- **Al leer hay una sola respuesta para todo lo que no está**: una versión que no es la actual (anterior, quitada, inventada o mal formada), un Product desconocido y uno de otro Business dan el mismo 404 con el mismo cuerpo, `product_photo.not_found`. Así nadie puede saber si otro Business tiene una foto.
+- La foto y la miniatura salen byte por byte como se guardaron, también las de un Archived product, y con `no-store`, para que no queden guardadas en el camino.
+- El `detail` de cada rechazo de estas rutas es un texto fijo, sin id, versión, tamaño ni ningún dato mandado o guardado. Ni los bytes ni la versión quedan en ningún registro.
+- Quitar nombra al Product y no a una versión: borra la foto que esté en ese momento, aunque otro User la acabe de reemplazar.
+
 ## En la página de un Product
 
 La sección "Photo" va debajo del bloque de estado y de las acciones, después de Today's prices y antes de Prices (decisión del dueño del 2026-12-28 sobre dejarla debajo del estado y las acciones). No se agrega nada arriba: la cabecera, el bloque de estado y las acciones se siguen viendo en el celular sin desplazarse.
@@ -130,7 +154,7 @@ No hay una vista ampliada.
 
 - Hace falta un **Current price** hoy y Stock mayor que cero. Con Stock bajo se puede.
 - Un **Hidden product** se puede compartir: su texto es el que le daría el Catalog si estuviera visible, y su marca no cambia.
-- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el **Shown language** y sin VIP price.
+- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el mismo idioma que el Catalog ([catalog-language.md](catalog-language.md)) y sin VIP price.
 - Share y "Copy text" comprueban el precio y el Stock en ese momento, no cuando se abrió la página. Si el Product ya no se puede compartir, no se manda ni se copia nada y la línea con el motivo ocupa el lugar de las acciones. Si no se puede obtener el texto actual, tampoco se manda ni se copia nada, y la página lo dice. Nunca se usa un precio viejo.
 - Share manda la foto y el texto por la hoja de compartir del celular. Donde no se pueden compartir archivos, van "Save photo" y "Copy text" en su lugar. Es lo que pasa en la red de casa por http, porque el navegador solo comparte archivos en una dirección https; las dos acciones funcionan ahí.
 - Nada se copia solo. Cerrar la hoja de compartir sin mandar no es una falla y no muestra ningún error.
@@ -191,10 +215,12 @@ No se registra ningún dato de uso.
 - **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
 - **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
 - **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
-- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, reemplazadas o quitadas desde otro Business: 0.
-- **Fotos anteriores (criterio 6)**: tests en los dos drivers: 0 fotos reemplazadas, quitadas o de un Product eliminado que se puedan leer.
+- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, reemplazadas o quitadas desde otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección.
+- **Fotos servidas enteras (criterio 5)**: tests en las rutas: 100 % de los bytes de la foto y de la miniatura iguales a los guardados, también los de un Archived product.
+- **Fotos anteriores (criterio 6)**: tests en los dos drivers: 0 fotos reemplazadas, quitadas o de un Product eliminado que se puedan leer. En las rutas, el primer pedido a la dirección anterior de cualquiera de las dos imágenes ya responde 404.
 - **Borrado de verdad (criterio 6)**: tests de que `secure_delete` está activado en los motores `pysqlite`, en archivo y en memoria, y de que en un archivo `pysqlite` quedan 0 marcas de la foto anterior y de su miniatura después de reemplazar o quitar, y 0 de la foto después de eliminar el Product.
 - **Límite (criterio 7)**: tests con dos guardados a la vez a partir de 64 fotos: quedan exactamente 65.
+- **Rechazos al quitar (criterio 7)**: tests en la ruta de cada rechazo: 0 fotos cambiadas y 0 respuestas con un id, la versión o un dato guardado.
 - **Eliminar un Product**: eliminaciones frenadas o convertidas en archivado por tener una foto: 0.
 - **Cualquier imagen sirve (criterio 8)**: tests con imágenes grandes, chicas, muy altas, rotadas, transparentes y pesadas: 0 resultados fuera de un límite, medidos en bytes, y 0 errores sin atrapar o búsquedas sin fin con un archivo que no sirve.
 - **Aspecto de la foto achicada (criterio 8)**: a ojo, con imágenes reales y en un celular real, cuando exista el formulario: derecha, con fondo blanco donde era transparente y limpia al verla en un chat.
