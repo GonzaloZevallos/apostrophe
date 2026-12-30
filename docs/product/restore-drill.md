@@ -22,7 +22,7 @@ El formato de la Sealed copy y las reglas para sellarla se definen en [sealed-co
 
 ## Cómo corre
 
-1. **Trabaja.** Crea un directorio `apostrophe-drill-*` con permisos 0700, en el directorio temporal del sistema o en el que diga `TMPDIR`. Abre ahí la Sealed copy, hace las tres lecturas del informe, compara los conteos con los registrados y comprueba las fotos.
+1. **Trabaja.** Crea un directorio `apostrophe-drill-*` con permisos 0700, en el directorio temporal del sistema o en el que diga `TMPDIR`. Abre ahí la Sealed copy, hace las tres lecturas del informe, comprueba las fotos y compara los conteos con los registrados.
 2. **Borra.** Elimina ese directorio y comprueba que ya no esté. Solo cuenta como borrado cuando el sistema responde que no existe. También lo hace cuando la corrida se interrumpe.
 3. **Imprime.** Muestra el informe, si lo hay, y al final la línea de falla, si corresponde.
 

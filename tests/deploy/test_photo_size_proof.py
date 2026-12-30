@@ -23,6 +23,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.accounts.adapters.tables import BusinessRow
+from app.business_logo.domain.business_logo import MAX_LOGO_BYTES
 from app.db import make_engine
 from app.migrations.runner import upgrade_to_head
 from app.product_photo.adapters.sql_product_photos import SqlProductPhotos
@@ -40,7 +41,6 @@ from tests.product_photo.conftest import add_product, store
 from tests.product_photo.jpeg_segments import HUFFMAN, QUANT, frame, jpeg, scan_header
 
 BUSINESSES = 4
-LOGO_BYTES = 1_048_576
 
 
 def _incompressible(randomness: random.Random, width: int, height: int, size: int) -> bytes:
@@ -84,7 +84,7 @@ def _full_database(path: Path, randomness: random.Random) -> None:
         connection.execute("CREATE TABLE logo_filler (data BLOB)")
         connection.executemany(
             "INSERT INTO logo_filler VALUES (?)",
-            [(randomness.randbytes(LOGO_BYTES),) for _ in range(BUSINESSES)],
+            [(randomness.randbytes(MAX_LOGO_BYTES),) for _ in range(BUSINESSES)],
         )
         connection.commit()
 
