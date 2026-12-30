@@ -33,10 +33,9 @@ function aYearBefore(iso: string): string {
   return `${String(Number(year) - 1)}-${month}-${day}`
 }
 
-async function registerCustomer(page: Page, name: string, phone?: string): Promise<number> {
+async function registerCustomer(page: Page, name: string): Promise<number> {
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill(name)
-  if (phone !== undefined) await page.getByLabel('Phone', { exact: true }).fill(phone)
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   const id = await idAt(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
@@ -162,6 +161,14 @@ for (const viewport of VIEWPORTS) {
   })
 }
 
+async function registerWithPhone(page: Page, name: string, phone: string): Promise<number> {
+  await page.goto(CUSTOMER_NEW)
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Phone', { exact: true }).fill(phone)
+  await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
+  return idAt(page, CUSTOMER)
+}
+
 /** The y of the text baseline inside `element`: a zero-height inline-block sits on it, and is removed. */
 async function baselineOf(element: Locator): Promise<number> {
   return element.evaluate((node) => {
@@ -219,7 +226,7 @@ test('on a computer a debtor’s row puts the name on top, and the amount and Co
 
   const name = 'Maria de los Angeles Fernandez de la Vega y Santa Cruz Ortiz'
   expect(name).toHaveLength(60)
-  const debtor = await registerCustomer(page, name, '+5491155550001')
+  const debtor = await registerWithPhone(page, name, '+5491155550001')
   await seedSale(page, {
     customerId: debtor,
     lines: [{ product: 'Rosa', quantity: '1', specialPrice: '123456789' }],
