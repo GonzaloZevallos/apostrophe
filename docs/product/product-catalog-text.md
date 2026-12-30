@@ -35,12 +35,12 @@ Criterios de éxito:
 
 ### El texto
 
-- Es exactamente el bloque de ese Product, sin el Catalog header and footer.
-- No lleva los `**` que la app pone alrededor del nombre. La línea se arma sin ellos, no se quitan del texto terminado: un `*` o un `**` que tipeó el vendedor, en el nombre o en el Aroma, queda como se tipeó.
-- Sigue el Shown language del Business, la Unit del Product y el Money format, igual que el Catalog.
+- Es exactamente el bloque de ese Product, sin el Catalog header and footer. Si el Product tiene una Product description guardada, el texto termina con ella, igual que el bloque (product-description.md).
+- No lleva los `**` que la app pone alrededor del nombre. La línea se arma sin ellos, no se quitan del texto terminado: un `*` o un `**` que tipeó el vendedor, en el nombre o en el Aroma, o que esté en la Product description, queda como está escrito.
+- Usa el mismo idioma y la misma disposición que el Catalog ([Catalog language](catalog-language.md)), y sigue la Unit del Product y el Money format, igual que él.
 - Nunca lleva el VIP price.
 - Lleva la línea de Bulk price solo mientras Bulk price está activado.
-- En la Spanish layout usa las líneas propias de esa disposición: el Indica share al lado del nombre, en mayúsculas un nombre sin Indica share, los dos precios en una sola línea y sin Aroma. El encabezado del grupo queda afuera, porque nombra al grupo y no al Product. Todavía ningún Business puede recibir esa disposición (catalog.md).
+- En la Spanish layout usa las líneas propias de esa disposición: el Indica share al lado del nombre, en mayúsculas un nombre sin Indica share, los dos precios en una sola línea y sin Aroma ni Product description. El encabezado del grupo queda afuera, porque nombra al grupo y no al Product. La recibe un Business con Catalog language `spanish` (catalog-language.md).
 
 ### Restricciones
 
@@ -49,7 +49,7 @@ Criterios de éxito:
 
 ## Métricas
 
-- **Igual que el Catalog (criterio 1)**: 0 diferencias entre este texto y el bloque del mismo Product en el Catalog sin los marcadores de la app, con todos los atributos, sin ninguno, con Bulk price y sin él, y en cada idioma y disposición que admiten los textos del Catalog. La Spanish layout se prueba solo en la función pública de `text.py`.
+- **Igual que el Catalog (criterio 1)**: 0 diferencias entre este texto y el bloque del mismo Product en el Catalog sin los marcadores de la app, con todos los atributos, sin ninguno, con Product description y sin ella, con Bulk price y sin él, y en cada idioma y disposición que admiten los textos del Catalog. La Spanish layout se prueba en la función pública de `text.py` y, con `spanish` guardado, también por la ruta.
 - **Marcadores del vendedor (criterio 1)**: un nombre con `*` o `**` y un Aroma con `**` salen como se tipearon.
 - **Sin VIP price (criterio 1)**: el texto de un Product con VIP price no lo lleva.
 - **Al día (criterio 2)**: un cambio de precio y uno de Stock, hechos después de una primera respuesta, se ven en la siguiente.
@@ -60,4 +60,3 @@ Criterios de éxito:
 ## Fuera de alcance
 
 - Mostrar, compartir o copiar este texto en una pantalla, y la foto del Product: otras partes de GH-2303.
-- Aplicar la Catalog language guardada del Business: el texto del Catalog todavía no la usa (catalog-language.md, GH-2301).

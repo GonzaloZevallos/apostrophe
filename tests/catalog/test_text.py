@@ -237,8 +237,45 @@ def _block_in_the_catalog_without_the_apps_marks(one: CatalogEntry) -> str:
             entry("A", aroma="**sweet**", list_price=1000),
             "A\n• Aroma/flavor: **sweet**\n• Price: $1.000/g",
         ),
+        (
+            entry("A", list_price=1000, description="Grown indoors."),
+            "A\n• Price: $1.000/g\nGrown indoors.",
+        ),
+        (
+            entry(
+                "A",
+                emoji="\U0001f352",
+                indica_share=60,
+                aroma="x",
+                list_price=11000,
+                bulk_price=9000,
+                bulk_minimum="2.5",
+                description="Grown indoors.",
+            ),
+            "\U0001f352 A\n• 60% indica / 40% sativa\n• Aroma/flavor: x\n"
+            "• Price: $11.000/g\n• From 2,5 g: $9.000/g\nGrown indoors.",
+        ),
+        (
+            entry("A", list_price=1000, description="One\n\nTwo\n\n\nThree"),
+            "A\n• Price: $1.000/g\nOne\n\nTwo\n\n\nThree",
+        ),
+        (
+            entry("A", list_price=1000, description="**Limited** batch **"),
+            "A\n• Price: $1.000/g\n**Limited** batch **",
+        ),
     ],
-    ids=["every attribute", "none", "bulk price", "one mark", "typed bold", "aroma with marks"],
+    ids=[
+        "every attribute",
+        "none",
+        "bulk price",
+        "one mark",
+        "typed bold",
+        "aroma with marks",
+        "description alone",
+        "description after every attribute",
+        "description with blank lines",
+        "description with typed marks",
+    ],
 )
 def test_one_entry_is_its_catalog_block_without_the_apps_marks(
     one: CatalogEntry, expected: str

@@ -224,12 +224,12 @@ _Avoid_: grams sold, total sold
 ## Telegram
 
 **Catalog**:
-El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
+El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, y, como lo último de su bloque, su Product description cuando hay una, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
 _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
 **Pinned catalog**:
-El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; sus líneas fijas siguen el Shown language del Business.
+El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog, también por un cambio de Catalog language, y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; con Catalog language `spanish` muestra solo esas dos partes, o la línea en inglés si las dos están en blanco. El idioma de sus líneas fijas se define en docs/product/catalog-language.md.
 _Avoid_: post, broadcast
 _In the app_: Pinned message
 
@@ -271,7 +271,7 @@ Una Stock entry que registra la diferencia entre un conteo físico y el Stock qu
 _Avoid_: correction, recount, shrinkage, write-off
 
 **Catalog attributes**:
-Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share y su Aroma. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product. _In the app_: In the catalog.
+Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que todavía no se puede editar en ningún lado. _In the app_: In the catalog.
 _Avoid_: catalog settings, metadata, tags
 
 **Indica share**:
@@ -798,11 +798,11 @@ Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de 
 _Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide
 
 **Spanish layout**:
-La segunda disposición del texto del Catalog, en español: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre, pero todavía ningún Business puede recibirla, y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
+La segunda disposición del texto del Catalog, en español, que recibe un Business con Catalog language `spanish`: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
 _Avoid_: translation, es locale, Spanish version, template, Stored language
 
 **Catalog language**:
-El idioma en que la app va a escribir el Catalog de un Business para sus Customers, `english` o `spanish`: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business arranca con `english`; por ahora se guarda solo por la API, junto con el Catalog header and footer, y sale como `catalog_language` en cada respuesta que trae el Catalog y en el Business export, pero ninguna pantalla lo ofrece y el texto del Catalog no lo usa (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma de las líneas fijas; _In the app_: todavía no tiene palabra propia.
+El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
 _Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
 
 **Product photo**:
@@ -810,7 +810,7 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes y no reemplaza al Aroma; se nombra siempre con las dos palabras. Por ahora solo se guarda y sale en el Business export: ninguna ruta ni pantalla la acepta, ninguna lectura la devuelve y el Catalog no la muestra (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta y ninguna lectura la devuelve como campo, aunque sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
 _Avoid_: Aroma, Note, detail, "description" a secas
 
 **Sliding row**:

@@ -9,7 +9,6 @@ import { baselineArgs, counted, FIXTURE } from './baselineArgs.ts'
 import { COMMON_TEXT } from './common.ts'
 import type * as Self from './customers.ts'
 import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
-import { SHELL_TEXT } from './shell.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 /** The keyed texts live in `locales/en/customers.json`; `CUSTOMERS_TEXT` moves there with #351. */
@@ -40,7 +39,6 @@ export const CUSTOMERS_TEXT = {
   paidWith: (method: string | number) => `Paid · ${method}`,
   leftOwing: 'Left owing',
   deletePaymentOf: (amount: string | number, method: string | number, paid_on: string | number) => `Delete the payment of ${amount} (${method}) from ${paid_on}?`,
-  saleTitle: SHELL_TEXT.sale,
   nothingToPay: 'Nothing to pay',
   accountHeading: 'Account · running balance',
   paymentTitle: (method: string | number) => `Payment · ${method}`,
@@ -152,7 +150,6 @@ export function phoneLengthsText(lengths: readonly number[]): string {
  * (`SAMPLES`' worst cases), so `copy/copyLimits.test.ts` measures them. */
 export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'notice', text: CUSTOMERS_TEXT.debtorsUnavailable },
-  { kind: 'help', text: CUSTOMERS_TEXT.saleTitle },
   { kind: 'help', text: CUSTOMERS_TEXT.nothingToPay },
   { kind: 'help', text: CUSTOMERS_TEXT.namePlaceholder },
   { kind: 'help', text: CUSTOMERS_TEXT.accountHeading },
