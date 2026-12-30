@@ -103,6 +103,7 @@
   "catalog.emoji_invalid": "refusals:generic",
   "catalog.indica_share_invalid": "refusals:generic",
   "catalog.aroma_too_long": "refusals:generic",
+  "catalog.description_too_long": "refusals:generic",
   "catalog.header_too_long": "refusals:generic",
   "catalog.footer_too_long": "refusals:generic",
   "catalog.variety_not_found": "refusals:goneNotice",

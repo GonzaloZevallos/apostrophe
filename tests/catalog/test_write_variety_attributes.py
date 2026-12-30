@@ -1,5 +1,5 @@
 """`write_variety_attributes` over the real SQL adapters: what it does with each choice for
-the Product description, which no route can make yet."""
+the Product description."""
 
 import pytest
 from fastapi.testclient import TestClient
