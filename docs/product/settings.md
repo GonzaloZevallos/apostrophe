@@ -42,9 +42,14 @@
 - Antes: después de Cancel o de volver, el foco no volvía al campo, así que tipear de nuevo costaba un toque más y un lector de pantalla perdía el lugar.
 - La vuelta del foco sirve sobre todo a quien usa teclado o lector de pantalla, pero sirve a todos. Que el teclado del teléfono vuelva a aparecer lo decide el teléfono: solo se garantiza dónde cae el foco.
 
+**Cuando** mis Customers leen un idioma distinto del que uso yo en la app, **quiero** elegir, donde escribo el mensaje del Catalog, el idioma en que la app escribe el Catalog, **para poder** mandar y mantener fijado un Catalog que puedan leer sin reescribirlo ni traducirlo yo.
+
+- Es el paso que le faltaba al primer job de [Catalog language](catalog-language.md): hacer la elección en pantalla (GH-2318, parte 1). Lo sirve la elección "Catalog language" del grupo Catalog message.
+- Antes: ninguna pantalla ofrecía la elección, que se guardaba solo por la API. Supuesto que nadie observó: quien vendía reescribía el Catalog a mano fuera de la app o lo mandaba mezclado.
+
 # Settings
 
-**Settings** es el único lugar que reúne cada configuración de todo el **Business**. Cada configuración vive en su propia pantalla, y sus filas, sus atajos y sus direcciones salen de un solo registro tipado, `web/src/screens/settings/settingsRows.ts`. Ninguna pantalla declara una etiqueta, una segunda línea, un ícono ni una dirección propia (ADR [20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search](../adr/20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search.md)). Desde dónde se llega a Settings y el marco de cada pantalla se definen en navigation.md. Lo que hace cada grupo se define en el archivo de su capacidad: pricing-settings.md, payment-methods.md, catalog.md, accounts.md, theme-choice.md, money.md y stored-language.md.
+**Settings** es el único lugar que reúne cada configuración de todo el **Business**. Cada configuración vive en su propia pantalla, y sus filas, sus atajos y sus direcciones salen de un solo registro tipado, `web/src/screens/settings/settingsRows.ts`. Ninguna pantalla declara una etiqueta, una segunda línea, un ícono ni una dirección propia (ADR [20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search](../adr/20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search.md)). Desde dónde se llega a Settings y el marco de cada pantalla se definen en navigation.md. Lo que hace cada grupo se define en el archivo de su capacidad: pricing-settings.md, payment-methods.md, catalog.md, catalog-language.md, accounts.md, theme-choice.md, money.md y stored-language.md.
 
 `Settings.tsx` elige la vista según `useViewport()`: en una computadora (900 px o más) muestra `SettingsComputer`, la lista de siempre movida tal cual, con los mismos `GROUPS`, `data-menu`, `ajustes__*` y texto, sin ningún cambio (**Phone first**). En el celular muestra `SettingsHome`, la pantalla de inicio que define esta capacidad.
 
@@ -84,6 +89,12 @@
 2. **Nada nuevo a la vista.** La vuelta del foco no reabre la búsqueda y no agrega ningún anillo ni resaltado más allá del estilo de foco normal del campo; el título que recibe el foco no dibuja ningún contorno.
 3. **Nada más cambia.** No se agrega ninguna dirección, redirección ni ruta del front, y no se amplía ninguna lista de infractores ni de inalcanzables, tolerancia ni control. Una celda que falle vuelve al dueño.
 4. **Los dos estados, medidos.** El estado de varias coincidencias tiene Design captures en claro y en oscuro a 320, 375 y 430 px, y el Mobile check recorre limpios los dos estados: varias coincidencias con su conteo y 'Nothing found'.
+
+### Criterios de éxito de la elección del Catalog language (GH-2318, parte 1)
+
+1. **Una elección y un guardado.** Desde el celular, una elección y un "Save the message" fijan el idioma. El Catalog que quien vende después ve, copia, comparte, prueba, publica o tiene fijado lleva el texto de la app en ese idioma, sin volver a tipear nada de lo que escribe la app. Un header o un footer en otro idioma se edita en el mismo formulario y va en el mismo guardado.
+2. **Nada se pierde ni se inventa.** Al volver a abrir Catalog message se ve la elección guardada, y se puede volver atrás. Salir con un cambio sin guardar pregunta antes, y un guardado rechazado o sin conexión conserva la elección y los dos textos. La pantalla nunca muestra como guardado un idioma que no leyó.
+3. **Nada más cambia.** La app sigue en inglés, nunca reescribe el header ni el footer, quien nunca elige ve `English` seleccionado y conserva el mismo Catalog, y el paso del Catalog del Onboarding se ve y guarda como antes.
 
 ## Un solo registro
 
@@ -255,6 +266,21 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Cada fila y cada atajo es un `InAppLink` a la dirección de su fila, con el estado `{enteredFrom: 'settings'}`.
 - Cada fila y cada atajo mide al menos 44 px y tiene un estado `:active`.
 
+### Grupo Catalog message: Catalog language (GH-2318, parte 1)
+
+El grupo Catalog message (`CatalogMessageGroup.tsx`, que dibuja `CatalogMessageForm.tsx`) edita el **Catalog header and footer** y, arriba de los dos campos, el **Catalog language**: el idioma en que la app escribe el Catalog para los Customers. Qué texto da cada valor y qué pasa con el Pinned catalog se define en [Catalog language](catalog-language.md).
+
+- **La elección.** Se llama "Catalog language", que es también el nombre accesible del grupo, y ofrece "English" y "Spanish". Muestra seleccionado el valor guardado; un Business que nunca eligió ve "English", porque es el valor que devuelve la API. No tiene línea de ayuda.
+- **Nunca se supone.** Ninguna opción se muestra hasta leer el valor guardado. Si la lectura falla, se ve el error o el aviso sin conexión de siempre, sin la elección.
+- **Un solo guardado.** "Save the message" guarda el header, el footer y el idioma juntos, en una sola solicitud, con el aviso "Catalog saved" de siempre. Lo que cuenta como guardado desde entonces es lo que respondió ese guardado. Un guardado rechazado o sin conexión conserva la elección y los dos textos.
+- **Cambios sin guardar.** Salir después de cambiar solo el idioma hace la misma pregunta que el formulario ya hacía por los textos. Volver a la opción guardada, con los textos sin cambios, deja salir sin preguntar.
+- **Avisos.** Cambiar la elección borra el aviso o el error anterior.
+- **Solo lo que escribe la app.** El header, el footer, los nombres de los Products y todo lo que tipeó quien vende quedan como están. La elección no cambia el idioma de la app, y el español no aparece en la elección de idioma de la app.
+- **En el Onboarding.** El paso del Catalog usa el mismo formulario, pero no muestra la elección ni manda el idioma, así que el guardado se conserva.
+- Las dos opciones son un **Fixed set** propio (`CATALOG_LANGUAGES`), separado de `LANGUAGES`. Cada una mide al menos `--alto-tocable` de alto, y el control y su estado presionado se distinguen del fondo en claro y en oscuro.
+
+![Settings → Catalog message en el celular](../assets/screens/ConfiguracionMensaje.webp)
+
 ### Grupo Payments and expenses: conteos (GH-1069)
 
 El grupo Payments and expenses (`PaymentsGroup.tsx`, dibujo `ConfiguracionCobros.dc.html`) tiene dos filas, "Payment methods" y "Expense categories". Cada una muestra un conteo a su derecha, antes del chevron, como en el dibujo ("3", "5"):
@@ -340,6 +366,8 @@ El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `Configura
 
 De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda tiene Design capture en las filas `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` (#1044). Esas filas comparan contra el dibujo en reposo (`Configuracion`, `ConfiguracionOscuro`), como fijó el pedido, así que su estructura difiere por construcción; se juzgan a ojo contra `ConfiguracionBuscar` y `ConfiguracionBuscarOscuro`, que son la mejor referencia del estado de búsqueda.
 
+La elección del Catalog language en Catalog message no tiene dibujo propio: el dueño decidió que va en la pantalla que ya existe (GH-2318).
+
 ## Métricas
 
 - Toques desde la pantalla de inicio de Settings hasta la pantalla de cualquier fila: 1, para cada fila del registro, según el recorrido de vitest con la tabla de rutas real (`SettingsHome.test.tsx`, con las dos filas condicionales visibles).
@@ -372,3 +400,8 @@ De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unver
 - Infracciones del Mobile check en los estados `settings/search-matches` y `ConfiguracionBusquedaNada`: 0, sin ampliar ninguna lista de infractores ni de inalcanzables, tolerancia ni control (#1044).
 - Conteo de la palabra de captura con las filas condicionales apagadas y encendidas: el mismo, mayor que 1 y de dos grupos o más; texto sin coincidencia: 0 resultados, según `registry.test.ts` (#1044).
 - Design captures adjuntas de las dos filas nuevas: 6 de 6 (2 temas × 3 anchos) (#1044).
+- Elecciones y guardados para fijar el Catalog language desde Catalog message: 1 elección y 1 "Save the message", sin tocar los textos; al volver a abrir se ve la elección guardada, en los dos sentidos, según `catalog.spec.ts` (GH-2318, parte 1).
+- Catalog languages mostrados sin haberlos leído, durante una lectura pendiente o fallida: 0, según `CatalogMessageGroup.test.tsx` (GH-2318, parte 1).
+- Cambios solo de idioma que se pierden al salir sin preguntar, o después de un guardado rechazado o sin conexión: 0, según `CatalogMessageGroup.test.tsx` (GH-2318, parte 1).
+- Guardados del paso del Catalog del Onboarding que mandan `catalog_language`: 0, según `Steps.test.tsx` (GH-2318, parte 1).
+- Opción de Catalog language presionada con el mismo fondo que su control, en el celular, en claro y en oscuro: 0, según `pressed.spec.ts` (GH-2318, parte 1).
