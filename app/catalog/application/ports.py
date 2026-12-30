@@ -7,9 +7,10 @@ one, the only place in the catalog allowed to import `app.products`, `app.stock`
 from __future__ import annotations
 
 from datetime import date
+from enum import Enum, auto
 from typing import Literal, Protocol, overload
 
-from app.catalog.domain.attributes import CatalogAttributes
+from app.catalog.domain.attributes import CatalogAttributes, ProductDescription
 from app.catalog.domain.header_footer import CatalogHeaderFooter, CatalogLanguageChoice
 from app.catalog.domain.product import ArchivedCatalogProduct, CatalogProduct, StockStatus
 from app.catalog.domain.text import LayoutWords
@@ -21,6 +22,12 @@ from app.shared.pricing_settings import PricingSettings
 CatalogTextLanguage = Language | Literal[CatalogLanguageChoice.SPANISH]
 """What a catalog text is written in: Spanish, with its own layout, or the language the lines
 of the English layout are written in."""
+
+
+class Keep(Enum):
+    """The choice that leaves a stored value as it is."""
+
+    KEEP = auto()
 
 
 class CatalogVarieties(Protocol):
@@ -55,7 +62,16 @@ class CatalogAttributesRepository(Protocol):
         here reads as `CatalogAttributes.default()`."""
         ...
 
-    def put(self, variety_id: int, attributes: CatalogAttributes) -> None: ...
+    def put(
+        self,
+        variety_id: int,
+        attributes: CatalogAttributes,
+        description: ProductDescription | None | Keep,
+    ) -> None:
+        """Writes `attributes`, all but their description, which is the `description`
+        argument: `Keep.KEEP` leaves the stored one (none on a new row), `None` clears it
+        and a `ProductDescription` sets it."""
+        ...
 
 
 class CatalogHeaderFooterRepository(Protocol):
