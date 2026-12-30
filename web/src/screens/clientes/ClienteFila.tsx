@@ -63,7 +63,7 @@ export default function ClienteFila({ id, name, phoneDisplay = null, vip = false
 
   if (standing === 'owes') {
     return (
-      <div className="lista-clientes__item">
+      <div className="lista-clientes__item lista-clientes__item--debe">
         <PaneRowLink
           to={pathTo(CUSTOMER, { id })}
           replace={computer}
