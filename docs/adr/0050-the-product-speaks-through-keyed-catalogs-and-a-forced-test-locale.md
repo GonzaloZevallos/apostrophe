@@ -208,3 +208,11 @@ files that hold the checks do change, because the keyed check lives in them:
   through a numeric `count`.
 - The exceptions file, the refusal walk and the codemod refuse a `rows` mapping; the codemod
   refuses `trim` too.
+
+## Enmienda (2026-12-30): el idioma del Catalog es la Catalog language (GH-2369)
+
+- **De dónde sale.** El idioma del Catalog sale de `catalog_header_footer.catalog_language`,
+  nunca del Stored language del Business. Con `spanish` sale la disposición en español.
+- **Forced language.** Reemplaza solo a `english`. El texto en `spanish` no cambia.
+- **Dónde se aplica.** Dentro del Catalog, la Forced language se aplica solo en el adaptador de
+  `CatalogLanguage`.

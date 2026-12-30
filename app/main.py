@@ -27,12 +27,12 @@ from app.accounts.domain.session_token import SessionSigner
 from app.browser_protection import ProtectedFastAPI
 from app.catalog.adapters.babel_defaults import BabelHeaderFooterDefaults
 from app.catalog.adapters.babel_words import BabelCatalogWords
-from app.catalog.adapters.business_language import SqlCatalogLanguage
 from app.catalog.adapters.leaving import SqlCatalogLeaving
 from app.catalog.adapters.onboarding_facts import SqlCatalogFacts
 from app.catalog.adapters.opening import CatalogHeaderFooterOpening
 from app.catalog.adapters.router import product_text_router
 from app.catalog.adapters.router import router as catalog_router
+from app.catalog.adapters.sql_catalog_language import SqlCatalogLanguage
 from app.clock import Clock, system_clock
 from app.customer_types.adapters.router import build_router as build_customer_types_router
 from app.customers.adapters.customers_in_type import SqlCustomersInType
@@ -374,7 +374,8 @@ def create_app(
     # The catalog's fixed lines, built once over the copy module (docs/adr/0050).
     app.state.catalog_words = BabelCatalogWords(copy_catalog)
     # What the catalog text is written in: `SqlCatalogLanguage` reads the stored Catalog
-    # language first, per call, then the app language, with the forced one read once here.
+    # language, per call, never the app language; the forced one, read once here, replaces
+    # only its English.
     app.state.catalog_language = partial(SqlCatalogLanguage, forced=settings.forced_language)
     # Deleting a variety removes what stock, the catalog and the Product photo keep of it
     # (docs/adr/0006).
@@ -471,6 +472,7 @@ def create_app(
     # Not `upkeep_gated`, on purpose: the request wires `Depends(schedule_upkeep)` here, but
     # then `en -> en` would still sync. Only a changed language can owe the pin an edit, so
     # the router schedules upkeep itself when it did (ADR-0014, as pricing settings does).
+    # The app language never alters the catalog text: that call retries a pin edit that failed.
     app.include_router(language_router, dependencies=gated)
     app.include_router(products_router, dependencies=money_upkeep_gated)
     app.include_router(customers_router, dependencies=money_gated)

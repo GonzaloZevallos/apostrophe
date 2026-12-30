@@ -14,6 +14,8 @@ Quien habla es quien vende; el **Operator** corre por su cuenta la actualizació
 
 **Cuando** reemplazo o quito la foto de un Product, o elimino el Product, **quiero** que la foto anterior desaparezca de verdad y que a la actual se llegue solo desde mi Business, **para** confiarle mis fotos a la app desde el primer día en que pueda agregar una.
 
+**Cuando** compruebo si una **Sealed copy** puede traer de vuelta los Businesses, yo, el Operator, **quiero** que el **Restore drill** falle si le falta una foto o tiene una dañada, y la prueba, antes de que alguien pueda agregar una, de que la copia sigue entrando con cada Business en su límite de fotos, **para** no confiar nunca en una copia que perdió las fotos de quien vende y para que las fotos nunca frenen las copias.
+
 # Product photo
 
 La única foto de un **Product**. Se agrega, se reemplaza, se quita y se comparte desde la página del Product, y se ve en miniatura en la lista de Products. No es el **Business logo** ni uno de los **Catalog attributes**. El resto de la página y de la lista se define en [varieties.md](varieties.md).
@@ -42,7 +44,8 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 - Lo que no es un JPEG legible, los bytes que la reescritura cambiaría al armar la foto directamente y una miniatura que no es cuadrada se rechazan con `product_photo.not_an_image`; pasar un límite, con `product_photo.too_big`. Su `checksum` se calcula siempre a partir de sus propios bytes: el SHA-256, en hexadecimal y minúsculas, de la miniatura seguida de la foto.
 - El máximo de 65 fotos por Business ya se aplica al guardar. El de 460.800 bytes para el cuerpo del pedido está solo declarado: todavía nada lo aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, de donde los lee la pieza que achica la imagen.
 - Los textos de los dos rechazos ya existen en el **Copy module**, pero todavía ninguna pantalla los muestra: "This file does not work as a photo. Choose another one." (`photoUnreadable`) y "The limit is 65 photos. Remove another product's photo to add one." (`photoLimit`, que recibe el 65 como `count`).
-- Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses. El presupuesto todavía no está probado: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md).
+- Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md). Un test comprueba con el código real que la copia diaria entra en su límite con ese presupuesto completo; cuánto pesa y qué no cubre la prueba está en [daily-copy.md](daily-copy.md).
+- El Restore drill ya comprueba las fotos de una copia: una que falta o está dañada la hace fallar ([restore-drill.md](restore-drill.md)).
 
 ## La foto
 
@@ -151,7 +154,7 @@ No hay una vista ampliada.
 
 - Hace falta un **Current price** hoy y Stock mayor que cero. Con Stock bajo se puede.
 - Un **Hidden product** se puede compartir: su texto es el que le daría el Catalog si estuviera visible, y su marca no cambia.
-- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el **Shown language** y sin VIP price.
+- El texto es solo el bloque de ese Product en el **Catalog** ([catalog.md](catalog.md)): sin **Catalog header and footer**, sin `**`, en el mismo idioma que el Catalog ([catalog-language.md](catalog-language.md)) y sin VIP price.
 - Share y "Copy text" comprueban el precio y el Stock en ese momento, no cuando se abrió la página. Si el Product ya no se puede compartir, no se manda ni se copia nada y la línea con el motivo ocupa el lugar de las acciones. Si no se puede obtener el texto actual, tampoco se manda ni se copia nada, y la página lo dice. Nunca se usa un precio viejo.
 - Share manda la foto y el texto por la hoja de compartir del celular. Donde no se pueden compartir archivos, van "Save photo" y "Copy text" en su lugar. Es lo que pasa en la red de casa por http, porque el navegador solo comparte archivos en una dirección https; las dos acciones funcionan ahí.
 - Nada se copia solo. Cerrar la hoja de compartir sin mandar no es una falla y no muestra ningún error.
@@ -188,7 +191,8 @@ Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
 - **Export y removal**: el Business export lleva la foto y su miniatura en base64 (`photo_base64` y `thumbnail_base64`), iguales byte por byte a lo guardado, y cada una nombra a su Product. La Business removal las borra; las fotos de otro Business quedan como estaban y nada de ellas aparece en el archivo.
 - **Borrado de verdad**: en los motores estándar de la instalación (`pysqlite`), el espacio que libera cualquier borrado, no solo el de una foto, se sobrescribe en el archivo de la base (`secure_delete`). Por eso, después de reemplazar o quitar una foto, o de eliminar su Product, los bytes de la foto anterior y de su miniatura ya no están en ese archivo. No alcanza a las copias hechas antes, como una **Sealed copy** o un Business export, y en libSQL no está verificado: ahí la foto anterior tampoco se puede leer desde la app, pero no se comprueba que sus bytes se hayan borrado.
 - **Volver a una versión anterior**: mientras haya una foto guardada, sacar la tabla se rechaza, no cambia nada y el mensaje, que solo ve el Operator, no muestra ningún dato guardado. Si el que rechaza es un paso más viejo, la tabla y la versión también quedan como estaban.
-- La copia diaria incluye las fotos y el **Restore drill** lo comprueba. Las dos cosas tienen que pasar con cuatro Businesses en su límite, que es la cantidad supuesta para el próximo año.
+- La copia diaria incluye las fotos y el **Restore drill** comprueba que no falte ninguna y que cada una coincida con su checksum. Las dos cosas pasan con cuatro Businesses en su límite, que es la cantidad supuesta para el próximo año.
+- Una foto dañada en la base viva no frena la copia diaria: la copia se hace igual, y es el Restore drill el que no pasa sobre ella. No hay ninguna herramienta para repararla ni para saber cuál es; qué hace el Operator está en [restore-drill.md](restore-drill.md).
 - La copia va primero: si no entran, baja el peso máximo de cada foto a 250 KB; el límite de 65 fotos por Business no baja, y nunca se deja que la copia falle.
 
 ## Lo que no hace

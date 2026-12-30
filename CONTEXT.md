@@ -380,7 +380,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera, cada tabla tiene la cantidad de filas registrada en la copia y cada Product photo coincide con su checksum; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -497,7 +497,7 @@ Un idioma al que se puede configurar un Business: todo idioma con textos complet
 _Avoid_: supported language, available locale
 
 **Shown language**:
-El idioma en que se muestran los textos de un Business: su Stored language, salvo que la Forced language lo reemplace. Hasta #317 todo Business está en inglés. En la app: no tiene palabra propia.
+El idioma en que se muestran las pantallas de la app a un Business: su Stored language, salvo que la Forced language lo reemplace. No decide el texto del Catalog, que sigue al Catalog language. Hasta #317 todo Business está en inglés; en la app no tiene palabra propia.
 _Avoid_: display locale, UI language
 
 **Test locale**:
@@ -505,7 +505,7 @@ _Avoid_: display locale, UI language
 _Avoid_: pseudo-language, fake language
 
 **Forced language**:
-El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language y al Pre-sign-in language, nunca a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
+El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language, al Pre-sign-in language y al texto del Catalog solo cuando el Catalog language es `english`; nunca al de `spanish`, a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
 _Avoid_: override mode, debug language
 
 **Pre-sign-in language**:
@@ -802,7 +802,7 @@ La segunda disposición del texto del Catalog, en español, que recibe un Busine
 _Avoid_: translation, es locale, Spanish version, template, Stored language
 
 **Catalog language**:
-El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
+El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: la única elección del Business que lo decide, nunca su Stored language, y que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
 _Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
 
 **Product photo**:
