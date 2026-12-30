@@ -4,15 +4,15 @@
   "screens": [
     { "screen": "Entrar", "route": "/login", "path": "/login", "signed_out": true,
       "steps": [
-        { "fill": { "label": "Email address", "value": "{email}" } },
-        { "fill": { "label": "Password", "value": "equivocada123" } },
-        { "click": "Sign in" }
+        { "fill": { "label": "auth:emailAddress", "value": "{email}" } },
+        { "fill": { "label": "auth:password", "value": "equivocada123" } },
+        { "click": "auth:signIn" }
       ] },
     { "screen": "EntrarOscuro", "design": "EntrarOscuro", "route": "/login", "path": "/login", "signed_out": true, "tema": "oscuro",
       "steps": [
-        { "fill": { "label": "Email address", "value": "{email}" } },
-        { "fill": { "label": "Password", "value": "equivocada123" } },
-        { "click": "Sign in" }
+        { "fill": { "label": "auth:emailAddress", "value": "{email}" } },
+        { "fill": { "label": "auth:password", "value": "equivocada123" } },
+        { "click": "auth:signIn" }
       ] },
     { "screen": "NegocioNuevo", "route": "/invitation/{new_business_token}", "path": "/invitation/{new_business_token}", "signed_out": true },
     { "screen": "Invitacion", "route": "/invitation/{join_token}", "path": "/invitation/{join_token}", "signed_out": true },
