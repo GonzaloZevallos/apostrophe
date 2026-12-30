@@ -34,8 +34,8 @@ reference. This part adds the front module graph (dependency-cruiser) and the st
    holding one bare JSON string (the regex) and a newline. `<slug>` is the pattern without a leading
    `^src/`, each run of characters outside `[A-Za-z0-9_]` turned into one `-`, with no `-` at either end
    (`entry_name` in `scripts/docs/front.py`). The generator validates the entries before depcruise reads
-   them. The array `front-exclude.json` is still read until its entries are moved; until then, whoever
-   wires a module removes its file and its array line if both exist.*
+   them. The array `front-exclude.json` is gone: the directory is the only source, and whoever wires a
+   module deletes its file.*
 5. **Attribution.** Redocly's sidebar draws an "API docs by Redocly" anchor, unconditionally; no theme
    option removes it. The generator removes only the `href` attribute of that one anchor and leaves every
    other byte alone. Any other external `src` or `href` fails the run. Redocly is run with
