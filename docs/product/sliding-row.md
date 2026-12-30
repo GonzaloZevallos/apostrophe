@@ -53,7 +53,7 @@ Recibe:
 
 Exporta:
 
-- `SLIDING_ROW_ACTION_CLASS`: el nombre de la clase que lleva cada acción, `sliding-row__action`;
+- `SLIDING_ROW_ACTION_CLASS`: el nombre de la clase que lleva cada acción, `sliding-row__action`. `ClienteFila` escribe esa clase como texto literal en lugar de importar la constante, porque el control que revisa las clases de los botones lee solo literales; sus tests de pantalla la comparan con la constante;
 - `LIST_ROW_ATTRIBUTE`: el atributo marcador, `data-list-row`, que la fila lleva siempre y que también se puede poner en filas de una lista que no se deslizan. Una fila que lo lleva es una fila marcada: con una fila abierta, tocarla solo cierra la abierta.
 
 No importa nada de `screens/`, `api/` ni `copy/`.
