@@ -123,3 +123,11 @@ speaks of its shape. The single author stands.
   decides who receives them: since GH-2368 (2026-12-29), `SqlCatalogLanguage` answers Spanish
   from the stored Catalog language, ahead of the Forced and Stored languages, and otherwise an
   app language as before.
+
+## Amendment (2026-12-29): the Product description is one more seller text (GH-2342)
+
+**Adds** to the Decision's list of seller texts; nothing above changes.
+
+- **Its `**` markers pass through**, like those of the header, footer, aroma and name.
+- **It closes the Product's block** in the English layout.
+- **The Spanish layout does not show it.**

@@ -627,6 +627,17 @@
             ],
             "title": "Aroma"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "emoji": {
             "anyOf": [
               {
@@ -668,7 +679,8 @@
           "shown",
           "emoji",
           "indica_share",
-          "aroma"
+          "aroma",
+          "description"
         ],
         "title": "ArchivedCatalogProductOut",
         "type": "object"
@@ -1043,6 +1055,17 @@
             ],
             "title": "Aroma"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "emoji": {
             "anyOf": [
               {
@@ -1095,6 +1118,7 @@
           "emoji",
           "indica_share",
           "aroma",
+          "description",
           "shown",
           "state"
         ],
