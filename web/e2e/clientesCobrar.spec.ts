@@ -200,6 +200,22 @@ async function squeezedLines(element: Locator): Promise<number> {
   })
 }
 
+/** Whether the text of `element` is cut: a box from it up to `<body>` hides its overflow and is smaller than the text. */
+async function isCut(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const text = range.getBoundingClientRect()
+    for (let box: Element | null = node; box !== null && box !== document.body; box = box.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(box)
+      if (overflowX === 'visible' && overflowY === 'visible') continue
+      const { left, right, top, bottom } = box.getBoundingClientRect()
+      if (text.left < left - 0.5 || text.right > right + 0.5 || text.top < top - 0.5 || text.bottom > bottom + 0.5) return true
+    }
+    return false
+  })
+}
+
 /** The box of the rendered text, not of its element: text that overflows its box shows here. */
 async function textBox(element: Locator) {
   return element.evaluate((node) => {
@@ -272,6 +288,10 @@ test('on a computer a debtor’s row puts the name on top, and the amount and Co
     expect(await squeezedLines(amount), `${width}: amount lines`).toBe(1)
     // The date may wrap, and squeezed it does: the count above can see a second line.
     expect(await squeezedLines(since), `${width}: date lines`).toBeGreaterThan(1)
+    expect(await isCut(amount), `${width}: amount clipped`).toBe(false)
+    expect(await isCut(since), `${width}: date clipped`).toBe(false)
+    // The long name is truncated, so the check above can see a cut.
+    expect(await isCut(nameText), `${width}: name clipped`).toBe(true)
     expect(await nameText.evaluate((node) => getComputedStyle(node).textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth), `${width}: name cut`).toBe(true)
     expect(button.bottom - button.top, `${width}: touch target`).toBeGreaterThanOrEqual(44)
 
