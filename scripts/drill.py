@@ -12,6 +12,7 @@ no verdict and an exit status of 128 plus the signal.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import signal
@@ -208,6 +209,25 @@ def latest_change(db_path: Path) -> datetime | None:
         connection.close()
 
 
+def photos_match(db_path: Path) -> bool:
+    """Whether every Product photo's `checksum` is the SHA-256 of its thumbnail bytes
+    followed by its photo bytes. A copy made before the table existed has none to check."""
+    connection = sqlite3.connect(db_path)
+    try:
+        table = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'product_photo'"
+        if connection.execute(table).fetchone() is None:
+            return True
+        rows = connection.execute("SELECT thumbnail, photo, checksum FROM product_photo")
+        for thumbnail, photo, checksum in rows:
+            digest = hashlib.sha256(thumbnail)
+            digest.update(photo)
+            if digest.hexdigest() != checksum:
+                return False
+        return True
+    finally:
+        connection.close()
+
+
 def compare_counts(a: dict[str, int], b: dict[str, int]) -> list[str]:
     """The tables whose recorded and counted row counts differ, named only — never a
     count or a row (CODING_STANDARDS section 9's principle, applied to backups too)."""
@@ -365,11 +385,11 @@ def _check(
     """Opens `sealed` into `directory` and reports on its database. Prints nothing."""
     try:
         copy, recorded = open_sealed(sealed, identity_file, directory)
-        report = DrillReport(
-            integrity=_reading(integrity, copy),
-            row_counts=_reading(row_counts, copy),
-            latest_change=_reading(latest_change, copy),
-        )
+        # `integrity` goes first: it takes the file's size before SQLite has opened it.
+        soundness = _reading(integrity, copy)
+        counts = _reading(row_counts, copy)
+        photos = _reading(photos_match, copy)
+        report = DrillReport(soundness, counts, latest_change=_reading(latest_change, copy))
         text = _report_text(report, clock())
     except SealedCopyUnreadable:
         return _Outcome(None, CANNOT_OPEN_LINE)
@@ -381,8 +401,10 @@ def _check(
         return _Outcome(None, COULD_NOT_RUN_LINE)
     counted = report.row_counts
     differing = [] if isinstance(counted, Unread) else compare_counts(recorded, counted)
+    if photos is False and not isinstance(counted, Unread):
+        differing = sorted({*differing, "product_photo"})
     unread = isinstance(counted, Unread) or isinstance(report.latest_change, Unread)
-    passed = report.integrity == "ok" and not unread and not differing
+    passed = report.integrity == "ok" and photos is True and not unread and not differing
     return _Outcome(text, None if passed else check_failed_line(differing))
 
 

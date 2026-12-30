@@ -19,6 +19,7 @@ import tarfile
 import tempfile
 import time
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType
@@ -53,6 +54,7 @@ from scripts.drill import (
 )
 from tests.conftest import MovableClock
 from tests.deploy.age_keys import Key, _key, _sealed
+from tests.product_photo.conftest import add_product, picture, store
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1440,3 +1442,84 @@ def test_an_interruption_that_cannot_be_said_keeps_its_status(
     run = _patched(interrupted, _sale_copy(tmp_path, key), key, temporary_root, redirect=redirect)
 
     assert (run.returncode, run.stdout) == (143, "")
+
+
+# --- Product photos -------------------------------------------------------------------
+
+
+@pytest.fixture
+def photographed(source: Path) -> Path:
+    """`source` with two Products that have a photo each, stored as the app stores one."""
+    engine = make_engine(f"sqlite:///{source}")
+    for tag in ("one", "two"):
+        store(engine, add_product(engine), picture(tag))
+    engine.dispose()
+    return source
+
+
+def _change_one_byte(path: Path, column: str) -> Path:
+    """One byte of `column` in the last stored photo, changed; its type and length stay."""
+    with closing(sqlite3.connect(path)) as connection:
+        ((row, value),) = connection.execute(
+            f"SELECT id, {column} FROM product_photo ORDER BY id DESC LIMIT 1"
+        ).fetchall()
+        if isinstance(value, str):
+            changed: str | bytes = value[:-1] + ("0" if value[-1] != "0" else "1")
+        else:
+            changed = value[:-3] + bytes((value[-3] ^ 1,)) + value[-2:]
+        connection.execute(f"UPDATE product_photo SET {column} = ? WHERE id = ?", (changed, row))
+        connection.commit()
+    return path
+
+
+@pytest.mark.parametrize("column", ["photo", "thumbnail", "checksum"])
+def test_one_changed_byte_of_a_product_photo_fails_and_names_the_table(
+    column: str, photographed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out, err = _drill(_change_one_byte(photographed, column), capsys)
+
+    assert (status, err) == (1, _differ("product_photo"))
+    assert out.startswith("integrity: ok\n")
+
+
+def test_a_healthy_copy_with_product_photos_passes(
+    photographed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out, err = _drill(photographed, capsys)
+
+    assert (status, err) == (0, "")
+    assert "  product_photo: 2\n" in out
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["DROP TABLE product_photo", "DELETE FROM product_photo"],
+    ids=["a copy made before the table existed", "an empty table"],
+)
+def test_a_copy_with_no_product_photo_to_check_passes(
+    statement: str, photographed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, _, err = _drill(_database(photographed, statement), capsys)
+
+    assert (status, err) == (0, "")
+
+
+def test_a_lost_product_photo_row_fails_and_names_the_table(
+    photographed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recorded = row_counts(photographed)
+    lost = "DELETE FROM product_photo WHERE id = (SELECT MAX(id) FROM product_photo)"
+
+    status, _, err = _drill(_database(photographed, lost), capsys, recorded)
+
+    assert (status, err) == (1, _differ("product_photo"))
+
+
+def test_product_photo_is_named_once_among_the_tables_that_differ(
+    photographed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recorded = {**row_counts(photographed), "product_photo": 3, "variety": 1, "business": 9}
+
+    status, _, err = _drill(_change_one_byte(photographed, "photo"), capsys, recorded)
+
+    assert (status, err) == (1, _differ("business, product_photo, variety"))
