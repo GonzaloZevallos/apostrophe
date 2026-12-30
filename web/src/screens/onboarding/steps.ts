@@ -17,7 +17,6 @@ import {
 import { ONBOARDING_TEXT } from '../../copy/onboarding'
 import type { CopyKey } from '../../i18n/resources.generated'
 import type { Label } from '../../i18n/label'
-import { STEP_STOCK_ENTRY } from '../../copy/inicio'
 
 export interface StepInfo {
   slug: StepSlug
@@ -53,7 +52,7 @@ export const STEPS: readonly StepInfo[] = [
     slug: 'stock',
     path: ONBOARDING_STOCK,
     required: true,
-    title: text(STEP_STOCK_ENTRY),
+    title: key('inicio:stepStockEntry'),
     why: ONBOARDING_TEXT.withoutStockItCannotBeSold,
     shortName: text(ONBOARDING_TEXT.initialStockLower),
     nameKey: 'common:initialStock',
