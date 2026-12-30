@@ -1745,7 +1745,8 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
-.lista-clientes__item > .lista-clientes__fila {
+/* The item draws the one bottom line, over a plain row and a sliding one, where the link sits deeper. */
+.lista-clientes__item .lista-clientes__fila {
   border-bottom: 0;
 }
 
@@ -1816,10 +1817,13 @@ a.ajustes-tema__opcion {
 
 /* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
  * carried past both sides by shadows since the row has no side padding. The transparent outline is
- * what forced colors draws. A pressed row keeps its own fill alone. */
+ * what forced colors draws; it must beat the accent ring a sliding row gives its content's
+ * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row keeps its
+ * own fill alone. */
 @media (max-width: 899.98px) {
-  .lista-clientes__fila:focus {
+  .lista-clientes .lista-clientes__item .lista-clientes__fila:focus {
     outline: 2px solid transparent;
+    outline-offset: -2px;
   }
 
   .lista-clientes__fila:focus:not(:active) {
@@ -7197,8 +7201,9 @@ a.boton--enlace {
 }
 
 /* ===== area-customers ===== */
-/* "Cobrar" on a debtor's row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
- * compact pill the row has always had, at the end of the row, never the full-width button. */
+/* "Cobrar" on a computer's debtor row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
+ * compact pill the row has always had, at the end of the row, never the full-width button. A
+ * phone's sits inside the row's actions, so this does not reach it. */
 .lista-clientes__item > .boton {
   align-self: flex-end;
   width: auto;
