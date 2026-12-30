@@ -1,5 +1,3 @@
-# Sliding row
-
 ## Jobs
 
 - Cuando voy bajando por una lista en el celular y una fila necesita que haga algo, quiero deslizarla hacia la izquierda y encontrar ahí sus acciones, como ya hago en WhatsApp o Telegram, para resolverlo en el momento mientras las demás filas siguen siendo fáciles de leer.
@@ -7,6 +5,8 @@
 - Cuando dejé una fila abierta en el celular y sigo con otra cosa (toco otra fila, muevo la lista o cambio de idea), quiero que la fila abierta se cierre sin que ese toque abra ni dispare nada en una fila, para seguir recorriendo la lista sin terminar en una pantalla que no pedí.
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 - Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
+
+# Sliding row
 
 ## Qué es
 
@@ -92,7 +92,7 @@ Quien usa un teclado o un lector de pantalla llega a todas las acciones sin desl
 - Un diálogo que toma el foco cuenta como una salida: la fila se cierra detrás y los controles del diálogo funcionan. Si el diálogo devuelve el foco a la acción, la fila se vuelve a abrir.
 - Pasar a otra app o a otra ventana y volver no cuenta como una salida del foco.
 - Si la acción que tiene el foco se reemplaza por otra, o se deshabilita y pierde el foco, eso no cierra la fila por sí mismo. La cierra el siguiente movimiento de la página, o que el foco llegue a un lugar fuera de sus acciones.
-- El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila.
+- El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila. En Customers, el link de la fila con foco muestra en cambio el relleno suave de [payment-return.md](payment-return.md), sin contorno visible.
 
 Límites aceptados:
 
@@ -154,14 +154,14 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 4. Nunca queda más de una fila abierta en la página.
 5. Con una fila abierta, tocar cualquier fila que se desliza o marcada solo la cierra, salvo las acciones de la propia fila abierta.
 6. Cerrar no suma ningún paso: las acciones y los controles fuera de las filas funcionan con el primer toque, y el toque siguiente funciona como siempre.
-7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido se ven enteros, dentro de la fila.
+7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido (en Customers, su relleno) se ven enteros, dentro de la fila.
 8. Una acción activada con el teclado se ejecuta exactamente una vez, y la fila sigue abierta mientras el foco está en sus acciones, así que la persona no pierde su lugar. Valen los límites aceptados de "Uso sin el gesto".
 9. Para quien desliza y toca, nada cambia por el uso sin el gesto.
 
 ### En Customers, en el celular (GH-2455)
 
 1. **Más deudores a la vista**: a 390 px y con los mismos datos, la fila de deudor es más baja que antes y entra al menos una fila entera más. El PR lleva el alto de la fila y la cantidad de filas enteras, antes y después.
-2. **Cobrar ahí mismo**: un deslizamiento y un toque abren Record payment con el Customer elegido en 4 de 4 estados de la lista ("Owed to you", "All", búsqueda y lista plana). Deslizar solo abre o registra algo en 0. Lo comprueban los tests de pantalla y `web/e2e/clientesCobrar.spec.ts`, con un deslizamiento táctil real. `tapBudget` cuenta el deslizamiento aparte de los toques.
+2. **Cobrar ahí mismo**: un deslizamiento y un toque abren Record payment con el Customer elegido en 4 de 4 estados de la lista ("Owed to you", "All", búsqueda y lista plana). Deslizar solo abre o registra algo en 0. Los tests de pantalla comprueban en los cuatro estados que cada fila de deudor se deslice y que su único "Collect" apunte a ese Record payment; `web/e2e/clientesCobrar.spec.ts` lo abre con un deslizamiento táctil real en "Owed to you" y en "All", y comprueba que deslizar solo no abra nada. La búsqueda y la lista plana no tienen todavía una prueba con toque real. `tapBudget` cuenta el deslizamiento aparte de los toques.
 3. **De vuelta en su lugar**: al volver de Record payment, la lista está donde estaba y hay 0 filas abiertas, también cuando "Close" se activa con el teclado (`web/e2e/cobroHoja.spec.ts`).
 4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
 5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
