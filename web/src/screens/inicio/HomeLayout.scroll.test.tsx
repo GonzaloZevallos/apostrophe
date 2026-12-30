@@ -50,6 +50,9 @@ function fakeScroller() {
     },
     reveal: () => undefined,
     onInput: () => () => undefined,
+    onTouches: () => () => undefined,
+    smoothTo: () => undefined,
+    reducedMotion: () => false,
     frame: (callback) => {
       frames.push(callback)
       return () => {
