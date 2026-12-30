@@ -6,8 +6,12 @@
  *
  * `readOnly` (an archived variety, whose attributes `GET /catalog/archived` answers) shows
  * the stored ones only: an attribute never set is left out, and there is no "Editar".
+ *
+ * In both, the Product description is the last row, whole and as plain text, and only when
+ * one is saved: no row and no "—" without it (product-description.md).
  */
 
+import { useTranslation } from 'react-i18next'
 import type { CatalogVariety } from '../../api/catalog'
 import Boton from '../../components/Boton'
 import { CATALOG_SECTION_ID } from '../../routes'
@@ -16,10 +20,17 @@ import { VARIETIES_TEXT } from '../../copy/varieties'
 
 const NONE = '—'
 
-type Attributes = Pick<CatalogVariety, 'shown' | 'emoji' | 'indica_share' | 'aroma'>
+type Attributes = Pick<CatalogVariety, 'shown' | 'emoji' | 'indica_share' | 'aroma' | 'description'>
 
 export default function VarietyCatalogSection({ row, readOnly = false }: { row: Attributes; readOnly?: boolean }) {
   const openForm = useOpenForm()
+  const { t } = useTranslation()
+  const description = row.description ? (
+    <div className="seccion-variedad__dato seccion-variedad__dato--entero">
+      <dt>{t('products:catalog.description')}</dt>
+      <dd>{row.description}</dd>
+    </div>
+  ) : null
   if (readOnly) {
     const stored: [string, string | null, boolean][] = [
       [VARIETIES_TEXT.emoji, row.emoji, false],
@@ -44,6 +55,7 @@ export default function VarietyCatalogSection({ row, readOnly = false }: { row: 
               </div>
             ),
           )}
+          {description}
         </dl>
       </section>
     )
@@ -71,6 +83,7 @@ export default function VarietyCatalogSection({ row, readOnly = false }: { row: 
           <dt>{VARIETIES_TEXT.aromaSabor}</dt>
           <dd>{row.aroma ?? NONE}</dd>
         </div>
+        {description}
       </dl>
     </section>
   )
