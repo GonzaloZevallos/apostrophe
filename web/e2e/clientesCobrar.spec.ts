@@ -10,8 +10,8 @@
  * round trip never lands on Registrar cobro again. No test measures elapsed time (ADR-0038).
  */
 
-import type { Page } from '@playwright/test'
-import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, VARIETIES } from '../src/routes.js'
+import type { Locator, Page } from '@playwright/test'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, VARIETIES, pathTo } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -33,9 +33,10 @@ function aYearBefore(iso: string): string {
   return `${String(Number(year) - 1)}-${month}-${day}`
 }
 
-async function registerCustomer(page: Page, name: string): Promise<number> {
+async function registerCustomer(page: Page, name: string, phone?: string): Promise<number> {
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill(name)
+  if (phone !== undefined) await page.getByLabel('Phone', { exact: true }).fill(phone)
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   const id = await idAt(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
@@ -160,4 +161,143 @@ for (const viewport of VIEWPORTS) {
     expect(consoleMessages).toEqual([])
   })
 }
+
+/** The y of the text baseline inside `element`: a zero-height inline-block sits on it, and is removed. */
+async function baselineOf(element: Locator): Promise<number> {
+  return element.evaluate((node) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+    let text = walker.nextNode()
+    while (text !== null && text.textContent?.trim() === '') text = walker.nextNode()
+    if (text === null) throw new Error('no text to measure')
+    const wrap = document.createElement('span')
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display:inline-block;width:0;height:0'
+    text.parentNode!.insertBefore(wrap, text)
+    wrap.append(text, probe)
+    const y = probe.getBoundingClientRect().bottom
+    wrap.replaceWith(text)
+    return y
+  })
+}
+
+/** The box of the rendered text, not of its element: text that overflows its box shows here. */
+async function textBox(element: Locator) {
+  return element.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const { left, right, top, bottom } = range.getBoundingClientRect()
+    return { left, right, top, bottom }
+  })
+}
+
+async function edges(element: Locator) {
+  const box = (await element.boundingBox())!
+  return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height }
+}
+
+type Edges = Awaited<ReturnType<typeof edges>>
+
+const overlap = (a: Edges, b: Edges): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+test('on a computer a debtor’s row puts the name on top, and the amount and Collect on one baseline', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 })
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores de Filas ${uniqueTag()}`,
+    email: `duena-filas-${uniqueTag()}@example.com`,
+  })
+
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Rosa/ }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('1000')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+
+  const name = 'Maria de los Angeles Fernandez de la Vega y Santa Cruz Ortiz'
+  expect(name).toHaveLength(60)
+  const debtor = await registerCustomer(page, name, '+5491155550001')
+  await seedSale(page, {
+    customerId: debtor,
+    lines: [{ product: 'Rosa', quantity: '1', specialPrice: '123456789' }],
+    payment: OWING,
+  })
+  // A short name: a long one wraps on the computer and could make the settled row the taller one.
+  await registerCustomer(page, 'Ana AlDia')
+
+  for (const width of [900, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(CUSTOMERS)
+    await openAllCustomers(page)
+    const row = page.getByRole('link', { name: new RegExp(`^${name}`) })
+    const settledRow = page.getByRole('link', { name: /^Ana AlDia/ })
+    const collect = page.getByRole('link', { name: `Collect from ${name}` })
+    const nameText = row.getByText(name, { exact: true })
+    const amount = row.getByText('$ 123.456.789', { exact: true })
+    const since = row.getByText(/^owes you since /)
+    await expect(settledRow).toBeVisible()
+    await expect(collect).toBeVisible()
+
+    const nameBox = await edges(nameText)
+    const amountText = await textBox(amount)
+    const sinceText = await textBox(since)
+    const button = await edges(collect)
+    expect(Math.abs(amountText.left - nameBox.left), `${width}: amount under the name`).toBeLessThanOrEqual(0.5)
+    expect(Math.abs((await baselineOf(amount)) - (await baselineOf(collect))), `${width}: baseline`).toBeLessThanOrEqual(1)
+    expect(overlap(button, amountText), `${width}: button over the amount`).toBe(false)
+    expect(overlap(button, sinceText), `${width}: button over the date`).toBe(false)
+    expect(await amount.evaluate((node) => node.getClientRects().length), `${width}: amount lines`).toBe(1)
+    expect(await nameText.evaluate((node) => getComputedStyle(node).textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth), `${width}: name cut`).toBe(true)
+    expect(button.bottom - button.top, `${width}: touch target`).toBeGreaterThanOrEqual(44)
+
+    // The initials circle is the first thing each row draws.
+    const initials = await edges(row.locator('xpath=./*[1]'))
+    expect((await edges(settledRow.locator('xpath=./*[1]'))).left, `${width}: initials column`).toBe(initials.left)
+
+    const item = await edges(collect.locator('xpath=..'))
+    const settledItem = await edges(settledRow.locator('xpath=..'))
+    expect(item.bottom - item.top, `${width}: taller than a settled row`).toBeGreaterThan(settledItem.bottom - settledItem.top)
+    expect(item.bottom - button.bottom, `${width}: space under the button`).toBeGreaterThan(1)
+
+    const list = await edges(collect.locator('xpath=../..'))
+    for (const [what, box] of Object.entries({ initials, nameBox, amountText, sinceText, button })) {
+      expect(box.left, `${width}: ${what} inside the list`).toBeGreaterThanOrEqual(list.left - 0.5)
+      expect(box.right, `${width}: ${what} inside the list`).toBeLessThanOrEqual(list.right + 0.5)
+    }
+
+    // A pressed row link is scaled and filled: "Collect" must stay on top of it.
+    const centre = { x: (button.left + button.right) / 2, y: (button.top + button.bottom) / 2 }
+    await page.mouse.move(nameBox.left + 10, (nameBox.top + nameBox.bottom) / 2)
+    await page.mouse.down()
+    const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('aria-label'), centre)
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    expect(onTop, `${width}: pressed row`).toBe(`Collect from ${name}`)
+
+    const amountMiddle = (amountText.top + amountText.bottom) / 2
+    const cardPoints = {
+      name: { x: nameBox.left + 10, y: (nameBox.top + nameBox.bottom) / 2 },
+      amount: { x: amountText.left + 10, y: amountMiddle },
+      'empty space': { x: (amountText.right + button.left) / 2, y: amountMiddle },
+    }
+    for (const [what, point] of Object.entries(cardPoints)) {
+      await page.goto(CUSTOMERS)
+      await openAllCustomers(page)
+      await expect(collect).toBeVisible()
+      await page.mouse.click(point.x, point.y)
+      await expect(page, `${width}: ${what} opens the card`).toHaveURL(new RegExp(`${pathTo(CUSTOMER, { id: debtor })}$`))
+    }
+
+    await page.goto(CUSTOMERS)
+    await openAllCustomers(page)
+    await collect.click()
+    await expectPath(page, CUSTOMER_PAYMENT)
+    await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
+  }
+
+  expect(consoleMessages).toEqual([])
+})
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
