@@ -5,6 +5,7 @@
 - Cuando voy bajando por una lista en el celular y una fila necesita que haga algo, quiero deslizarla hacia la izquierda y encontrar ahí sus acciones, como ya hago en WhatsApp o Telegram, para resolverlo en el momento mientras las demás filas siguen siendo fáciles de leer.
 - Cuando deslizo una fila en el celular para hacer algo con ella, quiero que cada acción se destaque con su ícono y su palabra completa, para tocar la correcta sin adivinar.
 - Cuando dejé una fila abierta en el celular y sigo con otra cosa (toco otra fila, muevo la lista o cambio de idea), quiero que la fila abierta se cierre sin que ese toque abra ni dispare nada en una fila, para seguir recorriendo la lista sin terminar en una pantalla que no pedí.
+- Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 
 ## Qué es
 
@@ -54,21 +55,41 @@ Decisión del dueño (Design 1: A):
 
 Este aspecto está definido solo en `SlidingRow.css`, con tokens de diseño, y es la segunda excepción a la regla de que una clase pasada a un botón no le da un aspecto propio.
 
+## Uso sin el gesto
+
+Quien usa un teclado o un lector de pantalla llega a todas las acciones sin deslizar y sin un paso previo para abrir la fila: alcanza con llevar el foco a la acción.
+
+- Cuando una acción recibe el foco, su fila se abre y se cierra cualquier otra que estuviera abierta.
+- Mientras el foco pasa de una acción a otra de la misma fila, la fila sigue abierta.
+- Cuando el foco sale de sus acciones, aunque pase al link de la misma fila, se cierra.
+- Activar con el teclado la acción que tiene el foco la ejecuta una sola vez y la fila sigue abierta. Se cierra cuando el foco sale de sus acciones o de cualquiera de las otras formas de cerrarla.
+- Si la página se mueve mientras una acción tiene el foco, la fila no se cierra. Después de un toque o de un click del mouse, el foco ya no la sostiene y mover la página la cierra.
+- Un diálogo que toma el foco cuenta como una salida: la fila se cierra detrás y los controles del diálogo funcionan. Si el diálogo devuelve el foco a la acción, la fila se vuelve a abrir.
+- Pasar a otra app o a otra ventana y volver no cuenta como una salida del foco.
+- Si la acción que tiene el foco se reemplaza por otra, o se deshabilita y pierde el foco, eso no cierra la fila por sí mismo. La cierra el siguiente movimiento de la página, o que el foco llegue a un lugar fuera de sus acciones.
+- El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila.
+
+Límites aceptados:
+
+- Un lector de pantalla del celular que activa una acción con un toque cierra la fila como cualquier toque. La fila no intenta detectar si hay un lector de pantalla.
+- La rueda del mouse no cierra una fila sostenida por el foco del teclado.
+
 ## Una sola fila abierta
 
-Una fila deslizada hacia la izquierda queda abierta, y en toda la página queda abierta una sola a la vez. Mientras una se abre, la anterior todavía puede verse cerrándose.
+Una fila deslizada hacia la izquierda, o con el foco en una de sus acciones, queda abierta, y en toda la página queda abierta una sola a la vez. Mientras una se abre, la anterior todavía puede verse cerrándose.
 
-Una fila que se está cerrando nunca vuelve a contarse como abierta por su propio movimiento. Si la persona la agarra a mitad de camino, la puede volver a abrir.
+Una fila que se está cerrando nunca vuelve a contarse como abierta por su propio movimiento. Si la persona la agarra a mitad de camino, o si una de sus acciones recibe el foco, se puede volver a abrir.
 
 ### Cómo se cierra
 
 La fila abierta se cierra cuando:
 
-- se desliza otra fila;
+- se desliza otra fila, o una acción de otra fila recibe el foco;
 - se toca en otro lugar;
-- se mueve la página, el panel o la Sheet que la contiene; el movimiento de otra fila no cuenta;
+- se mueve la página, el panel o la Sheet que la contiene, salvo mientras la sostiene el foco ("Uso sin el gesto"); el movimiento de otra fila no cuenta;
 - se la desliza de vuelta;
-- se toca una de sus acciones.
+- se toca una de sus acciones;
+- el foco sale de sus acciones.
 
 ### Qué hace un toque con una fila abierta
 
@@ -81,22 +102,24 @@ La fila abierta se cierra cuando:
 | Una acción no disponible de la fila abierta | No pasa nada y la fila sigue abierta. |
 | Un control fuera de las filas | El control funciona con ese mismo toque y la fila se cierra. |
 
+La tabla vale igual para una fila abierta por el foco, aunque todavía no se haya movido o el propio toque se lleve el foco antes de terminar.
+
 El toque siguiente al que cerró la fila funciona como siempre.
 
 ### Casos límite
 
 - Un toque que se convierte en scroll, o que el celular cancela, no cierra nada por sí mismo ni anula ningún toque. La fila se cierra solo si de verdad se mueve lo que la contiene.
 - Un toque que no produce un click, como en las zonas sin controles en Safari de iOS, igual cierra la fila, y lo que se toque o se active con el teclado después funciona como siempre.
-- Un click hecho con el teclado o con un lector de pantalla nunca se anula y nunca cierra la fila por sí mismo: sobre una acción de la fila abierta, la ejecuta y la fila sigue abierta.
+- Un click que no viene de un toque (`event.detail === 0`), como el del teclado, nunca se anula y nunca cierra la fila por sí mismo: sobre una acción de la fila abierta, la ejecuta y la fila sigue abierta.
 - Un click en un diálogo que la fila dibuja fuera de ella (un portal) no cuenta como un click dentro de la fila.
-- Si el navegador ya devolvió la fila abierta a su posición cerrada, el toque siguiente en otra fila funciona como siempre.
-- Si la fila abierta desaparece de la pantalla, deja de contar como abierta. Un toque que en ese momento ya había empezado en otra fila marcada sigue sin abrir ni disparar nada, y el toque siguiente funciona como siempre.
+- Si el navegador ya devolvió la fila abierta a su posición cerrada y el foco no la sostiene, el toque siguiente en otra fila funciona como siempre.
+- Si la fila abierta desaparece de la pantalla, deja de contar como abierta, aunque tuviera el foco. Un toque que en ese momento ya había empezado en otra fila marcada sigue sin abrir ni disparar nada, y el toque siguiente funciona como siempre.
 
 ## Cómo se mide
 
-Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla y los casos límite. No pueden probar un toque real, dónde se detiene el scroll ni qué regla de estilo gana.
+Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
-Los criterios de éxito para quien vende se comprueban cuando una pantalla monte la fila, en un navegador, y los del toque en un celular:
+Los criterios de éxito para quien vende se comprueban cuando una pantalla monte la fila, en un navegador, y los del toque y el lector de pantalla en un celular:
 
 1. Cerrada, muestra solo su contenido, y un deslizamiento hacia la izquierda muestra todas las acciones, en orden.
 2. Deslizar nunca abre el link ni dispara una acción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
@@ -104,3 +127,6 @@ Los criterios de éxito para quien vende se comprueban cuando una pantalla monte
 4. Nunca queda más de una fila abierta en la página.
 5. Con una fila abierta, tocar cualquier fila que se desliza o marcada solo la cierra, salvo las acciones de la propia fila abierta.
 6. Cerrar no suma ningún paso: las acciones y los controles fuera de las filas funcionan con el primer toque, y el toque siguiente funciona como siempre.
+7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido se ven enteros, dentro de la fila.
+8. Una acción activada con el teclado se ejecuta exactamente una vez, y la fila sigue abierta mientras el foco está en sus acciones, así que la persona no pierde su lugar. Valen los límites aceptados de "Uso sin el gesto".
+9. Para quien desliza y toca, nada cambia por el uso sin el gesto.

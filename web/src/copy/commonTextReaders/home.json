@@ -1,5 +1,3 @@
 [
-  "web/src/copy/inicio.ts",
-  "web/src/screens/inicio/InicioPanel.tsx",
-  "web/src/screens/inicio/PeriodFigures.tsx"
+  "web/src/copy/inicio.ts"
 ]

@@ -18,6 +18,8 @@ import panelFixture from '../src/api/fixtures/panel.json' with { type: 'json' }
 import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { COMMON_TEXT, ERROR_GENERICO_MENSAJE } from '../src/copy/common.js'
 import { INICIO_TEXT } from '../src/copy/inicio.js'
+import { ENGLISH_STATIC } from '../src/i18n/englishStatic.ts'
+import { resolveKey } from '../src/i18n/resolve.ts'
 import { expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 
@@ -300,7 +302,7 @@ for (const size of PHONES) {
       ] as const) {
         const site = await homeSite(page, tab, name)
         await expectSite(page, site, 'part', INICIO_TEXT.regalaste, false)
-        await expect(site.container).toContainText(INICIO_TEXT.pendingCostNote)
+        await expect(site.container).toContainText(resolveKey(ENGLISH_STATIC, 'inicio:pendingCostNote'))
         await expectFigureLikeNeighbour(site, false)
       }
     })
@@ -329,7 +331,7 @@ test.describe('all pending at 246 px', () => {
     ] as const) {
       const site = await homeSite(page, tab, name)
       await expectSite(page, site, 'all', INICIO_TEXT.regalaste, false)
-      await expect(site.container).toContainText(INICIO_TEXT.giftsWithoutCost)
+      await expect(site.container).toContainText(resolveKey(ENGLISH_STATIC, 'inicio:giftsWithoutCost'))
       await expect(site.container).not.toContainText(/\$\s?0(?!\d)/)
     }
   })
