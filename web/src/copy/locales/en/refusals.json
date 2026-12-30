@@ -33,6 +33,8 @@
   "withdrawalReasonNotFound": "That reason is gone. Pick another.",
   "logoTooBig": "Use an image of 1 MB or less.",
   "logoWrongType": "Use a PNG or JPEG.",
+  "photoUnreadable": "This file does not work as a photo. Choose another one.",
+  "photoLimit": "The limit is {{count}} photos. Remove another product's photo to add one.",
   "bulkStep": {
     "incomplete": "Step {{bulkStep}}: enter a minimum and a price",
     "minimumInvalid": "Step {{bulkStep}}: check the minimum",
