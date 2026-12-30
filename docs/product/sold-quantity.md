@@ -45,7 +45,7 @@ Las cifras de período salen del servidor: el `quantity_sold_by_unit` de cada pe
   | Con ventas | 3 sales · average $ 100 |
   | Sin ventas | 0 sales |
 
-- La cantidad de ventas la escribe `salesCount`, y el promedio se agrega con `INICIO_TEXT.n0Promedio12` solo cuando el período tiene Average sale.
+- La cantidad de ventas la escribe `salesCount`, y el promedio se agrega con `inicio:n0Promedio12` solo cuando el período tiene Average sale.
 - Se lee igual en un Business con una Unit, con varias o sin ningún Product.
 - **Ilegible**: la lectura no cambia. Una respuesta con un `quantity_sold_by_unit` o un `product_units` que no se pueden leer sigue haciendo fallar toda la lectura, aunque Home no muestre la cantidad: Home muestra su error genérico (`ErrorGenerico`, `common:genericError`) en lugar de todo el Panel, nunca una cifra a medias ni el Offline notice; solo un NetworkError muestra "You're offline". Se sale de ahí dejando Home y volviendo.
 
