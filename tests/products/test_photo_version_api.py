@@ -109,6 +109,17 @@ def test_archive_answers_the_version_the_photo_already_had(
     assert _one(client, product_id) == version
 
 
+def test_the_archived_list_gives_the_version_or_null(client: TestClient, engine: Engine) -> None:
+    pictured = _register(client, "Pictured")["id"]
+    bare = _register(client, "Bare")["id"]
+    version = _give_photo(engine, pictured)
+    for product_id in (pictured, bare):
+        archived = client.post(f"/api/products/{product_id}/archive")
+        assert archived.status_code == 200, archived.text
+
+    assert _listed(client, archived=True) == {pictured: version, bare: None}
+
+
 def test_restore_answers_the_version_the_photo_already_had(
     client: TestClient, engine: Engine
 ) -> None:
