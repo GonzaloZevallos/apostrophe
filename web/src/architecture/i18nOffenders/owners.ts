@@ -10,7 +10,7 @@ export type Owner = 350 | 351 | 352 | 353 | 'none'
 export const COPY_OWNER: Record<string, Owner> = {
   'auth.ts': 350,
   'onboarding.ts': 350,
-  'shell.ts': 350,
+  'shell.ts': 'none',
   'inicio.ts': 350,
   'sales.ts': 351,
   'payments.ts': 351,
@@ -39,6 +39,7 @@ export const NO_OWNER_REASON: Record<string, string> = {
   'logoSettings.ts': 'it exports only keys',
   'priceForm.ts': 'it exports only keys',
   'productsPublish.ts': 'it exports only keys',
+  'shell.ts': 'it exports only keys',
   'units.ts': 'keys only',
   'common.ts': 'its @deprecated texts object and its two messages are held equal to their keys by common.deprecated.test.ts',
 }

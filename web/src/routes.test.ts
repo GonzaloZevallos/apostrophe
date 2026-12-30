@@ -9,7 +9,6 @@ import { ROUTE_REGISTRY } from "./mobile-standard/registry";
 import { patternsMatch } from "./mobile-standard/routeCoverage";
 import { router } from "./router";
 import { consumePaymentReturn, peekPaymentReturn } from "./paymentReturn";
-import { SHELL_TEXT } from "./copy/shell";
 import { INTEGRATIONS_LINK_WORD } from "./copy/pinnedCatalog";
 import { englishBundle } from "./i18n/resources";
 import { resolveKey } from "./i18n/resolve";
@@ -1547,8 +1546,8 @@ describe("the registry holds keys, and English resolves each to today's title", 
     expect(resolveKey(englishBundle(), screenOf(id).titleKey)).toBe(TITLES[id]);
   });
 
-  test("shell:sale and shell:integrations equal the English still exported", () => {
-    expect(resolveKey(englishBundle(), "shell:sale")).toBe(SHELL_TEXT.sale);
+  test("shell:sale is Sale and shell:integrations equals the English still exported", () => {
+    expect(resolveKey(englishBundle(), "shell:sale")).toBe("Sale");
     expect(resolveKey(englishBundle(), "shell:integrations")).toBe(INTEGRATIONS_LINK_WORD);
   });
 });

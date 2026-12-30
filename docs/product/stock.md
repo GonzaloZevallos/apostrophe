@@ -388,7 +388,7 @@ La Stock entry nueva de En pantalla es lo que hace la app hoy: el Quantity field
 
 ### Línea de resumen y fila de fecha (`EntrySummary`, parte 2)
 
-- `web/src/screens/stockEntry/EntrySummary.tsx` es un componente de presentación que todavía no monta ninguna pantalla; figura en `web/scripts/docs/front-exclude.json` hasta que la parte que lo conecta saque la entrada (D-62e6dc23).
+- `web/src/screens/stockEntry/EntrySummary.tsx` es un componente de presentación que todavía no monta ninguna pantalla; figura en `web/scripts/docs/front-exclude/screens-stockEntry-EntrySummary-tsx.json` hasta que la parte que lo conecta borre ese archivo (D-62e6dc23).
 - **Stock entry nueva**:
   - con una cantidad válida y un costo mayor que 0: "That is $X each · date: today";
   - sin costo, un Adjustment negativo incluido: "date: today" sola;

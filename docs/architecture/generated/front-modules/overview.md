@@ -61,7 +61,6 @@ src_components-->src_i18n
 src_components-->src_paymentReturn_ts
 src_components-->src_routes_ts
 src_components-->src_sales
-src_components-->src_screens
 src_components-->src_shell
 src_copy-->src_api
 src_copy-->src_domain
