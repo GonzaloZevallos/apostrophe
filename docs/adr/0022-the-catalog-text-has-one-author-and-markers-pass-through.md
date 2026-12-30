@@ -121,3 +121,11 @@ speaks of its shape. The single author stands.
   the Catalog's domain that builds `SpanishWords`
   (`tests/architecture/test_spanish_catalog_words.py`). What the `CatalogLanguage` port answers
   decides who receives them, and today it answers only app languages.
+
+## Amendment (2026-12-29): the Product description is one more seller text (GH-2342)
+
+**Adds** to the Decision's list of seller texts; nothing above changes.
+
+- **Its `**` markers pass through**, like those of the header, footer, aroma and name.
+- **It closes the Product's block** in the English layout.
+- **The Spanish layout does not show it.**
