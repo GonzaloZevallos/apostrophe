@@ -82,9 +82,8 @@ def _without(column: str) -> Arrange:
     return arrange
 
 
-def _over_the_limit(client: TestClient, engine: Engine, telegram: FakeTelegram) -> None:
-    """18 products with the longest aroma allowed take the text past Telegram's limit."""
-    for index in range(18):
+def _add_products(client: TestClient, count: int, aroma: str) -> None:
+    for index in range(count):
         product = client.post("/api/products", json={"name": f"V{index}"}).json()
         client.post(
             f"/api/products/{product['id']}/prices",
@@ -96,9 +95,33 @@ def _over_the_limit(client: TestClient, engine: Engine, telegram: FakeTelegram) 
         )
         client.put(
             f"/catalog/products/{product['id']}",
-            json={"shown": True, "emoji": None, "indica_share": None, "aroma": "a" * 200},
+            json={"shown": True, "emoji": None, "indica_share": None, "aroma": aroma},
         )
+
+
+def _over_the_limit(client: TestClient, engine: Engine, telegram: FakeTelegram) -> None:
+    """18 products with the longest aroma allowed take the text past Telegram's limit."""
+    _add_products(client, 18, "a" * 200)
     telegram.calls.clear()
+
+
+@pytest.mark.parametrize("products", [0, 1], ids=["empty-catalog", "one-product"])
+def test_it_sends_the_text_publicar_posts_for_the_same_data(
+    client: TestClient, telegram: FakeTelegram, products: int
+) -> None:
+    _add_products(client, products, "citrus")
+    _test_it(client, CHANNEL)
+    telegram.calls.clear()
+
+    tested = client.post(URL, json={})
+    published = client.post("/pinned-catalog/publish")
+
+    assert tested.status_code == 204, tested.text
+    assert published.status_code == 200, published.text
+    own, channel = [call for call in telegram.calls if call[0] == "send"]
+    assert (own[2], channel[2]) == (OWN_CHAT, CHANNEL)
+    assert own[3] == channel[3]
+    assert ("V0" in own[3]) == bool(products)
 
 
 def _telegram_fails(failure: Exception) -> Arrange:
