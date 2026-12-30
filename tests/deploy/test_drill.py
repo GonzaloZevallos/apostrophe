@@ -21,6 +21,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from types import FrameType
 
@@ -33,6 +34,7 @@ from app.expenses.adapters.tables import ExpenseCategoryRow, ExpenseRow
 from app.migrations.runner import upgrade_to_head
 from app.payment_methods.adapters.tables import PaymentMethodRow
 from app.payments.adapters.tables import PaymentRow
+from app.product_photo.domain.photo import ProductPhoto
 from app.settings import DEFAULT_DATABASE_URL as APP_DEFAULT_DATABASE_URL
 from scripts import drill
 from scripts.backup_copy import seal, snapshot
@@ -46,6 +48,7 @@ from scripts.drill import (
     is_machine_problem,
     latest_change,
     main,
+    photos_match,
     printable_name,
     resolve_live_database_url,
     row_counts,
@@ -55,6 +58,7 @@ from scripts.drill import (
 from tests.conftest import MovableClock
 from tests.deploy.age_keys import Key, _key, _sealed
 from tests.product_photo.conftest import add_product, picture, store
+from tests.product_photo.test_photo import PHOTO, THUMBNAIL
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1523,3 +1527,153 @@ def test_product_photo_is_named_once_among_the_tables_that_differ(
     status, _, err = _drill(_change_one_byte(photographed, "photo"), capsys, recorded)
 
     assert (status, err) == (1, _differ("business, product_photo, variety"))
+
+
+THUMB, FULL = b"t", b"p"
+DIGEST = sha256(THUMB + FULL).hexdigest()
+
+
+def _blob(data: bytes) -> str:
+    return f"x'{data.hex()}'"
+
+
+def _text(data: bytes) -> str:
+    """TEXT holding exactly `data`, UTF-8 or not."""
+    return f"CAST({_blob(data)} AS TEXT)"
+
+
+def _one_photo(path: Path, thumbnail: str, photo: str, checksum: str) -> Path:
+    """A copy whose one photo row holds these SQL values: its columns have no type of
+    their own, so each value is stored as it is written."""
+    return _database(
+        path,
+        "CREATE TABLE product_photo (thumbnail, photo, checksum)",
+        f"INSERT INTO product_photo VALUES ({thumbnail}, {photo}, {checksum})",
+    )
+
+
+def _checksum_of(thumbnail: bytes, photo: bytes) -> str:
+    return f"'{sha256(thumbnail + photo).hexdigest()}'"
+
+
+def test_a_photo_row_with_the_right_types_and_checksum_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = _one_photo(tmp_path / "typed.db", _blob(THUMB), _blob(FULL), f"'{DIGEST}'")
+
+    assert _drill(copy, capsys)[::2] == (0, "")
+
+
+# Where the values allow it, the checksum is the right one for the bytes they hold, so that
+# only the type or the emptiness is wrong.
+@pytest.mark.parametrize(
+    ("thumbnail", "photo", "checksum"),
+    [
+        (_blob(b""), _blob(FULL), _checksum_of(b"", FULL)),
+        (_blob(THUMB), _blob(b""), _checksum_of(THUMB, b"")),
+        (_blob(THUMB), _blob(FULL), "''"),
+        (_text(THUMB), _blob(FULL), f"'{DIGEST}'"),
+        (_blob(THUMB), _text(FULL), f"'{DIGEST}'"),
+        (_text(b"\xff"), _blob(FULL), _checksum_of(b"\xff", FULL)),
+        (_blob(THUMB), _text(b"\xff"), _checksum_of(THUMB, b"\xff")),
+        (_blob(THUMB), _blob(FULL), _blob(DIGEST.encode())),
+        (_blob(THUMB), _blob(FULL), _text(b"\xff")),
+        (_blob(THUMB), _blob(FULL), f"'{DIGEST.upper()}'"),
+        ("NULL", _blob(FULL), f"'{DIGEST}'"),
+        (_blob(THUMB), "NULL", f"'{DIGEST}'"),
+        (_blob(THUMB), _blob(FULL), "NULL"),
+        ("7", _blob(FULL), f"'{DIGEST}'"),
+        (_blob(THUMB), "1.5", f"'{DIGEST}'"),
+        (_blob(THUMB), _blob(FULL), "7"),
+    ],
+    ids=[
+        "empty thumbnail",
+        "empty photo",
+        "empty checksum",
+        "text thumbnail",
+        "text photo",
+        "thumbnail not UTF-8",
+        "photo not UTF-8",
+        "blob checksum",
+        "checksum not UTF-8",
+        "uppercase checksum",
+        "null thumbnail",
+        "null photo",
+        "null checksum",
+        "integer thumbnail",
+        "real photo",
+        "integer checksum",
+    ],
+)
+def test_a_photo_value_that_is_empty_or_of_another_type_is_a_mismatch(
+    thumbnail: str,
+    photo: str,
+    checksum: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    copy = _one_photo(tmp_path / "typed.db", thumbnail, photo, checksum)
+
+    assert _drill(copy, capsys)[::2] == (1, _differ("product_photo"))
+
+
+def test_a_photo_table_without_its_columns_fails_without_naming_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = _database(
+        tmp_path / "short.db",
+        "CREATE TABLE product_photo (thumbnail, photo)",
+        "INSERT INTO product_photo VALUES (x'74', x'70')",
+    )
+
+    assert _drill(copy, capsys)[::2] == (1, CHECK_FAILED)
+
+
+def test_with_unreadable_row_counts_a_bad_checksum_names_no_table(
+    photographed: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(db_path: Path) -> dict[str, int]:
+        raise sqlite3.DatabaseError("damaged")
+
+    recorded = row_counts(photographed)
+    monkeypatch.setattr(drill, "row_counts", unreadable)
+
+    copy = _change_one_byte(photographed, "photo")
+
+    assert _drill(copy, capsys, recorded)[::2] == (1, CHECK_FAILED)
+
+
+def test_a_machine_problem_while_photos_are_checked_prints_no_report(
+    photographed: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def beside_an_unopenable_wal(db_path: Path) -> bool:
+        # A real CANTOPEN, raised by the check itself.
+        db_path.with_name(f"{db_path.name}-wal").mkdir()
+        return photos_match(db_path)
+
+    monkeypatch.setattr(drill, "photos_match", beside_an_unopenable_wal)
+
+    assert _drill(photographed, capsys) == (1, "", COULD_NOT_RUN)
+
+
+# The same literal is what the app's own value must give: a drill and an app that are wrong
+# in the same way cannot agree.
+LITERAL_DIGEST = "91cbe03de608b4daccf4938bee5d56dec3c11b94ecb6e02681591b277b7f57ea"
+
+
+def test_the_drill_and_the_app_give_the_same_fixed_digest(tmp_path: Path) -> None:
+    assert THUMBNAIL != PHOTO
+    assert ProductPhoto(PHOTO, THUMBNAIL).checksum == LITERAL_DIGEST
+
+    copy = _one_photo(
+        tmp_path / "literal.db", _blob(THUMBNAIL), _blob(PHOTO), f"'{LITERAL_DIGEST}'"
+    )
+
+    assert photos_match(copy) is True
+
+
+def test_photos_match_refuses_a_digest_of_the_photo_before_the_thumbnail(tmp_path: Path) -> None:
+    swapped = _checksum_of(PHOTO, THUMBNAIL)
+    copy = _one_photo(tmp_path / "swapped.db", _blob(THUMBNAIL), _blob(PHOTO), swapped)
+
+    assert photos_match(copy) is False

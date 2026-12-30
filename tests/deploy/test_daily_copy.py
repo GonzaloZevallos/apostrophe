@@ -19,6 +19,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from types import FrameType, SimpleNamespace
 from typing import NoReturn
@@ -1273,3 +1274,27 @@ def test_by_default_a_run_finds_its_files_from_the_repository_root(
     line = f"{FAILED}the copy could not be encrypted.\n"
     assert (status, *capsys.readouterr()) == (1, "", line)
     assert asked == [True, ROOT / ".env", ROOT, ROOT / "deploy" / "age-recipient.txt"]
+
+
+@pytest.mark.parametrize(
+    "stored", [b"thumbnailphoto", b"a damaged photo"], ids=["sound", "damaged"]
+)
+def test_a_damaged_product_photo_does_not_change_what_a_run_does(
+    stored: bytes,
+    ready: daily_copy.Inputs,
+    remote: Path,
+    database: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    checksum = sha256(stored).hexdigest()
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("CREATE TABLE product_photo (thumbnail BLOB, photo BLOB, checksum TEXT)")
+        connection.execute(
+            "INSERT INTO product_photo VALUES (?, ?, ?)", (b"thumbnail", b"photo", checksum)
+        )
+        connection.commit()
+    assert drill.photos_match(database) is (stored == b"thumbnailphoto")
+
+    assert _copy(ready, capsys) == (0, f"daily copy pushed: {_name()}, of {database}\n", "")
+
+    assert _branches(remote) == [_name()]

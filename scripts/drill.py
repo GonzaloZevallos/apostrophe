@@ -1,5 +1,5 @@
-"""Proves a Sealed copy can be recovered — integrity, recorded row counts and recency —
-with no effect on the running app (PRD criterion 3).
+"""Proves a Sealed copy can be recovered — integrity, recorded row counts, recency and
+Product photo checksums — with no effect on the running app (PRD criterion 3).
 
 The readings are functions over plain SQLite file paths, imported straight into
 `tests/deploy/test_drill.py`; the CLI (`main`) opens the copy in a temporary directory of
@@ -210,18 +210,31 @@ def latest_change(db_path: Path) -> datetime | None:
 
 
 def photos_match(db_path: Path) -> bool:
-    """Whether every Product photo's `checksum` is the SHA-256 of its thumbnail bytes
-    followed by its photo bytes. A copy made before the table existed has none to check."""
+    """Whether every Product photo's `checksum` is the lowercase hex SHA-256 of its stored
+    thumbnail bytes followed by its stored photo bytes. A value that is empty or of another
+    type does not match. A copy made before the table existed has no photo to check.
+
+    One row is held at a time, never all the photos."""
     connection = sqlite3.connect(db_path)
     try:
+        # TEXT comes back as its bytes: one that is not UTF-8 is a mismatch, not an error.
+        connection.text_factory = bytes
         table = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'product_photo'"
         if connection.execute(table).fetchone() is None:
             return True
-        rows = connection.execute("SELECT thumbnail, photo, checksum FROM product_photo")
-        for thumbnail, photo, checksum in rows:
+        # No name is quoted: SQLite reads a quoted column it lacks as a string.
+        rows = connection.execute(
+            "SELECT thumbnail, typeof(thumbnail), photo, typeof(photo), checksum,"
+            " typeof(checksum) FROM product_photo"
+        )
+        for thumbnail, thumbnail_type, photo, photo_type, checksum, checksum_type in rows:
+            if (thumbnail_type, photo_type, checksum_type) != (b"blob", b"blob", b"text"):
+                return False
+            if not (thumbnail and photo and checksum):
+                return False
             digest = hashlib.sha256(thumbnail)
             digest.update(photo)
-            if digest.hexdigest() != checksum:
+            if digest.hexdigest().encode() != checksum:
                 return False
         return True
     finally:
