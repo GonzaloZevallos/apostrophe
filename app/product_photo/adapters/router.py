@@ -41,9 +41,7 @@ def remove_photo(product_id: int, photos: PhotosDep, session: SessionDep) -> Non
         raise Refused(404, str(signal), ProductArchived.code) from signal
 
 
-@router.get(
-    "/{version}", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}}
-)
+@router.get("/{version}", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
 def read_photo(product_id: int, version: str, photos: PhotosDep) -> Response:
     with as_http:
         image = manage_photo.read_photo(photos, product_id, version)
