@@ -34,6 +34,7 @@ LABEL_VIA: dict[str, str] = {
     "catalog_attribute": "variety_id",
     "stock_threshold": "variety_id",
     "stock_withdrawal_line": "variety_id",
+    "product_photo": "variety_id",
 }
 
 # Tables with exactly one row per business and nothing of their own worth naming: the

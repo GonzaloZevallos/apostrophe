@@ -7,6 +7,7 @@ the clean slate a new invitation finds afterwards.
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import re
@@ -58,6 +59,11 @@ from tests.conftest import FRONT_HEADERS, MovableClock
 BUSY_MESSAGE = baseline_text("operator.removal.busy")
 LEAVING_DESCRIPTION = "Cosecha propia, año 2026\n\nSecada al aire — ñandú 🌿"
 STAYING_DESCRIPTION = "Kq9 la del otro negocio"
+# Bytes that are no valid text, so only an exact base64 round trip gives them back.
+LEAVING_PHOTO = b"\xff\xd8 leaving photo \x00\x01"
+LEAVING_THUMBNAIL = b"\xff\xd8 leaving thumb \x00\x02"
+STAYING_PHOTO = b"\xff\xd8 staying photo \x00\x03"
+STAYING_THUMBNAIL = b"\xff\xd8 staying thumb \x00\x04"
 NO_PHONE_CUSTOMER_NAME = "Sin Numero"  # exported only in the export test; not counted
 # elsewhere, so the shared `seed()`'s own row counts stay untouched.
 
@@ -84,6 +90,7 @@ EXPORTED_KINDS = (
     "catalog_attribute",
     "onboarding",
     "first_run",
+    "product_photo",
 )
 
 
@@ -179,6 +186,19 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
                 "INSERT INTO first_run (business_id, imported_at) VALUES (?, ?)",
                 (owner, "2026-10-01 12:00:00"),
             )
+        # One photo each (no route writes one yet), with different bytes.
+        for owner, product_name, photo, thumbnail in (
+            (leaving_business_id, "Lavanda", LEAVING_PHOTO, LEAVING_THUMBNAIL),
+            (other_business_id, "Menta", STAYING_PHOTO, STAYING_THUMBNAIL),
+        ):
+            written = connection.execute(
+                "INSERT INTO product_photo "
+                "(business_id, variety_id, version, checksum, thumbnail, photo) "
+                "SELECT business_id, id, 'version', 'checksum', ?, ? FROM variety "
+                "WHERE business_id = ? AND name = ?",
+                (thumbnail, photo, owner, product_name),
+            )
+            assert written.rowcount == 1
         written = connection.execute(
             "UPDATE catalog_attribute SET description = ? WHERE business_id = ?",
             (LEAVING_DESCRIPTION, leaving_business_id),
@@ -272,6 +292,13 @@ def test_a_real_run_exports_then_deletes_and_leaves_the_other_business_whole(
     assert attributes["indica_share"] == 50
     assert attributes["description"] == LEAVING_DESCRIPTION
     assert STAYING_DESCRIPTION not in files[0].read_text()
+
+    [photo_record] = kinds["product_photo"]
+    assert photo_record["variety_id"] == variety_ref
+    assert base64.b64decode(photo_record["photo_base64"]) == LEAVING_PHOTO
+    assert base64.b64decode(photo_record["thumbnail_base64"]) == LEAVING_THUMBNAIL
+    for staying_bytes in (STAYING_PHOTO, STAYING_THUMBNAIL):
+        assert base64.b64encode(staying_bytes).decode("ascii") not in files[0].read_text()
 
     sale = kinds["sale"][0]
     assert sale["note"] == SALE_NOTE

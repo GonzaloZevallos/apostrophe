@@ -111,6 +111,8 @@ def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry, *, name
                 abbr=abbr,
             )
         )
+    if entry.attributes.description is not None:
+        lines.append(entry.attributes.description.text)
     return "\n".join(lines)
 
 

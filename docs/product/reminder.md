@@ -1,7 +1,7 @@
 ## Jobs
 
 - Cuando un Customer todavía me debe, quiero mandarle un mensaje corto con lo que debe y cuáles Sales siguen sin pagar, listo para enviar, para que me pague sin que yo tenga que escribirlo ni sacar las cuentas. Es el segundo job del brief ("so I know who owes me what and since when") visto desde el lado del Customer.
-- Cuando abro Customers en el celular y veo quién me debe y desde cuándo, quiero recordarle a un deudor en un toque, con un mensaje que ya dice su Balance y cada Sale que todavía debe, y cobrarle desde la misma fila, para que me paguen antes sin escribir el mensaje ni hacer las cuentas yo. (GH-832, GH-498 parte 5: lo sirve la fila de deudor `DebtorRow` de la vista "Owed to you" del celular, con su `ReminderControl` y Collect. Extiende el segundo job del brief: de saber quién debe qué a actuar sobre eso.)
+- Cuando abro Customers en el celular y veo quién me debe y desde cuándo, quiero deslizar la fila de un deudor y recordarle con un toque, con un mensaje que ya dice su Balance y cada Sale que todavía debe, o cobrarle desde esa misma fila, para que me paguen antes sin escribir el mensaje ni hacer las cuentas yo. (GH-832, GH-498 parte 5: lo va a servir la fila de deudor `DebtorRow` de la vista "Owed to you" del celular, con su `ReminderControl` y Collect, cuando #1374 la envuelva en la Sliding row y la monte. Extiende el segundo job del brief: de saber quién debe qué a actuar sobre eso.)
 
 # Reminder
 
@@ -12,12 +12,12 @@ Un Reminder es el texto que un User le manda a un Customer con Balance mayor que
 Estado:
 
 - **Construido sin conectar.** Desde la parte 3 de GH-832 (GH-1318) existen la fila de deudor `DebtorRow`, su `ReminderControl` y el mapa de antigüedad `debtorAge`, con sus tests de fila. Ninguna pantalla los importa todavía: Customers en el celular sigue mostrando la fila de deudor de siempre, y todavía ninguna pantalla muestra el Reminder.
-- **Excluidos de la documentación del front.** `web/scripts/docs/front-exclude.json` lista los cinco módulos (`renderReminder`, `whatsappLink`, `DebtorRow`, `ReminderControl` y `debtorAge`) (D-62e6dc23).
+- **Excluidos de la documentación del front.** `web/scripts/docs/front-exclude/` tiene un archivo por cada uno de los seis módulos (`reminderAction`, `renderReminder`, `whatsappLink`, `DebtorRow`, `ReminderControl` y `debtorAge`) (D-62e6dc23).
 - **Lo que falta, en #1374.** Esa parte:
   - monta la fila en TeDeben, con la única instancia de `useShareText` y los avisos;
   - suma el estado del aviso de copiado al recorrido y a `scripts/design/screens.json`;
   - corre e2e y la comparación con el dibujo;
-  - saca las cinco entradas de `front-exclude.json`.
+  - saca las seis entradas de `web/scripts/docs/front-exclude/`.
 - **Fuera de alcance.** La computadora y la lista A-Z con su búsqueda (ClienteFila) no lo muestran (Phone first).
 
 Antes de esta capacidad, el vendedor leía la lista de deudores, escribía el mensaje a mano en WhatsApp o Telegram y sacaba los montos de la ficha del Customer.
@@ -66,7 +66,7 @@ El componente `DebtorRow` (`web/src/screens/clientes/DebtorRow.tsx`) es la fila 
 
 Su contrato es `DebtorRowProps`: `debtor`, `businessName`, `moneyFormat`, `fetching`, `share(text)` y `onUnbuilt()`. No tiene prop de copia, y la fila no lee ni `me` ni la lista de deudores: se los pasa la pantalla.
 
-La fila es una grilla de tres objetivos hermanos, nunca anidados, con 8 px entre ellos:
+La fila tiene tres objetivos hermanos, nunca anidados:
 
 1. **Un link a la ficha del Customer**, que abarca:
    - el avatar con las iniciales;
@@ -76,6 +76,15 @@ La fila es una grilla de tres objetivos hermanos, nunca anidados, con 8 px entre
    - el Balance, con el componente de dinero y Tabular figures.
 2. **`ReminderControl`**, el control del Reminder.
 3. **"Collect"**, el BotonLink que ya existía a Record payment de ese Customer, con su ícono y su texto. Ningún monto viaja en la URL, en el estado de la ruta ni en el almacenamiento.
+
+Tal como está construida hoy, es una grilla que muestra los tres a la vez, con 8 px entre ellos.
+
+**Lo que cambia con #1374.** Esa parte envuelve `DebtorRow` en la Sliding row (docs/product/sliding-row.md):
+
+- El link a la ficha es el contenido de la fila, y es lo único que se ve con la fila cerrada.
+- El Reminder y "Collect" son sus acciones: ninguno de los dos se ve con la fila cerrada, y al deslizarla hacia la izquierda aparecen juntos, con "Collect" en el extremo derecho.
+- Recordar o cobrar pasa a ser un deslizamiento y un toque. Con un teclado o un lector de pantalla se llega a los dos sin deslizar.
+- Los tres siguen siendo hermanos, nunca anidados.
 
 Disposición construida:
 
@@ -174,9 +183,9 @@ Criterios de éxito, y cómo se verifica cada uno. Los que dependen de la pantal
    - Un test usa un nombre de Business con *, & y # y un nombre de Customer con *.
    - Ni el teléfono ni el texto se escriben en la consola, en el almacenamiento ni en los reportes de error.
    - El mensaje lleva solo el nombre de este Business y las cifras de este Customer.
-5. **Deudor con teléfono, un toque (#1374).** Desde "Owed to you" en el celular, un toque abre WhatsApp con ese Customer como destinatario y el texto completo ya escrito. El vendedor no tipea nada.
-6. **Deudor sin teléfono, un toque (#1374).**
-   - Un toque comparte el texto, o lo copia y muestra "Reminder copied" arriba de la barra de pestañas.
+5. **Deudor con teléfono, un deslizamiento y un toque (#1374).** Desde "Owed to you" en el celular, deslizar la fila muestra el Reminder y "Collect" juntos, y un toque en el Reminder abre WhatsApp con ese Customer como destinatario y el texto completo ya escrito. El vendedor no tipea nada.
+6. **Deudor sin teléfono, un deslizamiento y un toque (#1374).**
+   - Con la fila deslizada, un toque comparte el texto, o lo copia y muestra "Reminder copied" arriba de la barra de pestañas.
    - Una falla real siempre se muestra, y cuando falla la copia, el texto se ofrece para copiarlo a mano.
    - Cerrar la hoja de compartir no es una falla.
    - Se verifica con `navigator.share` definido, sin definir y rechazando.
@@ -190,7 +199,7 @@ Criterios de éxito, y cómo se verifica cada uno. Los que dependen de la pantal
      - un toque en otra fila mientras un share está pendiente se ignora;
      - después de una falla real al compartir, otra fila copia.
 9. **Legible en todo caso.**
-   - La fila tiene exactamente tres objetivos interactivos, y ninguno está dentro de otro.
+   - La fila tiene exactamente tres objetivos interactivos, y ninguno está dentro de otro. Con #1374, la fila cerrada muestra solo el link a la ficha, y deslizada muestra también el Reminder y "Collect", con "Collect" en el extremo derecho.
    - El tipo se muestra solo con el interruptor encendido y cuando el Customer tiene uno, y con el interruptor apagado no se pide nada a Customer types. Desde la parte 2 de GH-833 la fila lo resuelve con `useCustomerTypeName`, y `DebtorRow.test.tsx` pasa sin cambiar ninguna aserción.
    - La antigüedad se lee bien con 0, 1 y 34 días, con el modificador de cada tramo, y cada token de antigüedad llega a 4,5:1 en claro y oscuro.
    - Con un nombre de 60 caracteres y cifras de nueve dígitos, el tipo se recorta primero y después el nombre, y la antigüedad y el Balance nunca pasan a otra línea. Hoy se verifica leyendo el CSS; la captura de 360 px y el Mobile check del aviso de copiado en claro y oscuro llegan con #1374.

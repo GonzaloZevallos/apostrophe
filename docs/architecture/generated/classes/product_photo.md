@@ -6,17 +6,34 @@
 
 ```mermaid
 classDiagram
+  class adapters {
+  }
   class application {
   }
   class domain {
   }
+  class errors {
+  }
   class jpeg {
+  }
+  class leaving {
   }
   class photo {
   }
+  class ports {
+  }
   class product_photo {
   }
+  class sql_product_photos {
+  }
+  class tables {
+  }
+  leaving --> tables
   photo --> jpeg
+  ports --> photo
+  sql_product_photos --> errors
+  sql_product_photos --> photo
+  sql_product_photos --> tables
 ```
 
 ## domain
@@ -55,8 +72,40 @@ classDiagram
 
 ## application
 
-No classes in this layer.
+```mermaid
+classDiagram
+  class ArchivedProduct {
+  }
+  class ProductPhotos {
+    photo(product_id: int, version: str) bytes #124; None
+    remove(product_id: int) None
+    save(product_id: int, photo: ProductPhoto) str
+    thumbnail(product_id: int, version: str) bytes #124; None
+  }
+  class UnknownProduct {
+  }
+```
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class ProductPhotoRow {
+    business_id : Mapped~int~
+    checksum : Mapped~str~
+    id : Mapped~int~
+    photo : Mapped~bytes~
+    thumbnail : Mapped~bytes~
+    variety_id : Mapped~int~
+    version : Mapped~str~
+  }
+  class SqlProductPhotoLeaving {
+    leaving(variety_id: int) None
+  }
+  class SqlProductPhotos {
+    photo(product_id: int, version: str) bytes #124; None
+    remove(product_id: int) None
+    save(product_id: int, photo: ProductPhoto) str
+    thumbnail(product_id: int, version: str) bytes #124; None
+  }
+```
