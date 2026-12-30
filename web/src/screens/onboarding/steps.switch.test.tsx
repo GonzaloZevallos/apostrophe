@@ -1,9 +1,7 @@
 /**
  * The Onboarding steps through a language switch (`applyShownLanguage` with a fixture `de`
- * bundle): the words `steps.ts` holds as keys (`nameKey`, and the `title`/`later` labels of
- * kind `key`) re-render in place, into the same DOM node, while the fields that stay plain
- * text until the onboarding area moves them (`why`, the labels of kind `text`) keep their
- * English, which puts the known gap on record.
+ * bundle): the words `steps.ts` holds as keys (`nameKey`, `why`, and the `title`/`later`
+ * labels of kind `key`) re-render in place, into the same DOM node.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -14,14 +12,15 @@ import type { Me } from '../../api/me'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import common from '../../copy/locales/en/common.json'
 import inicio from '../../copy/locales/en/inicio.json'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
+import onboarding from '../../copy/locales/en/onboarding.json'
 import {
   applyShownLanguage,
   resetToBootLanguage,
   setLocaleLoader,
 } from '../../i18n/language'
 import { clearMissingKeys, missingKeys } from '../../i18n/missingKeys'
-import { loadLocale } from '../../i18n/resources'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle, loadLocale } from '../../i18n/resources'
 import { addFixtureNamespace, removeFixtureNamespace } from '../../i18n/testing'
 import { HOME } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
@@ -33,9 +32,8 @@ const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
 
 /** Every value is its own marker: `de:<key>`. */
-const markers = (bundle: object) => Object.fromEntries(Object.keys(bundle).map((name) => [name, `de:${name}`]))
-const MARKERS = markers(common)
-const INICIO_MARKERS = markers(inicio)
+const markers = (words: object) => Object.fromEntries(Object.keys(words).map((name) => [name, `de:${name}`]))
+const MARKERS = { common: markers(common), inicio: markers(inicio), onboarding: markers(onboarding) }
 
 function progress(states: StepState[]): OnboardingProgress {
   return {
@@ -68,9 +66,10 @@ function inRouter(element: React.ReactNode, answer: OnboardingProgress) {
 }
 
 async function switchToGerman(): Promise<void> {
-  addFixtureNamespace('common', MARKERS, 'de')
-  addFixtureNamespace('inicio', INICIO_MARKERS, 'de')
-  setLocaleLoader(() => Promise.resolve({ common: MARKERS, inicio: INICIO_MARKERS }))
+  addFixtureNamespace('common', MARKERS.common, 'de')
+  addFixtureNamespace('inicio', MARKERS.inicio, 'de')
+  addFixtureNamespace('onboarding', MARKERS.onboarding, 'de')
+  setLocaleLoader(() => Promise.resolve(MARKERS))
   clearMissingKeys()
   await act(async () => {
     await applyShownLanguage('de')
@@ -86,6 +85,7 @@ afterEach(() => {
   resetToBootLanguage()
   removeFixtureNamespace('common', 'de')
   removeFixtureNamespace('inicio', 'de')
+  removeFixtureNamespace('onboarding', 'de')
 })
 
 test('"Listo" names each step through its nameKey and re-renders it in place on a switch', async () => {
@@ -103,13 +103,14 @@ test('"Listo" names each step through its nameKey and re-renders it in place on 
   expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
 })
 
-test('a step frame re-renders its key title in place and keeps `why` in English', async () => {
+test('a step frame re-renders its key title and `why` in place on a switch', async () => {
   inRouter(
     <OnboardingStep slug="categories" me={ME} progress={progress(['done', 'done', 'pending', 'pending', 'pending', 'pending'])} Body={() => null} />,
     progress(['done', 'done', 'pending', 'pending', 'pending', 'pending']),
   )
   const title = screen.getByRole('heading', { name: 'Expense categories' })
-  const why = screen.getByText(ONBOARDING_TEXT.theyOrganiseWhatYouSpend)
+  const english = resolveKey(englishBundle(), 'onboarding:theyOrganiseWhatYouSpend')
+  const why = screen.getByText(english)
   const badge = screen.getByText('Optional')
 
   await switchToGerman()
@@ -118,7 +119,7 @@ test('a step frame re-renders its key title in place and keeps `why` in English'
 
   expect(screen.getByRole('heading', { name: 'de:expenseCategories' })).toBe(title)
   expect(screen.queryByText('Expense categories')).not.toBeInTheDocument()
-  // Known gap: `why` is ONBOARDING_TEXT until the onboarding area moves it to a key.
-  expect(screen.getByText(ONBOARDING_TEXT.theyOrganiseWhatYouSpend)).toBe(why)
+  expect(screen.getByText('de:theyOrganiseWhatYouSpend')).toBe(why)
+  expect(screen.queryByText(english)).not.toBeInTheDocument()
   expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
 })

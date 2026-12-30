@@ -25,6 +25,7 @@
 import { LOGIN } from '../routes'
 import { type FormEvent, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../api/client'
 import { openResetLink, submitReset } from '../session'
@@ -34,26 +35,25 @@ import BotonLink from '../components/BotonLink'
 import Loading from '../components/Loading'
 import PasswordField from '../components/PasswordField'
 import SinConexion from '../components/SinConexion'
-import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
+import ErrorGenerico from '../components/ErrorGenerico'
 import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
-import { DEAD_LINK_MESSAGE, WEAK_PASSWORD_MESSAGE, AUTH_TEXT } from '../copy/auth'
 
-export { DEAD_LINK_MESSAGE }
-export { ERROR_GENERICO_MENSAJE as RETRY_MESSAGE }
+type SubmitError = 'auth:weakPasswordMessage' | 'common:genericError'
 
-const SUBMIT_OVERRIDES: Partial<Record<RefusalCode, string>> = {
-  'account.password_weak': WEAK_PASSWORD_MESSAGE,
+const SUBMIT_OVERRIDES: Partial<Record<RefusalCode, SubmitError>> = {
+  'account.password_weak': 'auth:weakPasswordMessage',
 }
 
 type Status = 'loading' | 'dead' | 'offline' | 'error' | 'ready'
 
 export default function Reset() {
+  const { t } = useTranslation()
   const { token } = useParams<{ token: string }>()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [status, setStatus] = useState<Status>('loading')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SubmitError | null>(null)
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
@@ -91,11 +91,11 @@ export default function Reset() {
         setStatus('dead')
       } else if (caught instanceof ApiError) {
         const message = resolveOverride(SUBMIT_OVERRIDES, caught.code)
-        setError(message ?? ERROR_GENERICO_MENSAJE)
+        setError(message ?? 'common:genericError')
       } else if (caught instanceof NetworkError) {
         setStatus('offline')
       } else {
-        setError(ERROR_GENERICO_MENSAJE)
+        setError('common:genericError')
       }
     } finally {
       setSending(false)
@@ -112,9 +112,9 @@ export default function Reset() {
 
   if (status === 'dead') {
     return (
-      <AuthPage title={DEAD_LINK_MESSAGE}>
+      <AuthPage title={t('auth:deadLinkMessage')}>
         <BotonLink variant="link" to={LOGIN}>
-          {AUTH_TEXT.goToSignIn}
+          {t('auth:goToSignIn')}
         </BotonLink>
       </AuthPage>
     )
@@ -137,17 +137,17 @@ export default function Reset() {
   }
 
   return (
-    <AuthPage title={AUTH_TEXT.chooseYourNewPassword}>
+    <AuthPage title={t('auth:chooseYourNewPassword')}>
       <form className="formulario" onSubmit={(event) => void onSubmit(event)}>
         <PasswordField
-          label={AUTH_TEXT.newPassword}
+          label={t('auth:newPassword')}
           autoComplete="new-password"
           value={password}
           onChange={setPassword}
-          error={error}
+          error={error === null ? null : t(error)}
         />
         <Boton textOnly="submit" type="submit" disabled={sending}>
-          {AUTH_TEXT.saveAndSignIn}
+          {t('auth:saveAndSignIn')}
         </Boton>
       </form>
     </AuthPage>

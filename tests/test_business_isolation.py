@@ -19,6 +19,7 @@ list bodies before and after B's call catches that even when no single-record re
 would.
 """
 
+from base64 import b64encode
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date, timedelta
@@ -393,7 +394,14 @@ SEEDERS: list[Callable[[TestClient], dict[str, int]]] = [
     seed_first_run,
 ]
 
+# A usable photo, so that another business's 404 comes from isolation and not from a bad image.
+_PHOTO = picture("sweep")
+
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
+    ("PUT", "/api/products/{product_id}/photo"): {
+        "photo": b64encode(_PHOTO.photo).decode("ascii"),
+        "thumbnail": b64encode(_PHOTO.thumbnail).decode("ascii"),
+    },
     ("POST", "/api/products"): {"name": "Another variety"},
     ("PATCH", "/api/products/{product_id}"): {"name": "Renamed", "unit": "kilogram"},
     ("POST", "/api/products/{product_id}/prices"): {
@@ -623,7 +631,7 @@ def seed_customer_type_price(engine: Engine, names: dict[str, int]) -> None:
 @pytest.fixture
 def addresses(seeded: dict[str, int], engine: Engine) -> Mapping[str, int | str]:
     """The seeded names plus the `version` of a real photo of A's seeded Product, stored once
-    every seeder has run. No route saves one yet, so it goes through the repository."""
+    every seeder has run. It goes through the repository, which needs no request."""
     with Session(engine) as session:
         business_id = session.get_one(ProductRow, seeded["product_id"]).business_id
     version = store(engine, seeded["product_id"], picture("isolation"), business_id)

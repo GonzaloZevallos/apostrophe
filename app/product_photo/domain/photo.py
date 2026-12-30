@@ -20,8 +20,7 @@ MAX_THUMBNAIL_SIDE_PX = 256
 MAX_THUMBNAIL_BYTES = 15_360
 # Photo and thumbnail added together: the photo has no byte limit of its own.
 MAX_TOTAL_BYTES = 307_200
-# The repository's write holds the first. Nothing enforces the request body limit yet: it
-# is declared for the routes that will take uploads.
+# The repository's write holds the first, and the photo router's route class the second.
 MAX_PHOTOS_PER_BUSINESS = 65
 MAX_REQUEST_BODY_BYTES = 460_800
 
