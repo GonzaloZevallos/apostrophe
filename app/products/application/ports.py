@@ -110,6 +110,17 @@ class ProductThresholds(Protocol):
     def threshold_of(self, product_id: int) -> Quantity | None: ...
 
 
+class PhotoVersions(Protocol):
+    """Which version each variety's current photo is, read through the products port so
+    nothing under `app/products/` imports `app.product_photo`. Built for one business;
+    only reads."""
+
+    def versions_of(self, product_ids: Sequence[int]) -> Mapping[int, str]:
+        """The version by variety id, for those that have a photo: one read whatever the
+        number of ids."""
+        ...
+
+
 class LatestCostedPurchase(Protocol):
     """The latest Purchase with a cost that a variety had by a day, as its domain cost
     and quantity. Built for one business."""

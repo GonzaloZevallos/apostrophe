@@ -4614,6 +4614,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "removal": {
             "anyOf": [
               {
@@ -4644,6 +4655,7 @@
           "current_price",
           "archived",
           "unit_locked",
+          "photo_version",
           "removal",
           "cost"
         ],
@@ -4780,6 +4792,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "unit": {
             "$ref": "#/components/schemas/Unit"
           },
@@ -4794,7 +4817,8 @@
           "unit",
           "current_price",
           "archived",
-          "unit_locked"
+          "unit_locked",
+          "photo_version"
         ],
         "title": "ProductOut",
         "type": "object"
