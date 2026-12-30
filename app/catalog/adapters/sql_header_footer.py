@@ -1,7 +1,8 @@
 """The `CatalogHeaderFooterRepository` port over `catalog_header_footer`. Built for one
 business; a business with no row is an integrity error (the plan's invariant: there is
 no silent default — every business gets one row when it opens, through
-`CatalogHeaderFooterOpening`).
+`CatalogHeaderFooterOpening`). `find_language`, outside the port, is the exception: it
+answers `None` for no row, and its caller decides what that means.
 """
 
 from __future__ import annotations
@@ -23,10 +24,16 @@ class SqlCatalogHeaderFooter:
         assert row is not None, "every business has a catalog_header_footer row"
         return CatalogHeaderFooter.of(row.header, row.footer)
 
-    def get_language(self) -> CatalogLanguageChoice:
+    def find_language(self) -> CatalogLanguageChoice | None:
+        """The stored Catalog language, `None` only when the business has no row. A stored
+        value outside the enum raises."""
         row = self._row()
-        assert row is not None, "every business has a catalog_header_footer row"
-        return CatalogLanguageChoice(row.catalog_language)
+        return None if row is None else CatalogLanguageChoice(row.catalog_language)
+
+    def get_language(self) -> CatalogLanguageChoice:
+        language = self.find_language()
+        assert language is not None, "every business has a catalog_header_footer row"
+        return language
 
     def put(
         self, header_footer: CatalogHeaderFooter, language: CatalogLanguageChoice | None

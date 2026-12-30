@@ -1,5 +1,15 @@
 {
   "pinnedCatalogOutOfDate": "Your Telegram catalog is out of date",
+  "loQueTeQueda": "What you have left",
+  "desde0": "since {{date}}",
+  "sinceDate": " · since {{date}}",
+  "vendisteHoy": "You sold today",
+  "vendisteEstaSemana": "You sold this week",
+  "vendisteEsteMes": "You sold this month",
+  "regalaste": "You gave away",
+  "giftsWithoutCost": "without cost",
+  "pendingCostNote": "includes pending cost",
+  "n0Promedio12": "{{sales}} · average {{amount}}",
   "weekday": {
     "monday": "Monday",
     "tuesday": "Tuesday",

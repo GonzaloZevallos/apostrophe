@@ -2,7 +2,8 @@
  * The shared phone list row that slides left to reveal its actions (`docs/product/sliding-row.md`),
  * holding a strip for the phone's Back gesture, the content and the actions group, in that order.
  * The movement is still the browser's own scroll, laid out by `SlidingRow.css`: native listeners
- * only decide which row is open, one in the whole page. It is neutral about what it holds and has no
+ * decide which row is open, one in the whole page, and move a row only to close it or to open it
+ * when an action takes focus. It is neutral about what it holds and has no
  * text of its own. It never asks for the viewport: a caller that mounts it does so in its phone
  * branch.
  */
@@ -41,10 +42,18 @@ interface Press {
 }
 
 let held: HeldRow | null = null
+/** Set while the held row was opened by an action taking focus, until a press or its closing. */
+let heldByFocus = false
 let press: Press | null = null
+/** The row whose actions took the last press, until its click or whatever ends it. The focus that
+ * press causes, which a finger brings after its lift, neither opens, closes nor holds that row. */
+let pressedActions: HeldRow | null = null
 /** The marked row whose next click is consumed. */
 let swallow: Element | null = null
 let listening = false
+/** The element that still had the focus when it sent a `focusout`: the window took it, and the
+ * browser brings it back with a `focusin` from nowhere. */
+let leftWithWindow: Element | null = null
 
 const markedRow = (target: EventTarget | null) =>
   target instanceof Element ? target.closest(`[${LIST_ROW_ATTRIBUTE}]`) : null
@@ -52,6 +61,20 @@ const markedRow = (target: EventTarget | null) =>
 /** Whether `target` is in the row's actions, by the DOM: a portal's content is not. */
 const inActions = (row: HeldRow, target: EventTarget | null): target is Element =>
   target instanceof Element && row.actions.contains(target)
+
+const isHeldByFocus = (row: HeldRow) => heldByFocus && inActions(row, document.activeElement)
+
+function rememberWindowBlur(event: FocusEvent) {
+  leftWithWindow = event.target === document.activeElement ? document.activeElement : null
+}
+
+/** Whether this `focusin` is the window giving the focus back. Each event is heard twice, on the
+ * `document` and on the actions, so a match is left in place. */
+function returnsWithWindow(event: FocusEvent): boolean {
+  if (event.target === leftWithWindow && event.relatedTarget === null) return true
+  leftWithWindow = null
+  return false
+}
 
 function isUnavailable(target: Element, actions: HTMLElement): boolean {
   const unavailable = target.closest(':disabled, [aria-disabled="true"]')
@@ -64,9 +87,9 @@ function listen<K extends keyof DocumentEventMap>(on: boolean, type: K, listener
   else document.removeEventListener(type, listener, true)
 }
 
-/** Keeps the one set of `document` listeners while there is a held row, a press or a swallow. */
+/** Keeps the one set of `document` listeners while there is a held row, a pending press or a swallow. */
 function syncDocumentListeners() {
-  const needed = held !== null || press !== null || swallow !== null
+  const needed = held !== null || press !== null || pressedActions !== null || swallow !== null
   if (needed === listening) return
   listening = needed
   listen(needed, 'pointerdown', onPressStart)
@@ -75,14 +98,18 @@ function syncDocumentListeners() {
   listen(needed, 'click', onClick)
   listen(needed, 'keydown', onKeyDown)
   listen(needed, 'scroll', onPageScroll)
+  listen(needed, 'focusin', onFocusLands)
+  listen(needed, 'focusout', rememberWindowBlur)
 }
 
 function onPressStart(event: PointerEvent) {
   if (!event.isPrimary) return
   swallow = null
   press = null
-  if (held && held.row.scrollLeft <= 0) held = null
+  pressedActions = null
+  if (held && held.row.scrollLeft <= 0 && !isHeldByFocus(held)) held = null
   if (held) press = { held, row: markedRow(event.target), onActions: inActions(held, event.target) }
+  heldByFocus = false
   syncDocumentListeners()
 }
 
@@ -101,6 +128,7 @@ function onPressEnd(event: PointerEvent) {
 function onPressCancel(event: PointerEvent) {
   if (!event.isPrimary) return
   press = null
+  pressedActions = null
   syncDocumentListeners()
 }
 
@@ -108,6 +136,7 @@ function onPressCancel(event: PointerEvent) {
 function onClick(event: MouseEvent) {
   const armed = swallow
   swallow = null
+  pressedActions = null
   if (event.detail !== 0) {
     if (armed && markedRow(event.target) === armed) {
       event.preventDefault()
@@ -121,25 +150,37 @@ function onClick(event: MouseEvent) {
 
 function onKeyDown() {
   swallow = null
+  pressedActions = null
   syncDocumentListeners()
 }
 
 /** A scroll of whatever holds the open row, the page included; a row's own scroll is not one. */
 function onPageScroll(event: Event) {
-  if (held && event.target instanceof Node && event.target !== held.row && event.target.contains(held.row)) {
+  if (!held || isHeldByFocus(held)) return
+  if (event.target instanceof Node && event.target !== held.row && event.target.contains(held.row)) {
     held.close()
   }
+}
+
+/** Focus that lands outside the held row's actions closes it, even if nothing said it left them. */
+function onFocusLands(event: FocusEvent) {
+  if (returnsWithWindow(event)) return
+  if (held && held !== pressedActions && !inActions(held, event.target)) held.close()
 }
 
 /** Clears what an unmounting row owns. */
 function forget(own: HeldRow) {
   if (press && (press.row === own.row || (press.row === null && press.held === own))) press = null
   if (swallow === own.row) swallow = null
+  if (pressedActions === own) pressedActions = null
   release(own.row)
 }
 
 function release(row: Element) {
-  if (held?.row === row) held = null
+  if (held?.row === row) {
+    held = null
+    heldByFocus = false
+  }
   syncDocumentListeners()
 }
 
@@ -155,14 +196,18 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
   const own: HeldRow = { row, actions, close }
 
-  function onPointerDown() {
+  function onPointerDown(event: PointerEvent) {
     closing = false
+    if (event.isPrimary && inActions(own, event.target)) {
+      pressedActions = own
+      syncDocumentListeners()
+    }
   }
 
   function onScroll() {
     if (row.scrollLeft <= 0) {
       closing = false
-      release(row)
+      if (!isHeldByFocus(own)) release(row)
     } else if (!closing && held !== own) {
       held?.close()
       held = own
@@ -170,9 +215,37 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
     }
   }
 
+  function onFocusIn(event: FocusEvent) {
+    if (returnsWithWindow(event) || pressedActions === own) return
+    closing = false
+    if (held !== own) held?.close()
+    held = own
+    heldByFocus = true
+    syncDocumentListeners()
+    row.scrollLeft = row.scrollWidth - row.clientWidth
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    rememberWindowBlur(event)
+    if (pressedActions === own) return
+    const { relatedTarget } = event
+    if (inActions(own, relatedTarget)) return
+    if (relatedTarget) return close()
+    const left = event.target as Element
+    // A removed or disabled action may send this too, and that alone closes nothing. They are told
+    // apart once React has committed: a microtask, which has no delay, is not a timer.
+    queueMicrotask(() => {
+      if (left.isConnected && !left.matches(':disabled') && !actions.contains(document.activeElement)) close()
+    })
+  }
+
+  actions.addEventListener('focusin', onFocusIn, true)
+  actions.addEventListener('focusout', onFocusOut, true)
   row.addEventListener('pointerdown', onPointerDown, true)
   row.addEventListener('scroll', onScroll)
   return () => {
+    actions.removeEventListener('focusin', onFocusIn, true)
+    actions.removeEventListener('focusout', onFocusOut, true)
     row.removeEventListener('pointerdown', onPointerDown, true)
     row.removeEventListener('scroll', onScroll)
     forget(own)
