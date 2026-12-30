@@ -7201,8 +7201,9 @@ a.boton--enlace {
 }
 
 /* ===== area-customers ===== */
-/* "Cobrar" on a debtor's row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
- * compact pill the row has always had, at the end of the row, never the full-width button. */
+/* "Cobrar" on a computer's debtor row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
+ * compact pill the row has always had, at the end of the row, never the full-width button. A
+ * phone's sits inside the row's actions, so this does not reach it. */
 .lista-clientes__item > .boton {
   align-self: flex-end;
   width: auto;

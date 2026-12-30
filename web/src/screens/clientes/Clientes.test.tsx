@@ -572,18 +572,20 @@ test('every row has a decorative initials avatar; only the rows that owe nothing
 })
 
 /** The four ways the list draws a debtor: what answers the reads, and how the screen gets there. */
-const LIST_STATES: readonly { state: string; failedDebtors: boolean; reach: () => Promise<void> }[] = [
+const LIST_STATES: readonly { state: string; failedDebtors: boolean; listsSettled: boolean; reach: () => Promise<void> }[] = [
   {
     state: 'Owed to you',
     failedDebtors: false,
+    listsSettled: false,
     reach: async () => {
       await screen.findByRole('region', { name: 'Owed to you' })
     },
   },
-  { state: 'All', failedDebtors: false, reach: showAll },
+  { state: 'All', failedDebtors: false, listsSettled: true, reach: showAll },
   {
     state: 'search results',
     failedDebtors: false,
+    listsSettled: true,
     reach: async () => {
       await screen.findByRole('region', { name: 'Owed to you' })
       await userEvent.type(screen.getByLabelText('Search customer'), 'a')
@@ -593,6 +595,7 @@ const LIST_STATES: readonly { state: string; failedDebtors: boolean; reach: () =
   {
     state: 'the flat list after a failed debtors read',
     failedDebtors: true,
+    listsSettled: true,
     reach: async () => {
       await screen.findByText('owes you since 14/09')
       expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
@@ -607,7 +610,7 @@ function fetchListState(failedDebtors: boolean) {
   )
 }
 
-test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Collect from {name}" link', async ({ failedDebtors, reach }) => {
+test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Collect from {name}" link', async ({ failedDebtors, listsSettled, reach }) => {
   stubViewport('phone')
   vi.mocked(fetch).mockImplementation(fetchListState(failedDebtors))
   renderClientes()
@@ -625,13 +628,17 @@ test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Coll
   expect(card.querySelector('svg')).toBeNull()
 
   // Every state but "Owed to you" also lists a customer who owes nothing: marked, and it does not slide.
-  const settled = screen.queryByRole('link', { name: new RegExp(`${LU_SETTLED.name} \\+54`) })
-  if (settled !== null) {
-    const item = settled.closest(`[${LIST_ROW_ATTRIBUTE}]`)
-    expect(item).toBe(settled.parentElement)
-    expect(within(item as HTMLElement).getAllByRole('link')).toEqual([settled])
-    expect(settled.querySelector('svg')).not.toBeNull()
+  // Its name and number are adjacent spans, so its accessible name has no space between them.
+  const settledName = new RegExp(`^${LU_SETTLED.name}\\+54`)
+  if (!listsSettled) {
+    expect(screen.queryByRole('link', { name: settledName })).not.toBeInTheDocument()
+    return
   }
+  const settled = screen.getByRole('link', { name: settledName })
+  const item = settled.closest(`[${LIST_ROW_ATTRIBUTE}]`)
+  expect(item).toBe(settled.parentElement)
+  expect(within(item as HTMLElement).getAllByRole('link')).toEqual([settled])
+  expect(settled.querySelector('svg')).not.toBeNull()
 })
 
 test.each(LIST_STATES)('on a computer, $state: the debtor row keeps its visible Collect and does not slide', async ({ failedDebtors, reach }) => {
