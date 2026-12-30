@@ -6,7 +6,12 @@ from collections import Counter
 import pytest
 
 from app.catalog.domain.spanish_layout import SpanishWords
-from app.catalog.domain.text import CatalogEntry, catalog_text, pinned_catalog_text
+from app.catalog.domain.text import (
+    CatalogEntry,
+    catalog_entry_text,
+    catalog_text,
+    pinned_catalog_text,
+)
 from app.catalog.domain.words import CatalogWords
 from app.shared.money import MoneyFormat
 from app.shared.unit import Unit
@@ -171,3 +176,51 @@ def test_grouping_loses_and_repeats_no_product(case: SpanishCase) -> None:
         own_blocks.append(alone.split("\n\n")[-1])
 
     assert Counter(products) == Counter(own_blocks)
+
+
+@pytest.mark.parametrize(
+    ("one", "expected"),
+    [
+        (
+            entry("Limón", emoji="\U0001f34b", indica_share=30, aroma="x", list_price=700),
+            "\U0001f34b Limón (70%)\n$700 x g",
+        ),
+        (entry("Limón", indica_share=50, list_price=700), "Limón (50/50)\n$700 x g"),
+        (entry("Limón", indica_share=80, list_price=700), "Limón (80%)\n$700 x g"),
+        (
+            entry("Limón*", list_price=700, bulk_price=600, bulk_minimum="10"),
+            "LIMÓN*\n$700 x g · desde 10 g: $600",
+        ),
+    ],
+    ids=["sativa", "hybrid", "indica", "no share"],
+)
+def test_one_entry_is_its_spanish_catalog_block_without_a_heading(
+    one: CatalogEntry, expected: str
+) -> None:
+    catalog = catalog_text(WORDS, DOLLARS, "", "", [one])
+    assert catalog is not None
+
+    assert catalog_entry_text(WORDS, DOLLARS, one) == expected
+    assert catalog.split("\n\n")[-1] == expected
+
+
+def test_the_spanish_layout_never_shows_a_description() -> None:
+    def one(description: str | None) -> CatalogEntry:
+        return entry(
+            "A",
+            indica_share=60,
+            aroma="x",
+            list_price=11000,
+            bulk_price=9000,
+            bulk_minimum="10",
+            description=description,
+        )
+
+    plain, described = one(None), one("Grown indoors.")
+
+    assert catalog_text(WORDS, DOLLARS, HEADER, FOOTER, [described]) == catalog_text(
+        WORDS, DOLLARS, HEADER, FOOTER, [plain]
+    )
+    assert catalog_entry_text(WORDS, DOLLARS, described) == catalog_entry_text(
+        WORDS, DOLLARS, plain
+    )

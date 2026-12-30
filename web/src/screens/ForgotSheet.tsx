@@ -7,13 +7,13 @@
  */
 
 import { useId, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import Boton from '../components/Boton'
 import Sheet from '../components/Sheet'
-import { AUTH_TEXT, FORGOT_SHEET_TEXT } from '../copy/auth'
-import { COMMON_TEXT } from '../copy/common'
 import { useViewport } from '../shell/useViewport'
 
 export default function ForgotSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const computer = useViewport() === 'computer'
   const titleId = useId()
   // The sheet opens on its own Close: a phone user hears the dialog's name first. `Boton` takes no
@@ -41,16 +41,16 @@ export default function ForgotSheet({ onClose }: { onClose: () => void }) {
     >
       <div className="gasto-form__cabecera">
         <h2 id={titleId} className="gasto-form__titulo">
-          {AUTH_TEXT.forgotPassword}
+          {t('auth:forgotPassword')}
         </h2>
         <span ref={closeWrapper} className="gasto-form__cerrar">
-          <Boton variant="icon" action="close" ariaLabel={COMMON_TEXT.close} onClick={onClose} />
+          <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onClose} />
         </span>
       </div>
       <div className="olvido">
-        <p>{FORGOT_SHEET_TEXT.whoGivesLink}</p>
-        <p>{FORGOT_SHEET_TEXT.whatToAsk}</p>
-        <p>{FORGOT_SHEET_TEXT.whatLinkDoes}</p>
+        <p>{t('auth:forgotSheet.whoGivesLink')}</p>
+        <p>{t('auth:forgotSheet.whatToAsk')}</p>
+        <p>{t('auth:forgotSheet.whatLinkDoes')}</p>
       </div>
     </Sheet>
   )

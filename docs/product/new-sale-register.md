@@ -82,7 +82,7 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 `<section aria-label="Sale in progress" className="nv-register__panel">` tiene exactamente tres hijos:
 
-1. **Cabecera** (`div.nv-register__head`): el título `h2` "Sale" (`panelTitle`), sin cantidad de artículos, y el botón redondo de ícono Close (`common:close`, D-8ecb8c1d), que llama a `onClose`. El dibujo lleva la cantidad ("La venta · 10 artículos"); el dueño aceptó esa desviación (desviación de dibujo #1 de GH-1630). La pregunta antes de tirar las líneas es del anfitrión, nunca del register.
+1. **Cabecera** (`div.nv-register__head`): el título `h2` "Sale" (`shell:sale`), sin cantidad de artículos, y el botón redondo de ícono Close (`common:close`, D-8ecb8c1d), que llama a `onClose`. El dibujo lleva la cantidad ("La venta · 10 artículos"); el dueño aceptó esa desviación (desviación de dibujo #1 de GH-1630). La pregunta antes de tirar las líneas es del anfitrión, nunca del register.
 2. **Área con scroll** (`div.nv-register__scroll`), que scrollea por su cuenta. Lleva, en este orden:
    - desde la parte 3 de GH-1687, la **línea de Customer** (decisión 1 del humano en GH-1691, opción A), arriba del cuadro de búsqueda de Customer y fuera de `customerWrap`. Es un `CustomerLine` sin `action`:
      - Se dibuja solo mientras la Sale in progress tiene un Customer: con nombre, con el nombre pendiente o con una lectura fallida (toda forma de `CustomerView` salvo `none`). Sin Customer no se dibuja nada ni se reserva lugar, y nunca dice "No customer": el cuadro de búsqueda vacío, tal como lo dibuja `NuevaVentaClienteCompu`, es el estado sin Customer del register. Así, abrir sin Customer, elegir "No customer" y un 404 del Customer de apertura terminan los tres en ese mismo estado dibujado.
@@ -224,11 +224,12 @@ Esto rige sobre lo que quantity-field.md, sale-lines.md y sale-in-progress.md di
 
   | Clave | Texto |
   |---|---|
-  | `panelTitle` | 'Sale' |
   | `panelName` | 'Sale in progress' |
   | `tableName` | 'Products' |
   | `linesEmpty` | 'Products you add show up here.' |
   | `moreDetails` | 'Date, shipping and note' |
+
+  El título del panel no está en la tabla: lee la clave `shell:sale`.
 
 - `linesEmpty` vive en `sales.ts` y no en `emptyStates.ts`, porque describe un borrador en memoria y nunca una lista leída.
 - La fila de línea del register (GH-1787) reusa las palabras que ya existen: los nombres accesibles y los rechazos del Quantity field, No price, la oración del Product que ya no está, "gift" y "special" (`ruleGift` y `ruleSpecial`).

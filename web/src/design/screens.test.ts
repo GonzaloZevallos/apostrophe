@@ -542,7 +542,10 @@ describe('the registry step rule', () => {
 
 /** The registry rows converted to keys, by screen: the `[field, text]` pairs each row held in
  * English, in step order, `fill.value` left out. The diff that converts a row adds it here. */
-const CONVERTED_ROWS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {}
+const CONVERTED_ROWS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  Entrar: [['fill.label', 'Email address'], ['fill.label', 'Password'], ['click', 'Sign in']],
+  EntrarOscuro: [['fill.label', 'Email address'], ['fill.label', 'Password'], ['click', 'Sign in']],
+}
 
 /** The `[field, text]` pairs of one step that are texts of the page. */
 function namedPairs(step: object): [string, unknown][] {

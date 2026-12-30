@@ -1,6 +1,6 @@
 /**
  * The two Products leaf scans, on input they must reject and input they must accept, then over
- * the real `src/` and `front-exclude.json`.
+ * the real `src/` and the front exclusions (`scripts/docs/front-exclude/`).
  */
 
 import { expect, test } from 'vitest'
@@ -78,7 +78,7 @@ test('an exclusion only tests and excluded files use, and one outside varieties,
 })
 
 const modules = import.meta.glob(['/src/**/*.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const exclusions = import.meta.glob('/scripts/docs/front-exclude.json', { query: '?raw', import: 'default', eager: true }) as Record<
+const entryFiles = import.meta.glob('/scripts/docs/front-exclude/*.json', { query: '?raw', import: 'default', eager: true }) as Record<
   string,
   string
 >
@@ -89,7 +89,7 @@ test('nothing the computer layout reaches imports productsSegment', () => {
 })
 
 test('every front-exclude entry for a varieties module is still needed', () => {
-  const patterns = JSON.parse(Object.values(exclusions)[0] ?? '[]') as string[]
-  expect(patterns.length).toBeGreaterThan(0)
-  expect(findStaleExclusions(sources, patterns)).toEqual([])
+  const entries = Object.values(entryFiles).map((content) => JSON.parse(content) as string)
+  expect(entries.length).toBeGreaterThan(0)
+  expect(findStaleExclusions(sources, entries)).toEqual([])
 })

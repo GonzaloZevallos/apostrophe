@@ -9,13 +9,21 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SheetRouterProvider } from '../components/useSheetStack'
-import { AUTH_TEXT, BRAKE_MESSAGE, FORGOT_SHEET_TEXT } from '../copy/auth'
+import { loadBundle } from '../../scripts/i18n/loadBundle'
+import { resolveKey } from '../i18n/resolve'
 import { LOGIN } from '../routes'
 import Entrar from './Entrar'
 import ForgotSheet from './ForgotSheet'
 
-const PARAGRAPHS = Object.values(FORGOT_SHEET_TEXT)
-const SHEET_TEXTS = [AUTH_TEXT.forgotPassword, ...PARAGRAPHS]
+const en = loadBundle('en')
+const word = (key: string): string => resolveKey(en, key)
+
+const FORGOT = word('auth:forgotPassword')
+const CLOSE = word('common:close')
+const BRAKE_MESSAGE = word('auth:brakeMessage')
+const WHAT_TO_ASK = word('auth:forgotSheet.whatToAsk')
+const PARAGRAPHS = [word('auth:forgotSheet.whoGivesLink'), WHAT_TO_ASK, word('auth:forgotSheet.whatLinkDoes')]
+const SHEET_TEXTS = [FORGOT, ...PARAGRAPHS]
 
 function renderEntrar() {
   const router = createMemoryRouter([{ path: LOGIN, element: <Entrar /> }], {
@@ -77,19 +85,19 @@ describe('the sheet', () => {
   test('is named by its title, holds only Close and the three paragraphs, and opens on Close', () => {
     render(<ForgotSheet onClose={() => undefined} />)
 
-    expect(screen.getByRole('dialog', { name: AUTH_TEXT.forgotPassword })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: FORGOT })).toBeInTheDocument()
     for (const paragraph of PARAGRAPHS) expect(screen.getByText(paragraph)).toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: CLOSE })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: CLOSE })).toHaveFocus()
   })
 
   test('Close calls onClose', async () => {
     const onClose = vi.fn()
     render(<ForgotSheet onClose={onClose} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: CLOSE }))
 
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -110,18 +118,18 @@ describe('the sheet', () => {
         }),
       )
       renderEntrar()
-      if (email !== '') await userEvent.type(screen.getByLabelText('Email address'), email)
+      if (email !== '') await userEvent.type(screen.getByLabelText(word('auth:emailAddress')), email)
       if (locked) {
-        await userEvent.type(screen.getByLabelText('Password'), 'wrongpass1')
-        await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+        await userEvent.type(screen.getByLabelText(word('auth:password')), 'wrongpass1')
+        await userEvent.click(screen.getByRole('button', { name: word('auth:signIn') }))
         await screen.findByText(BRAKE_MESSAGE)
       }
-      await userEvent.click(screen.getByRole('button', { name: AUTH_TEXT.forgotPassword }))
-      texts.push(screen.getByRole('dialog', { name: AUTH_TEXT.forgotPassword }).textContent)
+      await userEvent.click(screen.getByRole('button', { name: FORGOT }))
+      texts.push(screen.getByRole('dialog', { name: FORGOT }).textContent)
       cleanup()
     }
 
     expect(new Set(texts).size).toBe(1)
-    expect(texts[0]).toContain(FORGOT_SHEET_TEXT.whatToAsk)
+    expect(texts[0]).toContain(WHAT_TO_ASK)
   })
 })

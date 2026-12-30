@@ -85,6 +85,9 @@ def make_engine(url: str, auth_token: str | None = None) -> Engine:
     folded into `url`, so it is never where a log line could print it. The
     foreign-key PRAGMA listener applies to both drivers, keyed on the backend name
     (`sqlite`), since libsql is a SQLite dialect underneath.
+
+    pysqlite connections also get `secure_delete=ON`, so the bytes a deletion frees are
+    overwritten in the database file. Nothing is promised about libsql or earlier copies.
     """
     driver = make_url(url).get_driver_name()
     kwargs: dict[str, Any] = {}
@@ -105,6 +108,7 @@ def make_engine(url: str, auth_token: str | None = None) -> Engine:
     engine = create_engine(url, hide_parameters=True, **kwargs)
     if driver == "pysqlite":
         event.listen(engine, "do_connect", _create_a_missing_database_file_private)
+        event.listen(engine, "connect", _erase_freed_sqlite_bytes)
     if make_url(url).get_backend_name() == "sqlite":
         event.listen(engine, "connect", _enable_sqlite_foreign_keys)
     return engine
@@ -115,6 +119,13 @@ def _enable_sqlite_foreign_keys(
 ) -> None:
     # SQLite ignores FOREIGN KEY clauses unless asked, per connection.
     dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+
+def _erase_freed_sqlite_bytes(
+    dbapi_connection: DBAPIConnection, _record: ConnectionPoolEntry
+) -> None:
+    # SQLite leaves freed bytes in the file unless asked, per connection.
+    dbapi_connection.execute("PRAGMA secure_delete=ON")
 
 
 def _create_a_missing_database_file_private(

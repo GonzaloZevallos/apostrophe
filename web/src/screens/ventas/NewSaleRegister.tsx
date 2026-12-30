@@ -184,7 +184,7 @@ export default function NewSaleRegister({
       </div>
       <section aria-label={REGISTER_TEXT.panelName} className="nv-register__panel">
         <div className="nv-register__head">
-          <h2 className="panel__titulo">{REGISTER_TEXT.panelTitle}</h2>
+          <h2 className="panel__titulo">{t('shell:sale')}</h2>
           <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onClose} />
         </div>
         <div className="nv-register__scroll">

@@ -17,13 +17,12 @@ import {
 import type { TFunction } from 'i18next'
 import type { CopyKey } from '../../i18n/resources.generated'
 import type { Label } from '../../i18n/label'
-import { STEP_STOCK_ENTRY } from '../../copy/inicio'
 
 export interface StepInfo {
   slug: StepSlug
   path: string
   required: boolean
-  /** A key where the shared words own the text, the step's own text otherwise. */
+  /** A key, resolved on every render. */
   title: Label
   /** The one line under the title: a key, resolved on every render. */
   why: CopyKey
@@ -36,7 +35,6 @@ export interface StepInfo {
 }
 
 const key = (value: CopyKey): Label => ({ kind: 'key', key: value })
-const text = (value: string): Label => ({ kind: 'text', text: value })
 
 export const STEPS: readonly StepInfo[] = [
   {
@@ -53,7 +51,7 @@ export const STEPS: readonly StepInfo[] = [
     slug: 'stock',
     path: ONBOARDING_STOCK,
     required: true,
-    title: text(STEP_STOCK_ENTRY),
+    title: key('inicio:stepStockEntry'),
     why: 'onboarding:withoutStockItCannotBeSold',
     shortName: key('onboarding:initialStockLower'),
     nameKey: 'common:initialStock',

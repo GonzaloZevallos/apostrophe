@@ -1,6 +1,8 @@
 ## Jobs
 
-**Cuando** algo cambia lo que dice mi Catalog (se registra o se elimina un precio, un producto se agota o vuelve, oculto, archivo, restauro o edito un producto, cambio el header o el footer, activo o desactivo el Bulk price), **quiero** que el Pinned catalog del chat de Telegram de mi negocio se actualice solo, después de haber visto un Test send en mi propio chat antes que los clientes, **para que** mis clientes nunca vean un precio desactualizado ni un producto que no puedo vender, y yo nunca tenga que acordarme de copiarlo, pegarlo y fijarlo de nuevo.
+**Cuando** algo cambia lo que dice mi Catalog (se registra o se elimina un precio, un producto se agota o vuelve, oculto, archivo, restauro o edito un producto, cambio el header, el footer o el Catalog language, activo o desactivo el Bulk price), **quiero** que el Pinned catalog del chat de Telegram de mi negocio se actualice solo, después de haber visto un Test send en mi propio chat antes que los clientes, **para que** mis clientes nunca vean un precio desactualizado ni un producto que no puedo vender, y yo nunca tenga que acordarme de copiarlo, pegarlo y fijarlo de nuevo.
+
+**Cuando** mis Customers leen un idioma distinto del que uso yo en la app, **quiero** que el Catalog de mi Business se escriba en el de ellos, tanto en lo que mando como en lo que queda fijado, **para que** el Catalog de cada día salga listo para ellos sin que yo reescriba ni traduzca nada. (Se define en catalog-language.md: acá lo sirve que Test it, Publish y la Upkeep usen el texto del Catalog language del Business. Ninguna pantalla ofrece todavía la elección.)
 
 **Cuando** conecto mi bot en Settings → Integrations y toco Test it, **quiero** que, si falla, me diga en una oración qué tengo que arreglar (el token, mi chat sin iniciar o mi número de chat), **para** arreglarlo desde el teléfono, probar de nuevo y llegar a publicar el Catalog sin adivinar ni pedirle ayuda a nadie.
 
@@ -43,7 +45,7 @@ Criterios de éxito:
 1. **Ningún paso propio**: una vez guardado un cambio que afecta al Catalog, el Pinned catalog ya lo muestra la próxima vez que alguien mira Telegram. Esto incluye una Price entry cuya fecha llega sin que nadie guarde nada.
 2. **Un mensaje, siempre el mismo**: Publish y la Upkeep editan el Pinned catalog en el lugar. El chat nunca se llena de Catalogs viejos. Cambiar el bot o el canal deja intacto el Pinned catalog del chat anterior, y se le avisa al vendedor.
 3. **Lo que leen los clientes es el Catalog**: el mismo texto que la vista previa de la app y que el Test send de Test it, con negrita real a partir del mismo emparejamiento de `**` de izquierda a derecha (ADR-0022).
-4. **Nunca sorprendido por una falla**: el guardado que disparó la Upkeep (venta, precio, Stock, retiro, edición del Catalog, archivar o restaurar, Pricing settings) siempre tiene éxito por su cuenta, y la Upkeep ocurre después. Un Pinned catalog trabado se muestra como "Out of date", con un motivo de una línea, en la pantalla del Catalog y en Home.
+4. **Nunca sorprendido por una falla**: el guardado que disparó la Upkeep (venta, precio, Stock, retiro, edición del Catalog, archivar o restaurar, Pricing settings) siempre tiene éxito por su cuenta, y la Upkeep ocurre después. Un Pinned catalog trabado se muestra como "Out of date", con un motivo de una línea, en la pantalla del Catalog y en Home. (La única excepción, aceptada, es un Catalog language guardado desconocido; ver Estado.)
 5. **Los Businesses nunca se mezclan y el token sigue secreto**: un bot, un token, un chat del canal y un chat propio por Business. El token nunca se vuelve a mostrar una vez guardado. Nada de la configuración ni de una Upkeep se filtra entre Businesses (ADR-0004, ADR-0005).
 6. **Hecho desde el teléfono**: la configuración, Find my chat y Test it en Integrations, Publish y ver si el Pinned catalog está Out of date en la pantalla del Catalog, y Publish catalog en Products funcionan todos desde el teléfono, sin llamar a la API a mano. Desde Integrations, un enlace simple lleva a la pantalla del Catalog para publicar.
 7. **Cada causa de un Test it fallido tiene su propio motivo fijo**, con una acción concreta.
@@ -200,7 +202,8 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - Se aplica a un chat del canal solo después del primer Publish exitoso a él.
 - **Disparadores**:
   - Price entries registradas o eliminadas;
-  - Catalog attributes, header o footer;
+  - Catalog attributes, header, footer o Catalog language (catalog-language.md). Un solo guardado que cambia el header, el footer y el idioma juntos hace una sola edición;
+  - un cambio guardado del idioma de la app (stored-language.md). Nunca cambia el texto, así que no edita un Pinned catalog al día: solo reintenta una edición que había fallado;
   - un Product renombrado;
   - un Product archivado o restaurado (varieties.md);
   - Stock entries registradas, editadas o eliminadas;
@@ -210,6 +213,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
   - un guardado de Settings → Currency and decimals que cambia el símbolo o los decimales (money.md), ya que el Catalog escribe el dinero con ellos;
   - el comienzo de un nuevo día en hora argentina, para las Price entries que entran en vigencia ese día.
 - **Regla**: el texto se vuelve a armar ante un disparador. El Pinned catalog se edita solo si el texto nuevo difiere del **Last published text**. Reponer un Product que ya está en el Catalog, o retirar gramos dejándolo con Stock mayor que cero, no envía nada.
+- **Un cambio de Catalog language** no pide otro Test send: si cambia el texto, es una edición en el lugar como cualquier otra.
 - **Solo edita.** La Upkeep nunca envía un mensaje nuevo, ni siquiera cuando el viejo se eliminó a mano.
 - **El guardado que la dispara nunca espera a Telegram**:
   - responde y muestra su propio toast por su cuenta;
@@ -234,6 +238,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - **No lo afectan Test it ni Find my chat**: sus fallas nunca cambian el estado.
 - **Antes del primer Publish de todos**: no se muestra ningún estado.
 - **Reintentos**: una Upkeep fallida se reintenta automáticamente con el próximo disparador, o con Publish (de cualquiera de los dos caminos). No hay control de reintento.
+- **Un Catalog language guardado desconocido** (catalog-language.md): Test it, Publish y la Upkeep fallan sin llamar a Telegram, y `GET /api/pinned-catalog` y su estado también fallan. El Pinned catalog no se muestra como Out of date, así que Home no muestra su aviso, y Publish catalog de Products muestra su línea de falla genérica sin enviar nada. Es una consecuencia aceptada: ninguna ruta puede guardar un valor así.
 - **Dónde se muestra**:
   - en la pantalla del Catalog, junto a su Publish (catalog.md);
   - en Home: mientras el estado es "Out of date", la línea fija "Your Telegram catalog is out of date", que abre la pantalla del Catalog. Es un aviso, no una cifra (results.md);
@@ -242,6 +247,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 ### Cuando nada califica
 
 - El Pinned catalog, Test it y Publish usan: el header, después "Nothing to offer for now.", después el footer. Un header o un footer en blanco se deja afuera.
+- **Con Catalog language `spanish`**, usan solo el header y el footer del vendedor, sin ninguna línea de la app. Si los dos están en blanco, usan "Nothing to offer for now.", en inglés, porque Telegram necesita algún texto. La Forced language no cambia ninguno de los dos casos.
 - Esto cuenta como "Up to date".
 - El estado vacío propio de la pantalla del Catalog y Copy no cambian: no hay nada para copiar (catalog.md).
 - Cuando un Product vuelve a calificar, la Upkeep restaura el Catalog completo.
@@ -257,6 +263,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 ### El texto
 
 - Exactamente el texto del Catalog del único autor (ADR-0022), que nunca incluye un Archived product, nunca lleva un VIP price y lleva la línea de Bulk price solo mientras Bulk price está activado (catalog.md).
+- Su disposición y su idioma los decide el Catalog language del Business (catalog-language.md), nunca su Stored language, igual en Test it, Publish y la Upkeep.
 - Los marcadores `**` pasan a ser negrita real de Telegram, emparejados de izquierda a derecha. Un `**` final sin pareja se muestra como se tipeó.
 - El Test send y la copia publicada son idénticos para los mismos datos.
 - **Largo**: se mide como lo mide Telegram, sobre el mensaje tal como se envía. Por encima del límite de Telegram nunca se parte ni se corta; se rechaza, como se dijo arriba.
@@ -296,6 +303,15 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 ## Métricas
 
 - **Matriz de disparadores (criterio 1)**: para cada disparador, incluidos los Stock withdrawals, el cambio de día, archivar y restaurar un Product y un guardado de Prices, se intenta una edición exactamente cuando el texto armado difiere del Last published text. Un retiro que lleva el Stock de un Product a cero o menos edita el Pinned catalog; uno que deja el texto sin cambios no envía nada. Cambiar Bulk price en un Business con un Bulk price en vigencia edita el Pinned catalog; cambiar solo VIP customers no envía nada, ya que el texto no cambia. 100% de aprobación.
+- **Cambio de Catalog language (criterios 1, 2, 3)**, con Telegram simulado:
+  - un guardado que cambia el idioma y el texto hace exactamente 1 edición en el lugar, 0 mensajes nuevos y no pide otro Test send;
+  - un guardado que cambia el header, el footer y el idioma juntos hace exactamente 1 edición; uno que deja el texto idéntico hace 0;
+  - dos Businesses con idiomas distintos reciben cada uno su texto en la misma corrida de comienzo del día;
+  - un cambio del idioma de la app hace 0 ediciones con el Pinned catalog al día; después de una edición fallida la reintenta exactamente 1 vez, con 0 mensajes nuevos;
+  - con `spanish` y nada para ofrecer, Telegram recibe solo el header y el footer, o "Nothing to offer for now." si los dos están en blanco;
+  - con un valor guardado desconocido, Test it, Publish y la Upkeep hacen 0 llamadas a Telegram y el log no tiene ningún texto del Catalog.
+
+  100% de aprobación.
 - **Un mensaje por chat (criterio 2)**:
   - un envío por chat del canal, después solo ediciones: 0 envíos nuevos mientras existe ese mensaje;
   - un cambio de canal o de token da exactamente un envío nuevo, y 0 llamadas posteriores contra el mensaje viejo;

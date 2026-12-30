@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { Me } from '../../api/me'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import common from '../../copy/locales/en/common.json'
+import inicio from '../../copy/locales/en/inicio.json'
 import onboarding from '../../copy/locales/en/onboarding.json'
 import {
   applyShownLanguage,
@@ -32,7 +33,7 @@ const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner'
 
 /** Every value is its own marker: `de:<key>`. */
 const markers = (words: object) => Object.fromEntries(Object.keys(words).map((name) => [name, `de:${name}`]))
-const MARKERS = { common: markers(common), onboarding: markers(onboarding) }
+const MARKERS = { common: markers(common), inicio: markers(inicio), onboarding: markers(onboarding) }
 
 function progress(states: StepState[]): OnboardingProgress {
   return {
@@ -66,6 +67,7 @@ function inRouter(element: React.ReactNode, answer: OnboardingProgress) {
 
 async function switchToGerman(): Promise<void> {
   addFixtureNamespace('common', MARKERS.common, 'de')
+  addFixtureNamespace('inicio', MARKERS.inicio, 'de')
   addFixtureNamespace('onboarding', MARKERS.onboarding, 'de')
   setLocaleLoader(() => Promise.resolve(MARKERS))
   clearMissingKeys()
@@ -82,6 +84,7 @@ afterEach(() => {
   setLocaleLoader(loadLocale)
   resetToBootLanguage()
   removeFixtureNamespace('common', 'de')
+  removeFixtureNamespace('inicio', 'de')
   removeFixtureNamespace('onboarding', 'de')
 })
 
@@ -108,8 +111,11 @@ test('a step frame re-renders its key title and `why` in place on a switch', asy
   const title = screen.getByRole('heading', { name: 'Expense categories' })
   const english = resolveKey(englishBundle(), 'onboarding:theyOrganiseWhatYouSpend')
   const why = screen.getByText(english)
+  const badge = screen.getByText('Optional')
 
   await switchToGerman()
+
+  expect(screen.getByText('de:checklistOptional')).toBe(badge)
 
   expect(screen.getByRole('heading', { name: 'de:expenseCategories' })).toBe(title)
   expect(screen.queryByText('Expense categories')).not.toBeInTheDocument()

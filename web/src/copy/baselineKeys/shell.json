@@ -2,5 +2,8 @@
   "shell.ts:SHELL_TEXT.customer": { "key": "shell:customer" },
   "shell.ts:SHELL_TEXT.newExpense": { "key": "shell:newExpense" },
   "shell.ts:SHELL_TEXT.gettingStarted": { "key": "shell:gettingStarted" },
-  "shell.ts:SHELL_TEXT.navigation": { "key": "shell:navigation" }
+  "shell.ts:SHELL_TEXT.navigation": { "key": "shell:navigation" },
+  "shell.ts:SHELL_TEXT.sale": { "key": "shell:sale" },
+  "sales.ts:SALES_TEXT.newSaleRegister.panelTitle": { "key": "shell:sale" },
+  "customers.ts:CUSTOMERS_TEXT.saleTitle": { "key": "shell:sale" }
 }

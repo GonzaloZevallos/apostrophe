@@ -4,25 +4,13 @@ refusal never echoes what was typed (CODING_STANDARDS §9), and that a new busin
 opens with its default header and footer already there.
 """
 
-from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
-from app.catalog.application.ports import (
-    CatalogLanguage,
-    CatalogMoneyFormat,
-    CatalogPricingSettings,
-    CatalogWordsSource,
-)
-from app.clock import business_day
-from app.pinned_catalog.adapters.publishable_catalog import publishable_text
-from tests.conftest import MovableClock
 from tests.fakes.archive import archive_by_hand
 
 TODAY = "2026-10-02"
@@ -136,6 +124,90 @@ def test_only_in_varieties_qualify_for_the_text(client: TestClient) -> None:
     assert "Hidden one" not in catalog["text"]
 
 
+def _catalog_text(client: TestClient) -> str:
+    catalog_text: str | None = client.get("/catalog").json()["text"]
+    assert catalog_text is not None
+    return catalog_text
+
+
+def _describe(engine: Engine, variety_id: int, description: str) -> None:
+    """No route accepts a description, so a test writes the column of a row already saved."""
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": description, "id": variety_id},
+        )
+        assert written.rowcount == 1
+
+
+def test_a_stored_description_ends_its_products_block_in_the_catalog_text(
+    client: TestClient, other_client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _price(client, variety_id)
+    _stock(client, variety_id, "50")
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": True, "emoji": None, "indica_share": 50, "aroma": "dulce"},
+    )
+    assert saved.status_code == 200, saved.text
+    blanked = client.put("/catalog/header-footer", json={"header": "", "footer": ""})
+    assert blanked.status_code == 200, blanked.text
+    theirs = _variety(other_client, "Theirs")
+    _price(other_client, theirs)
+    _stock(other_client, theirs, "50")
+    before = _catalog_text(client)
+    theirs_before = _catalog_text(other_client)
+
+    _describe(engine, variety_id, "First line\nSecond line")
+
+    assert _catalog_text(client) == before + "\nFirst line\nSecond line"
+    theirs_after = _catalog_text(other_client)
+    assert theirs_after == theirs_before
+    assert "First line" not in theirs_after
+
+
+def test_a_description_never_puts_a_product_into_the_catalog_text(
+    client: TestClient, engine: Engine
+) -> None:
+    qualifying = _variety(client, "Qualifies")
+    _price(client, qualifying)
+    _stock(client, qualifying, "50")
+    hidden = _variety(client, "Hidden one")
+    archived = _variety(client, "Archived one")
+    unpriced = _variety(client, "Unpriced one")
+    out_of_stock = _variety(client, "Out of stock one")
+    for variety_id in (hidden, archived, out_of_stock):
+        _price(client, variety_id)
+    for variety_id in (hidden, archived, unpriced):
+        _stock(client, variety_id, "50")
+    described = {
+        hidden: "Text of the hidden one",
+        archived: "Text of the archived one",
+        unpriced: "Text of the unpriced one",
+        out_of_stock: "Text of the out of stock one",
+    }
+    for variety_id, description in described.items():
+        saved = client.put(
+            f"/catalog/products/{variety_id}",
+            json={
+                "shown": variety_id != hidden,
+                "emoji": None,
+                "indica_share": None,
+                "aroma": None,
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        _describe(engine, variety_id, description)
+    archive_by_hand(engine, archived)
+
+    catalog_text = _catalog_text(client)
+
+    assert "Qualifies" in catalog_text
+    for description in described.values():
+        assert description not in catalog_text
+
+
 def test_nothing_qualifies_answers_a_null_text(client: TestClient) -> None:
     catalog = client.get("/catalog").json()
 
@@ -188,13 +260,6 @@ def test_the_catalog_language_is_stored_kept_when_not_given_and_switched_back(
     assert client.get("/catalog").json()["catalog_language"] == "english"
 
 
-def _qualifying_variety(client: TestClient, name: str) -> int:
-    variety_id = _variety(client, name)
-    _price(client, variety_id)
-    _stock(client, variety_id, "50")
-    return variety_id
-
-
 def _stored_header_footer(engine: Engine) -> tuple[str, str, str]:
     with engine.connect() as connection:
         header, footer, language = connection.execute(
@@ -208,22 +273,6 @@ def _store_by_hand(engine: Engine, catalog_language: str) -> None:
         connection.execute(
             text("UPDATE catalog_header_footer SET catalog_language = :value"),
             {"value": catalog_language},
-        )
-
-
-def _publishable(app: FastAPI, engine: Engine, clock: MovableClock) -> str:
-    with engine.connect() as connection:
-        business_id = connection.execute(text("SELECT id FROM business")).scalar_one()
-    state = app.state
-    with Session(engine) as session:
-        return publishable_text(
-            session,
-            business_id,
-            business_day(clock()),
-            cast(Callable[[Session, int], CatalogPricingSettings], state.catalog_pricing_settings),
-            cast(Callable[[Session, int], CatalogMoneyFormat], state.catalog_money_format),
-            cast(CatalogWordsSource, state.catalog_words),
-            cast(Callable[[Session], CatalogLanguage], state.catalog_language),
         )
 
 
@@ -294,25 +343,6 @@ def test_saving_the_catalog_language_never_changes_another_businesss(
     assert other_client.get("/catalog").json()["catalog_language"] == "english"
 
 
-def test_the_catalog_text_is_identical_under_both_catalog_languages(
-    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
-) -> None:
-    _qualifying_variety(client, "Same words")
-
-    texts = []
-    published = []
-    for catalog_language in ("english", "spanish"):
-        saved = _save_header_footer(client, catalog_language=catalog_language)
-        assert saved["catalog_language"] == catalog_language
-        texts.append(client.get("/catalog").json()["text"])
-        published.append(_publishable(app, engine, clock))
-
-    assert texts[0] is not None and "Same words" in texts[0]
-    assert "Same words" in published[0]
-    assert texts[0] == texts[1]
-    assert published[0] == published[1]
-
-
 def test_reading_the_catalog_over_a_corrupt_catalog_language_raises(
     client: TestClient, engine: Engine
 ) -> None:
@@ -343,15 +373,6 @@ def test_a_save_naming_a_language_replaces_a_corrupt_one(
 
     assert saved["catalog_language"] == "spanish"
     assert _stored_header_footer(engine) == ("Hola", "Chau", "spanish")
-
-
-def test_the_published_text_never_reads_the_catalog_language(
-    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
-) -> None:
-    _qualifying_variety(client, "Still published")
-    _store_by_hand(engine, "klingon")
-
-    assert "Still published" in _publishable(app, engine, clock)
 
 
 def test_an_invalid_emoji_is_refused_without_echoing_the_aroma(client: TestClient) -> None:
@@ -504,6 +525,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": None,
             "indica_share": None,
             "aroma": None,
+            "description": None,
         },
         {
             "product_id": plain,
@@ -512,6 +534,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": None,
             "indica_share": None,
             "aroma": None,
+            "description": None,
         },
         {
             "product_id": zeta,
@@ -520,6 +543,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": "🌿",
             "indica_share": 70,
             "aroma": "Cítrico",
+            "description": None,
         },
     ]
     assert live not in [row["product_id"] for row in response.json()]
@@ -532,3 +556,103 @@ def test_archived_is_an_empty_list_when_nothing_is_archived(client: TestClient) 
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+DESCRIPTION = "First line\nSecond line\n\nAfter a blank line"
+
+
+def _description_on(client: TestClient, path: str, variety_id: int) -> str | None:
+    """The `description` one of the two Catalog reads answers for a Product it lists."""
+    body = client.get(path).json()
+    rows = body if path == "/catalog/archived" else body["products"]
+    (row,) = [r for r in rows if r["product_id"] == variety_id]
+    description: str | None = row["description"]
+    return description
+
+
+def _listed_on(client: TestClient) -> tuple[list[int], list[int]]:
+    live = [r["product_id"] for r in client.get("/catalog").json()["products"]]
+    archived = [r["product_id"] for r in client.get("/catalog/archived").json()]
+    return live, archived
+
+
+_NOTHING_SET: dict[str, Any] = {"shown": True, "emoji": None, "indica_share": None, "aroma": None}
+
+
+def test_the_catalog_returns_a_stored_description_as_stored(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
+
+
+def test_an_archived_products_stored_description_is_returned_as_stored(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+    archive_by_hand(engine, variety_id)
+
+    assert _description_on(client, "/catalog/archived", variety_id) == DESCRIPTION
+
+
+def test_a_product_with_no_description_reads_a_null_one_on_both_reads(client: TestClient) -> None:
+    """With and without an attributes row, the key is there and null."""
+    no_row = _variety(client, "No row")
+    no_description = _variety(client, "No description")
+    _set_attributes(client, no_description, _NOTHING_SET)
+
+    for variety_id in (no_row, no_description):
+        assert _description_on(client, "/catalog", variety_id) is None
+
+    for variety_id in (no_row, no_description):
+        archived = client.post(f"/api/products/{variety_id}/archive")
+        assert archived.status_code == 200, archived.text
+        assert _description_on(client, "/catalog/archived", variety_id) is None
+
+
+def test_a_description_follows_its_product_through_archive_restore_and_delete(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    archived = client.post(f"/api/products/{variety_id}/archive")
+
+    assert archived.status_code == 200, archived.text
+    assert _listed_on(client) == ([], [variety_id])
+    assert _description_on(client, "/catalog/archived", variety_id) == DESCRIPTION
+
+    restored = client.post(f"/api/products/{variety_id}/restore")
+
+    assert restored.status_code == 200, restored.text
+    assert _listed_on(client) == ([variety_id], [])
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
+
+    deleted = client.delete(f"/api/products/{variety_id}")
+
+    assert deleted.status_code == 204, deleted.text
+    assert _listed_on(client) == ([], [])
+
+
+def test_saving_the_other_attributes_answers_the_stored_description(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": False, "emoji": "🌿", "indica_share": 30, "aroma": "dulce"},
+    )
+
+    assert saved.status_code == 200, saved.text
+    (row,) = saved.json()["products"]
+    assert (row["aroma"], row["description"]) == ("dulce", DESCRIPTION)
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION

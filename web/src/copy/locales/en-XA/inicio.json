@@ -1,0 +1,40 @@
+{
+  "pinnedCatalogOutOfDate": "⟦Ýöûř Ťèłèĝřåṁ çåťåłöĝ ìš öûť öḟ đåťè·~·~·~·~·~·~·⟧",
+  "checklistRequired": "⟦Řèǫûìřèđ·~·⟧",
+  "checklistOptional": "⟦Öṗťìöňåł·~·⟧",
+  "stepStockEntry": "⟦Åđđ ŵĥåť ýöû ĥåṽè ťöđåý·~·~·~·~·⟧",
+  "stepSecondUser": "⟦Ìňṽìťè å ṗåřťňèř·~·~·~⟧",
+  "loQueTeQueda": "⟦Ŵĥåť ýöû ĥåṽè łèḟť·~·~·~·⟧",
+  "desde0": "⟦šìňçè {{date}}·~·⟧",
+  "sinceDate": "⟦ · šìňçè {{date}}·~·~⟧",
+  "vendisteHoy": "⟦Ýöû šöłđ ťöđåý·~·~·⟧",
+  "vendisteEstaSemana": "⟦Ýöû šöłđ ťĥìš ŵèèķ·~·~·~·⟧",
+  "vendisteEsteMes": "⟦Ýöû šöłđ ťĥìš ṁöňťĥ·~·~·~·⟧",
+  "regalaste": "⟦Ýöû ĝåṽè åŵåý·~·~·⟧",
+  "giftsWithoutCost": "⟦ŵìťĥöûť çöšť·~·~·⟧",
+  "pendingCostNote": "⟦ìňçłûđèš ṗèňđìňĝ çöšť·~·~·~·~⟧",
+  "n0Promedio12": "⟦{{sales}} · åṽèřåĝè {{amount}}·~·~⟧",
+  "weekday": {
+    "monday": "⟦Ṁöňđåý·~·⟧",
+    "tuesday": "⟦Ťûèšđåý·~·⟧",
+    "wednesday": "⟦Ŵèđňèšđåý·~·~⟧",
+    "thursday": "⟦Ťĥûřšđåý·~·⟧",
+    "friday": "⟦Ḟřìđåý·~·⟧",
+    "saturday": "⟦Šåťûřđåý·~·⟧",
+    "sunday": "⟦Šûňđåý·~·⟧"
+  },
+  "month": {
+    "january": "⟦Ĵåňûåřý·~·⟧",
+    "february": "⟦Ḟèƀřûåřý·~·⟧",
+    "march": "⟦Ṁåřçĥ·~⟧",
+    "april": "⟦Åṗřìł·~⟧",
+    "may": "⟦Ṁåý·~⟧",
+    "june": "⟦Ĵûňè·~⟧",
+    "july": "⟦Ĵûłý·~⟧",
+    "august": "⟦Åûĝûšť·~·⟧",
+    "september": "⟦Šèṗťèṁƀèř·~·~⟧",
+    "october": "⟦Öçťöƀèř·~·⟧",
+    "november": "⟦Ňöṽèṁƀèř·~·⟧",
+    "december": "⟦Ðèçèṁƀèř·~·⟧"
+  }
+}

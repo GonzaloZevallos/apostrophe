@@ -105,7 +105,9 @@ interface BotonIconOnlyCommon extends BotonCommon {
   variant: 'icon'
   /** The control's name: the exact current word of the action. */
   ariaLabel: string
-  /** Placement and size of the slot it fills (the debtor row's Reminder), never a look of its own. */
+  /** Placement and size of the slot it fills (the debtor row's Reminder), never a look of its own, with two
+   * named exceptions: the bar's + (`.bar-inferior__mas`) and, second, the Sliding row's revealed action
+   * (`.sliding-row__action`, its look in `SlidingRow.css`). */
   className?: string
   /** `-1` for a control that is a mouse convenience and never a Tab stop (a result row's Add). */
   tabIndex?: -1

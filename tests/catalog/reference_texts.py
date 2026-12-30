@@ -26,9 +26,14 @@ def entry(
     bulk_price: int | None = None,
     bulk_minimum: str | None = None,
     unit: Unit = Unit.GRAM,
+    description: str | None = None,
 ) -> CatalogEntry:
     attributes = CatalogAttributes.of(
-        shown=True, emoji=emoji, indica_share=indica_share, aroma=aroma
+        shown=True,
+        emoji=emoji,
+        indica_share=indica_share,
+        aroma=aroma,
+        description=description,
     )
     price = CatalogPrice(
         list_price=Money.of_units(list_price),

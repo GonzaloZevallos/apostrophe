@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-29
-summary: "las fotos de Product viven en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre foto y miniatura, 65 fotos por Business y 4 Businesses; es una cuenta todavía sin probar contra el límite de la copia diaria"
+summary: "las fotos de Product viven en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre foto y miniatura, 65 fotos por Business y 4 Businesses; una prueba selló la copia con ese presupuesto completo y quedó por debajo del límite de la copia diaria"
 ---
 
 # Las fotos de Product viven en el archivo de la base de datos, con un presupuesto fijo
@@ -18,8 +18,8 @@ copiar, exportar y borrar un segundo almacén.
 - Pasar a Turso (ADR-0016) necesita su propio camino de copia.
 - El Business export y la Business removal llegan a las fotos por las tablas de ese archivo (ADR-0015). Por eso la
   tabla que agregue una parte posterior tiene que llevar `business_id`.
-- Hoy el Restore drill (`scripts/drill.py`) comprueba que la base esté sana y compara la cantidad de filas. No detecta
-  una foto dañada dentro de una base sana: ese chequeo falta construirlo.
+- El Restore drill (`scripts/drill.py`) comprueba que la base esté sana, compara la cantidad de filas y vuelve a
+  calcular el checksum de cada foto, así que detecta una foto dañada dentro de una base sana.
 
 ## El presupuesto
 
@@ -31,13 +31,16 @@ Business como máximo y 4 Businesses.
 - Sobran 14.499.840 bytes, o 10.305.536 después de cuatro logos de 1 MiB (`MAX_LOGO_BYTES` en
   `app/business_logo/domain/business_logo.py`). Ese resto no es espacio libre: ahí también van las páginas de la base,
   lo que agregan tar y `age`, y todos los demás datos.
-- Si la prueba posterior falla, el par de foto y miniatura baja a 250 KB (256.000 bytes). Las 65 fotos no bajan.
+- Si esa prueba deja de pasar, el par de foto y miniatura baja a 250 KB (256.000 bytes). Las 65 fotos no bajan.
 
-## Lo que no está probado
+## Lo que está probado y lo que no
 
-El presupuesto es una cuenta. La copia se lleva páginas enteras (`snapshot` en `scripts/backup_copy.py`), así que
-también puede contar las páginas que liberan las fotos reemplazadas o quitadas. La prueba posterior debería incluir
-reemplazos de fotos con el límite lleno.
+`tests/deploy/test_photo_size_proof.py` llena las 4 × 65 fotos al máximo, con datos que no se comprimen, más cuatro
+rellenos de 1 MiB en lugar de los logos. Como la copia se lleva páginas enteras (`snapshot` en
+`scripts/backup_copy.py`), antes reemplaza, quita y vuelve a agregar fotos con el límite lleno. La copia sellada pesó
+84.623.818 bytes, 9.748.022 por debajo del límite, y el Restore drill pasó sobre ella.
+
+La prueba cubre solo las fotos y el relleno de los logos. Los demás datos ocupan parte del lugar que queda.
 
 ## Copias y subida
 

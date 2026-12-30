@@ -63,6 +63,8 @@ classDiagram
   }
   class read_catalog {
   }
+  class read_product_text {
+  }
   class set_header_footer {
   }
   class set_variety_attributes {
@@ -71,6 +73,9 @@ classDiagram
   any_qualifies --> read_catalog
   read_archived --> ports
   read_catalog --> ports
+  read_product_text --> errors
+  read_product_text --> ports
+  read_product_text --> read_catalog
   set_header_footer --> ports
   set_header_footer --> read_catalog
   set_variety_attributes --> errors
@@ -97,11 +102,12 @@ classDiagram
   }
   class CatalogAttributes {
     aroma : Aroma #124; None
+    description : ProductDescription #124; None
     emoji : CatalogEmoji #124; None
     indica_share : IndicaShare #124; None
     shown : bool
     default() CatalogAttributes
-    of(shown: bool, emoji: str #124; None, indica_share: int #124; None, aroma: str #124; None) CatalogAttributes
+    of(shown: bool, emoji: str #124; None, indica_share: int #124; None, aroma: str #124; None, description: str #124; None) CatalogAttributes
   }
   class CatalogEmoji {
     value : str
@@ -142,6 +148,9 @@ classDiagram
     price_per_unit
     unit_abbr : Callable~~Unit~, str~
   }
+  class DescriptionTooLong {
+    code : ClassVar~str~
+  }
   class EmojiInvalid {
     code : ClassVar~str~
   }
@@ -159,6 +168,10 @@ classDiagram
   }
   class PriceLine {
   }
+  class ProductDescription {
+    text : str
+    of(raw: str) ProductDescription #124; None
+  }
   class SpanishWords {
     bulk_from : str
     hybrid_heading : str
@@ -174,6 +187,7 @@ classDiagram
   CatalogEntry --> CatalogPrice : price
   CatalogWords --> BulkLine : bulk
   CatalogWords --> PriceLine : price_per_unit
+  DescriptionTooLong --|> CatalogRuleBroken
   EmojiInvalid --|> CatalogRuleBroken
   FooterTooLong --|> CatalogRuleBroken
   HeaderTooLong --|> CatalogRuleBroken
@@ -186,6 +200,7 @@ classDiagram
 classDiagram
   class ArchivedCatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     indica_share : int #124; None
     name : str
@@ -194,7 +209,7 @@ classDiagram
   }
   class CatalogAttributesRepository {
     all() dict~int, CatalogAttributes~
-    put(variety_id: int, attributes: CatalogAttributes) None
+    put(variety_id: int, attributes: CatalogAttributes, description: ProductDescription #124; None #124; Keep) None
   }
   class CatalogHeaderFooterRepository {
     get() CatalogHeaderFooter
@@ -226,6 +241,7 @@ classDiagram
   }
   class CatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     id : int
     indica_share : int #124; None
@@ -245,6 +261,13 @@ classDiagram
   }
   class HeaderFooterDefaults {
     for_language(language: Language) CatalogHeaderFooter
+  }
+  class Keep {
+    name
+  }
+  class ProductTextView {
+    state : Literal
+    text : str #124; None
   }
 ```
 

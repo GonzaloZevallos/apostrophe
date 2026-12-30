@@ -30,6 +30,12 @@ reference. This part adds the front module graph (dependency-cruiser) and the st
    `--output-type json` cruise) is not needed. Every run passes `--include-only` anchored at `^src/`, so
    no `node_modules` node is drawn. The exclusions (test files, test-only helpers) live only in
    `web/scripts/docs/front-exclude.json`, which `web/.dependency-cruiser.cjs` reads.
+   *Amended 2026-12-29, GH-2417: each exclusion is now its own file, `web/scripts/docs/front-exclude/<slug>.json`,
+   holding one bare JSON string (the regex) and a newline. `<slug>` is the pattern without a leading
+   `^src/`, each run of characters outside `[A-Za-z0-9_]` turned into one `-`, with no `-` at either end
+   (`entry_name` in `scripts/docs/front.py`). The generator validates the entries before depcruise reads
+   them. The array `front-exclude.json` is gone: the directory is the only source, and whoever wires a
+   module deletes its file.*
 5. **Attribution.** Redocly's sidebar draws an "API docs by Redocly" anchor, unconditionally; no theme
    option removes it. The generator removes only the `href` attribute of that one anchor and leaves every
    other byte alone. Any other external `src` or `href` fails the run. Redocly is run with

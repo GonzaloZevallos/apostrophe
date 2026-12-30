@@ -202,15 +202,16 @@ Run these from the checkout root, in one terminal:
    close what is using it and repeat.
 
 A run opens the copy in a temporary directory of its own, checks it, compares each
-table's row count with the recorded one and removes that directory before it prints
-anything. It prints its report on stdout: `integrity:` (`ok` or `not sound`), `row counts:`
+table's row count with the recorded one, recomputes each Product photo's checksum and
+removes that directory before it prints anything. It prints its report on stdout: `integrity:` (`ok` or `not sound`), `row counts:`
 (one table per line) and `latest change:` (the newest across `sale`, `payment`,
 `stock_entry` and `expense`, in UTC, or `none recorded`). A `warning:` line follows when
 that change is more than 2 days old; it measures the last recorded change, not the copy's
 age, and does not change the result. A reading that failed is left out of the report.
 
-The copy passes only when integrity is `ok`, no reading failed and every table matches its
-recorded count: exit status 0 and no failure line. A database with no tables does not
+The copy passes only when integrity is `ok`, no reading failed, every table matches its
+recorded count and every Product photo matches its checksum: exit status 0 and no failure
+line. A database with no tables does not
 pass. When the drill does not pass it exits 1, or 128 plus the signal number when it was
 interrupted, and its last line, on stderr, is one of these (when stderr cannot be written,
 the line is lost and the exit status is the only sign):
@@ -226,7 +227,8 @@ the line is lost and the exit status is the only sign):
   `uv run --locked`, as above, which installs the library.
 - `check failed: the copy is damaged, cannot be read or does not match its recorded
   counts.` — get another copy. When they are known, the same line goes on with
-  `Tables that differ: <name>, <name>.`
+  `Tables that differ: <name>, <name>.` `product_photo` there can mean a lost row or
+  changed bytes: a photo, thumbnail or checksum that no longer matches.
 - `drill could not run on this machine: this says nothing about the copy.` — fix the
   machine (disk space, permissions, memory, `TMPDIR`) and run the drill again. A report
   that cannot be written in full (stdout closed, a full disk, a pipe closed early) ends this

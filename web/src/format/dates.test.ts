@@ -302,7 +302,7 @@ describe('formatDateLine', () => {
     ['2026-11-28', 'Saturday 28 November'],
     ['2026-11-29', 'Sunday 29 November'],
   ])('names the weekday of %s', (iso, line) => {
-    expect(formatDateLine(iso)).toBe(line)
+    expect(formatDateLine(iso, testT)).toBe(line)
   })
 
   test.each([
@@ -319,12 +319,12 @@ describe('formatDateLine', () => {
     ['2026-11-01', 'Sunday 1 November'],
     ['2026-12-01', 'Tuesday 1 December'],
   ])('names the month of %s', (iso, line) => {
-    expect(formatDateLine(iso)).toBe(line)
+    expect(formatDateLine(iso, testT)).toBe(line)
   })
 
   test('writes a single-digit day with no leading zero and a double-digit day as it is', () => {
-    expect(formatDateLine('2026-10-09')).toBe('Friday 9 October')
-    expect(formatDateLine('2026-10-29')).toBe('Thursday 29 October')
+    expect(formatDateLine('2026-10-09', testT)).toBe('Friday 9 October')
+    expect(formatDateLine('2026-10-29', testT)).toBe('Thursday 29 October')
   })
 
   test.each([
@@ -332,16 +332,21 @@ describe('formatDateLine', () => {
     ['2027-01-01', 'Friday 1 January'],
     ['2028-02-29', 'Tuesday 29 February'],
   ])('crosses the year and the leap day: %s', (iso, line) => {
-    expect(formatDateLine(iso)).toBe(line)
+    expect(formatDateLine(iso, testT)).toBe(line)
+  })
+
+  test('takes the weekday and month words from the `t` it is given', () => {
+    const marker = ((key: string) => `<${key}>`) as unknown as TFunction
+    expect(formatDateLine('2026-10-29', marker)).toBe('<inicio:weekday.thursday> 29 <inicio:month.october>')
   })
 
   test.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('does not move with the device zone (%s)', (zone) => {
     vi.stubEnv('TZ', zone)
-    expect(formatDateLine('2026-10-29')).toBe('Thursday 29 October')
-    expect(formatDateLine('2026-11-23')).toBe('Monday 23 November')
+    expect(formatDateLine('2026-10-29', testT)).toBe('Thursday 29 October')
+    expect(formatDateLine('2026-11-23', testT)).toBe('Monday 23 November')
   })
 
   test.each(['2026-13-01', '2026-00-10', '2026-02-30', '2026-10-00', '29/10/2026', '', '2026-10-9'])('throws for %j', (iso) => {
-    expect(() => formatDateLine(iso)).toThrow()
+    expect(() => formatDateLine(iso, testT)).toThrow()
   })
 })

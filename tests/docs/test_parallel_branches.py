@@ -9,25 +9,31 @@ branch's copy when a branch is merged into master. The generator is never run by
 `index_text` says what the page must be and the tests write it where a person would run
 `generate`. Add/add merges cleanly through the driver; a file deleted on one side and edited on
 the other still conflicts, because git does not call a driver for it. Without the driver the
-same merges conflict. Git is run with the user's and the system's config switched off and every
-setting explicit; a missing git binary fails the test, it never skips it.
+same merges conflict. The front exclusions need no driver: two branches that each add their own
+entry file under `web/scripts/docs/front-exclude/` merge, while two that each append a line to
+the old array `front-exclude.json` conflict. Git is run with the user's and the system's config
+switched off and every setting explicit; a missing git binary fails the test, it never skips it.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
 
 from scripts.docs.adr_index import index_text
+from scripts.docs.front import PATTERNS_DIR, entry_name, load_patterns
 from scripts.docs.owned_paths import owned_paths
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INDEX = "docs/architecture/decisiones.md"
 GENERATED_NEW = "docs/architecture/generated/added-on-both-sides.md"
+OLD_ARRAY = "web/scripts/docs/front-exclude.json"
 
 _GIT_ENV = {
     **os.environ,
@@ -261,3 +267,53 @@ def test_without_the_driver_the_same_merges_conflict(tmp_path: Path) -> None:
 
     assert merged.returncode != 0
     assert _unmerged(repo) == set(_owned_files())
+
+
+def _append_array(repo: Path, pattern: str) -> None:
+    """The old array as it was edited by hand: one pattern per line, the new one last."""
+    path = repo / OLD_ARRAY
+    patterns = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    path.write_text(json.dumps([*patterns, pattern], indent=2) + "\n", encoding="utf-8")
+
+
+def _add_entry(repo: Path, pattern: str) -> None:
+    path = repo / PATTERNS_DIR / entry_name(pattern)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(pattern) + "\n", encoding="utf-8")
+
+
+def _two_branches_excluding(repo: Path, add: Callable[[Path, str], None]) -> None:
+    """Main holds one entry and the old one-line array; `a` and `b` each exclude one more module."""
+    _add_entry(repo, "^src/test/")
+    _append_array(repo, "^src/base/")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "exclusions")
+    for branch in ("a", "b"):
+        _git(repo, "checkout", "-b", branch, "main")
+        add(repo, f"^src/{branch}/")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", f"exclude {branch}")
+        _git(repo, "checkout", "main")
+
+
+def test_two_branches_that_each_add_an_entry_file_merge(tmp_path: Path) -> None:
+    repo = _repo_with_base(tmp_path)
+    _two_branches_excluding(repo, _add_entry)
+
+    first = _merge(repo, "a")
+    second = _merge(repo, "b")
+
+    assert (first.returncode, second.returncode) == (0, 0), second.stdout
+    assert _unmerged(repo) == set()
+    assert load_patterns(repo) == ["^src/a/", "^src/b/", "^src/test/"]
+
+
+def test_two_branches_that_each_append_to_the_array_conflict(tmp_path: Path) -> None:
+    repo = _repo_with_base(tmp_path)
+    _two_branches_excluding(repo, _append_array)
+    assert _merge(repo, "a").returncode == 0
+
+    merged = _merge(repo, "b")
+
+    assert merged.returncode != 0
+    assert _unmerged(repo) == {OLD_ARRAY}

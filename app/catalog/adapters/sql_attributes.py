@@ -11,7 +11,8 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.catalog.adapters.tables import CatalogAttributeRow
-from app.catalog.domain.attributes import CatalogAttributes
+from app.catalog.application.ports import Keep
+from app.catalog.domain.attributes import CatalogAttributes, ProductDescription
 
 
 class SqlCatalogAttributes:
@@ -25,8 +26,16 @@ class SqlCatalogAttributes:
         )
         return {row.variety_id: _attributes(row) for row in self._session.scalars(statement)}
 
-    def put(self, variety_id: int, attributes: CatalogAttributes) -> None:
-        values = {
+    def put(
+        self,
+        variety_id: int,
+        attributes: CatalogAttributes,
+        description: ProductDescription | None | Keep,
+    ) -> None:
+        """Never reads `attributes.description`: the stored one comes from `description`
+        alone. On `Keep` the upsert leaves the column out, so an update keeps the stored
+        value and a new row stores `NULL`."""
+        values: dict[str, object] = {
             "business_id": self._business_id,
             "variety_id": variety_id,
             "is_shown": attributes.shown,
@@ -36,14 +45,15 @@ class SqlCatalogAttributes:
             ),
             "aroma": attributes.aroma.text if attributes.aroma is not None else None,
         }
+        if description is not Keep.KEEP:
+            values["description"] = description.text if description is not None else None
         insert_statement = sqlite_insert(CatalogAttributeRow).values(**values)
         upsert_statement = insert_statement.on_conflict_do_update(
             index_elements=["business_id", "variety_id"],
             set_={
-                "is_shown": insert_statement.excluded.is_shown,
-                "emoji": insert_statement.excluded.emoji,
-                "indica_share": insert_statement.excluded.indica_share,
-                "aroma": insert_statement.excluded.aroma,
+                column: insert_statement.excluded[column]
+                for column in values
+                if column not in ("business_id", "variety_id")
             },
         )
         self._session.execute(upsert_statement)
@@ -52,5 +62,9 @@ class SqlCatalogAttributes:
 
 def _attributes(row: CatalogAttributeRow) -> CatalogAttributes:
     return CatalogAttributes.of(
-        shown=row.is_shown, emoji=row.emoji, indica_share=row.indica_share, aroma=row.aroma
+        shown=row.is_shown,
+        emoji=row.emoji,
+        indica_share=row.indica_share,
+        aroma=row.aroma,
+        description=row.description,
     )

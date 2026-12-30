@@ -16,6 +16,7 @@ subgraph src["src"]
       src_copy_readers_openingStockIntro_ts["openingStockIntro.ts"]
       src_copy_readers_paymentMethodIcons_ts["paymentMethodIcons.ts"]
       src_copy_readers_paymentStates_ts["paymentStates.ts"]
+      src_copy_readers_periodsAndOrigins_ts["periodsAndOrigins.ts"]
       src_copy_readers_priceWithUnit_ts["priceWithUnit.ts"]
       src_copy_readers_productsSegments_ts["productsSegments.ts"]
       src_copy_readers_quantityRefusal_ts["quantityRefusal.ts"]
@@ -38,6 +39,7 @@ subgraph src["src"]
     src_copy_logoSettings_ts["logoSettings.ts"]
     src_copy_onboarding_ts["onboarding.ts"]
     src_copy_payments_ts["payments.ts"]
+    src_copy_photoRefusals_ts["photoRefusals.ts"]
     src_copy_pinnedCatalog_ts["pinnedCatalog.ts"]
     src_copy_priceForm_ts["priceForm.ts"]
     src_copy_productsPublish_ts["productsPublish.ts"]
@@ -64,7 +66,6 @@ src_copy_customers_ts-->src_copy_baselineArgs_ts
 src_copy_customers_ts-->src_copy_common_ts
 src_copy_customers_ts-->src_copy_customers_ts
 src_copy_customers_ts-->src_copy_limits_ts
-src_copy_customers_ts-->src_copy_shell_ts
 src_copy_dates_ts-->src_copy_baselineArgs_ts
 src_copy_dates_ts-->src_copy_dates_ts
 src_copy_dates_ts-->src_copy_limits_ts
@@ -73,10 +74,7 @@ src_copy_expenses_ts-->src_copy_baselineArgs_ts
 src_copy_expenses_ts-->src_copy_expenses_ts
 src_copy_expenses_ts-->src_copy_limits_ts
 src_copy_expenses_ts-->src_copy_stock_ts
-src_copy_inicio_ts-->src_copy_baselineArgs_ts
 src_copy_inicio_ts-->src_copy_common_ts
-src_copy_inicio_ts-->src_copy_dates_ts
-src_copy_inicio_ts-->src_copy_inicio_ts
 src_copy_inicio_ts-->src_copy_limits_ts
 src_copy_logoRefusals_ts-->src_copy_limits_ts
 src_copy_logoSettings_ts-->src_copy_limits_ts
@@ -87,6 +85,7 @@ src_copy_onboarding_ts-->src_copy_stock_ts
 src_copy_payments_ts-->src_copy_baselineArgs_ts
 src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts
+src_copy_photoRefusals_ts-->src_copy_limits_ts
 src_copy_pinnedCatalog_ts-->src_copy_limits_ts
 src_copy_priceForm_ts-->src_copy_limits_ts
 src_copy_priceForm_ts-->src_copy_productsPublish_ts
@@ -102,7 +101,6 @@ src_copy_sales_ts-->src_copy_customers_ts
 src_copy_sales_ts-->src_copy_limits_ts
 src_copy_sales_ts-->src_copy_onboarding_ts
 src_copy_sales_ts-->src_copy_sales_ts
-src_copy_sales_ts-->src_copy_shell_ts
 src_copy_sales_ts-->src_copy_stock_ts
 src_copy_settings_ts-->src_copy_baselineArgs_ts
 src_copy_settings_ts-->src_copy_limits_ts

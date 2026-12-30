@@ -43,6 +43,7 @@ const KNOWN_MODULES = [
   '/src/copy/logoSettings.ts',
   '/src/copy/onboarding.ts',
   '/src/copy/payments.ts',
+  '/src/copy/photoRefusals.ts',
   '/src/copy/pinnedCatalog.ts',
   '/src/copy/priceForm.ts',
   '/src/copy/productsPublish.ts',

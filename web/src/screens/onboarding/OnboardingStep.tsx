@@ -47,7 +47,6 @@ import {
 } from './steps'
 import { useLabel } from '../../i18n/label'
 import { HOME } from '../../routes'
-import { CHECKLIST_REQUIRED, CHECKLIST_OPTIONAL } from '../../copy/inicio'
 import ContentArea from '../../components/ContentArea'
 
 type Skip = 'one' | 'rest'
@@ -147,7 +146,7 @@ function OnboardingStepFrame({
         <div className="onboarding__progreso">
           <div className="onboarding__progreso-fila">
             <span className="onboarding__paso">{t('onboarding:stepOf', { step: stepNumber(slug), steps: STEP_COUNT })}</span>
-            <span className="onboarding__insignia">{info.required ? CHECKLIST_REQUIRED : CHECKLIST_OPTIONAL}</span>
+            <span className="onboarding__insignia">{t(info.required ? 'inicio:checklistRequired' : 'inicio:checklistOptional')}</span>
           </div>
           <StepIndicator steps={progress.steps} current={slug} />
         </div>

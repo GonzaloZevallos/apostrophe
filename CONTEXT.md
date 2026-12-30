@@ -224,12 +224,12 @@ _Avoid_: grams sold, total sold
 ## Telegram
 
 **Catalog**:
-El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
+El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, y, como lo último de su bloque, su Product description cuando hay una, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
 _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
 **Pinned catalog**:
-El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; sus líneas fijas siguen el Shown language del Business.
+El mensaje del Catalog fijado en el chat del canal de Telegram del Business por su propio bot, editado en el lugar cada vez que cambia el texto del Catalog, también por un cambio de Catalog language, y nunca enviado de nuevo en ese chat. Cuando nada califica, muestra la línea vacía ("Nothing to offer for now." en inglés) entre las dos partes del Catalog header and footer; con Catalog language `spanish` muestra solo esas dos partes, o la línea en inglés si las dos están en blanco. El idioma de sus líneas fijas se define en docs/product/catalog-language.md.
 _Avoid_: post, broadcast
 _In the app_: Pinned message
 
@@ -271,7 +271,7 @@ Una Stock entry que registra la diferencia entre un conteo físico y el Stock qu
 _Avoid_: correction, recount, shrinkage, write-off
 
 **Catalog attributes**:
-Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share y su Aroma. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product. _In the app_: In the catalog.
+Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que todavía no se puede editar en ningún lado. _In the app_: In the catalog.
 _Avoid_: catalog settings, metadata, tags
 
 **Indica share**:
@@ -380,7 +380,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera, cada tabla tiene la cantidad de filas registrada en la copia y cada Product photo coincide con su checksum; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -497,7 +497,7 @@ Un idioma al que se puede configurar un Business: todo idioma con textos complet
 _Avoid_: supported language, available locale
 
 **Shown language**:
-El idioma en que se muestran los textos de un Business: su Stored language, salvo que la Forced language lo reemplace. Hasta #317 todo Business está en inglés. En la app: no tiene palabra propia.
+El idioma en que se muestran las pantallas de la app a un Business: su Stored language, salvo que la Forced language lo reemplace. No decide el texto del Catalog, que sigue al Catalog language. Hasta #317 todo Business está en inglés; en la app no tiene palabra propia.
 _Avoid_: display locale, UI language
 
 **Test locale**:
@@ -505,7 +505,7 @@ _Avoid_: display locale, UI language
 _Avoid_: pseudo-language, fake language
 
 **Forced language**:
-El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language y al Pre-sign-in language, nunca a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
+El Test locale, activado para toda la instalación por el Operator mediante `APOSTROPHE_FORCED_LANGUAGE`. Reemplaza al Shown language, al Pre-sign-in language y al texto del Catalog solo cuando el Catalog language es `english`; nunca al de `spanish`, a la salida del Operator ni a un Stored language. En la app: no tiene palabra propia.
 _Avoid_: override mode, debug language
 
 **Pre-sign-in language**:
@@ -798,13 +798,21 @@ Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de 
 _Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide
 
 **Spanish layout**:
-La segunda disposición del texto del Catalog, en español: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre, pero todavía ningún Business puede recibirla, y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
+La segunda disposición del texto del Catalog, en español, que recibe un Business con Catalog language `spanish`: los Products agrupados en sativa, híbrida e índica según su Indica share, los que no lo tienen al final y en mayúsculas, el precio y el Bulk price en una sola línea, y sin Aroma. Ofrece los mismos Products, precios y cifras que la disposición de siempre y no hace del español un Selectable language; su regla completa vive en `docs/product/catalog.md`. En la app: todavía no tiene palabra propia.
 _Avoid_: translation, es locale, Spanish version, template, Stored language
 
 **Catalog language**:
-El idioma en que la app va a escribir el Catalog de un Business para sus Customers, `english` o `spanish`: una elección propia del Business, separada de su Stored language, que no hace del español un Selectable language. Todo Business arranca con `english`; por ahora se guarda solo por la API, junto con el Catalog header and footer, y sale como `catalog_language` en cada respuesta que trae el Catalog y en el Business export, pero ninguna pantalla lo ofrece y el texto del Catalog no lo usa (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma de las líneas fijas; _In the app_: todavía no tiene palabra propia.
+El idioma en que la app escribe el Catalog de un Business para sus Customers, `english` o `spanish`, en la pantalla, Copy, Share, Test it, Publish y el Pinned catalog: la única elección del Business que lo decide, nunca su Stored language, y que no hace del español un Selectable language. Todo Business arranca con `english`, se guarda solo por la API junto con el Catalog header and footer y ninguna pantalla lo ofrece todavía; un valor guardado desconocido nunca se lee como `english` (docs/product/catalog-language.md). En el código es `CatalogLanguageChoice`, distinto del puerto `CatalogLanguage`, que da el idioma del texto; _In the app_: todavía no tiene palabra propia.
 _Avoid_: Stored language, Shown language, Selectable language, locale, translation, Spanish layout
 
 **Product photo**:
 La única foto de un Product, que se agrega, se reemplaza, se quita y se comparte desde su página y se ve en miniatura en la lista de Products; se guarda entera y sin metadatos, y nunca se ve desde otro Business. Se comparte junto con el bloque de ese Product en el Catalog, no es uno de los Catalog attributes ni cuenta como Product history, y su regla completa vive en `docs/product/product-photo.md`. _In the app_: Photo.
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
+
+**Product description**:
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+_Avoid_: Aroma, Note, detail, "description" a secas
+
+**Sliding row**:
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+_Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable

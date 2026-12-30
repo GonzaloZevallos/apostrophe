@@ -20,6 +20,7 @@ import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CATALOG, SETTINGS_CATALOG_MESSAGE, STOCK_ENTRY_NEW, VARIETIES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
+import type { Locator, Page } from '@playwright/test'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
@@ -117,9 +118,8 @@ test('a seller edits a variety, the header and footer, then copies and shares to
       'Pedidos por privado.',
   )
 
-  await expect
-    .poll(() => page.locator('.catalogo__vista-previa').textContent())
-    .toBe(EXPECTED_PLAIN_TEXT)
+  const preview = page.getByRole('button', { name: MESSAGE })
+  await expect.poll(() => preview.textContent()).toBe(EXPECTED_PLAIN_TEXT)
 
   await expectToast(page, 'Catalog copied', () => page.getByRole('button', { name: 'Copy' }).click())
   const clipboardText = await page.evaluate(() => navigator.clipboard.readText())
@@ -130,8 +130,155 @@ test('a seller edits a variety, the header and footer, then copies and shares to
     .poll(() => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared))
     .toEqual([EXPECTED_PLAIN_TEXT])
 
+  await editOnThePhone(page)
+  await tapAPriceAndOpenTheKeyboard(page)
+
   expect(consoleMessages).toEqual([])
 })
+
+const MESSAGE = 'How it looks in Telegram'
+const EDITED = 'Hola Ana\n**2x1** hoy'
+
+/** The words of `label` that the browser drew over more than one line. */
+function splitWords(label: Locator): Promise<string[]> {
+  return label.evaluate((element) => {
+    const node = element.firstChild as Text
+    return [...node.data.matchAll(/\S+/g)].flatMap((word) => {
+      const range = document.createRange()
+      range.setStart(node, word.index)
+      range.setEnd(node, word.index + word[0].length)
+      return range.getClientRects().length > 1 ? [word[0]] : []
+    })
+  })
+}
+
+/** The message edited at a phone's size (`edited-message.md`): every send is one tap with the field focused. */
+async function editOnThePhone(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const preview = page.getByRole('button', { name: MESSAGE })
+  const field = page.getByRole('textbox', { name: MESSAGE })
+  const copy = page.getByRole('button', { name: 'Copy' })
+  const share = page.getByRole('button', { name: 'Share' })
+  const back = page.getByRole('button', { name: 'Back to the original' })
+  const copied = () => page.evaluate(() => navigator.clipboard.readText())
+  const lastShared = () => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared.at(-1))
+  const fits = () => field.evaluate((element) => element.scrollHeight <= element.clientHeight)
+
+  // Untouched: opening and closing does not move Copy.
+  await expect(preview).toBeEnabled()
+  const before = await copy.boundingBox()
+  await preview.click()
+  await expect(field).toBeFocused()
+  expect(await copy.boundingBox()).toEqual(before)
+  await field.blur()
+  await expect(preview).toBeVisible()
+  expect(await copy.boundingBox()).toEqual(before)
+
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await preview.click()
+  await copy.click()
+  await expect.poll(copied).toBe(EXPECTED_PLAIN_TEXT)
+  await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared.splice(0))
+  await preview.click()
+  await expect(field).toBeFocused()
+  await share.click()
+  await expect.poll(lastShared).toBe(EXPECTED_PLAIN_TEXT)
+
+  await preview.click()
+  await field.fill(EDITED)
+  await copy.click()
+  await expect.poll(copied).toBe(EDITED)
+  await field.focus()
+  await share.click()
+  await expect.poll(lastShared).toBe(EDITED)
+
+  // The field grows with its text and never scrolls, after a final line break and when blank.
+  await field.focus()
+  await field.press('Control+End')
+  await field.press('Enter')
+  await expect(field).toHaveValue(`${EDITED}\n`)
+  expect(await fits()).toBe(true)
+  await field.fill('')
+  expect(await fits()).toBe(true)
+  expect((await field.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+
+  // At the narrowest width the label and the button's place wrap between words, never inside one.
+  await page.setViewportSize({ width: 246, height: 600 })
+  expect(await splitWords(page.getByText(MESSAGE, { exact: true }))).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await field.focus()
+  await back.click()
+  await expect(preview).toBeFocused()
+  await expect.poll(() => preview.textContent()).toBe(EXPECTED_PLAIN_TEXT)
+  await expect(back).toHaveCount(0)
+}
+
+/**
+ * A tap on a price low on the screen opens the field with the caret on that line, and the line comes
+ * to the middle of what is left when the viewport shrinks, as with a phone's keyboard. Chromium
+ * brings a focused field into view by itself, so the test asks for the middle, not only for in view.
+ */
+async function tapAPriceAndOpenTheKeyboard(page: Page): Promise<void> {
+  const target = '• Price: $9.000/g'
+  const lineHeight = 26
+  const reduced = 500
+
+  // Short lines, which wrap the same in bold and plain, and enough below the price to scroll past it.
+  const lines = (word: string) => Array.from({ length: 20 }, (_, index) => `${word} ${index + 1}`).join('\n')
+  await page.getByRole('link', { name: 'Edit header and footer' }).click()
+  await page.getByLabel('Header', { exact: true }).fill(`**Ofertas**\n${lines('Aviso')}`)
+  await page.getByLabel('Footer', { exact: true }).fill(lines('Nota'))
+  await expectToast(page, 'Catalog saved', () => page.getByRole('button', { name: 'Save the message' }).click())
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expectPath(page, CATALOG)
+
+  const preview = page.getByRole('button', { name: MESSAGE })
+  const field = page.getByRole('textbox', { name: MESSAGE })
+  await expect(preview).toBeEnabled()
+  await expect(preview).toContainText('Ofertas')
+
+  // The line in the lower half of the screen, and how far under the message's top it is tapped.
+  const spot = await preview.evaluate((button, text) => {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode() as Text
+    while (!node.data.includes(text)) node = walker.nextNode() as Text
+    const range = document.createRange()
+    range.setStart(node, node.data.indexOf(text))
+    range.setEnd(node, node.data.indexOf(text) + text.length)
+    const middle = () => {
+      const rect = range.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    }
+    window.scrollBy({ top: middle().y - 620, behavior: 'instant' })
+    const { x, y } = middle()
+    const message = button.parentElement as HTMLElement
+    const below = y - message.getBoundingClientRect().top
+    // Nothing over the point: not the bottom bar.
+    const uncovered = button.contains(document.elementFromPoint(x, y))
+    return { x, y, below, uncovered, scrolled: window.scrollY }
+  }, target)
+  expect(spot.y).toBeGreaterThanOrEqual(560)
+  expect(spot.uncovered).toBe(true)
+
+  // The mouse, at the point: a locator's click may scroll first.
+  await page.mouse.click(spot.x, spot.y)
+  await expect(field).toBeFocused()
+  const value = await field.inputValue()
+  const caret = await field.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+  expect(caret).toBeGreaterThan(value.indexOf(target))
+  expect(caret).toBeLessThan(value.indexOf(target) + target.length)
+  expect(await page.evaluate(() => window.scrollY)).toBe(spot.scrolled)
+
+  await page.setViewportSize({ width: 390, height: reduced })
+  expect(spot.y).toBeGreaterThan(reduced)
+  const tapped = async () => ((await field.boundingBox())?.y ?? 0) + spot.below
+  await expect.poll(async () => Math.abs((await tapped()) - reduced / 2)).toBeLessThanOrEqual(lineHeight)
+  // Inside the viewport and under no bar: the field is what shows at that point.
+  const y = await tapped()
+  expect(await field.evaluate((element, at) => document.elementFromPoint(at.x, at.y) === element, { x: spot.x, y })).toBe(true)
+}
 
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'

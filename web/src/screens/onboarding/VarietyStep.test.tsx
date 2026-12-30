@@ -248,6 +248,36 @@ test('a refused price keeps everything typed, shows on its field, and the retry 
   expect(count('POST /api/products/1/prices')).toBe(2)
 })
 
+test.each([
+  ['product', 'POST /api/products'],
+  ['price', 'POST /api/products/1/prices'],
+])('a 500 with no code on the %s write shows the generic error and keeps what was typed', async (write, failing) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      `${init?.method ?? 'GET'} ${String(input)}` === failing
+        ? Promise.resolve(json({}, 500))
+        : fakeApi(input, init),
+    ),
+  )
+  const user = userEvent.setup()
+  renderStep()
+
+  await user.type(await screen.findByLabelText(/^Name/), 'Mango Bomb')
+  await user.type(screen.getByLabelText(/^List price/), '12000')
+  await user.click(screen.getByRole('button', { name: 'Save the product' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
+  expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
+  if (write === 'product') {
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Mango Bomb')
+  } else {
+    // The product is already saved: its name is text, and only the price is still in an input.
+    expect(screen.getByText('Product: Mango Bomb')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Name/)).not.toBeInTheDocument()
+  }
+})
+
 test('a double tap sends one POST /api/products', async () => {
   const user = userEvent.setup()
   renderStep()

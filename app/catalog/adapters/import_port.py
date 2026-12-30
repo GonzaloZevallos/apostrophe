@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.catalog.adapters.sql_attributes import SqlCatalogAttributes
 from app.catalog.adapters.sql_catalog_varieties import SqlCatalogVarieties
 from app.catalog.adapters.sql_header_footer import SqlCatalogHeaderFooter
+from app.catalog.application.ports import Keep
 from app.catalog.application.set_header_footer import write_header_footer
 from app.catalog.application.set_variety_attributes import write_variety_attributes
 from app.catalog.domain.attributes import CatalogAttributes
@@ -98,6 +99,7 @@ class CatalogImport:
             row.emoji,
             indica,
             row.aroma,
+            Keep.KEEP,
         )
 
     def write_header_footer(

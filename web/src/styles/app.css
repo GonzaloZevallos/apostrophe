@@ -3960,13 +3960,45 @@ a.boton--enlace {
 }
 /* ===== end catalog-message ===== */
 
-.catalogo__vista-previa {
-  white-space: pre-wrap;
-  background: var(--superficie);
-  border-radius: var(--radio-panel);
-  padding: 14px;
-  font-size: 13px;
-  line-height: 1.6;
+/* The line over the message: the label wraps first, down to its longest word, and the slot at its
+ * right keeps the width of "Back to the original" in every state, from the words in `data-reserve`,
+ * so nothing jumps. On a narrower line the slot wraps too. */
+.catalogo__rotulo {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: var(--alto-tocable);
+}
+
+.catalogo__rotulo > .rotulo {
+  flex: 1 1 0;
+  overflow-wrap: break-word;
+}
+
+.catalogo__volver {
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  align-items: center;
+  justify-items: end;
+  text-align: end;
+}
+
+.catalogo__volver::before,
+.catalogo__volver > .boton--enlace {
+  grid-area: 1 / 1;
+}
+
+.catalogo__volver::before {
+  content: attr(data-reserve);
+  visibility: hidden;
+  font-size: 15px;
+}
+
+.catalogo__volver > .boton--enlace {
+  touch-action: manipulation;
+  min-height: var(--alto-tocable);
 }
 
 .catalogo__lista {
@@ -3987,6 +4019,7 @@ a.boton--enlace {
 .catalogo__acciones {
   display: flex;
   gap: var(--espacio-md);
+  flex-wrap: wrap;
 }
 
 /* `CatalogoCompu.dc.html`: the preview on the left, the actions, the pin card and the
@@ -7174,6 +7207,72 @@ a.boton--enlace {
   padding: 0 var(--espacio-lg);
   font-size: 14px;
   text-decoration: none;
+}
+
+/* A debtor's row on a computer (`debtor-row.md`): the name over the amount, and "Collect" on the
+ * amount's line. The row link borrows the item's tracks, so the amount inside it and the button
+ * beside it share a row and its baseline without one lying over the other. */
+@media (min-width: 900px) {
+  .lista-clientes__item--debe {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0 var(--espacio-md);
+  }
+
+  .lista-clientes__item--debe > .lista-clientes__fila {
+    grid-area: 1 / 1 / -1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: 0 var(--espacio-md);
+    padding: var(--espacio-xs) 0;
+  }
+
+  .lista-clientes__item--debe .avatar {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: start;
+    margin-block-start: var(--espacio-xs);
+  }
+
+  .lista-clientes__item--debe .lista-clientes__datos {
+    grid-area: 1 / 2 / 2 / -1;
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre {
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre-texto {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre > .vip-insignia {
+    flex-shrink: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__balance {
+    grid-area: 2 / 2;
+    align-self: baseline;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__balance > :first-child {
+    white-space: nowrap;
+  }
+
+  /* Positioned with no offsets: a pressed row link is scaled and filled, and would paint over it. */
+  .lista-clientes__item.lista-clientes__item--debe > .boton {
+    position: relative;
+    grid-area: 2 / 3;
+    align-self: baseline;
+    margin-block-end: var(--espacio-xs);
+  }
 }
 
 /* The full-width actions of Clientes and a customer's card: a link drawn as `.boton`, with

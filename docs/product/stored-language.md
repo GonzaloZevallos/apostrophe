@@ -2,14 +2,15 @@
 
 ## Jobs
 
-- Cuando mi negocio trabaja en un idioma que no es el inglés, quiero configurar ese idioma una sola vez para todo el negocio, para que cada pantalla y las líneas fijas del **Pinned catalog** lo sigan. Así llevo el negocio sin traducir mentalmente, y los clientes nunca ven un **Catalog** que mezcla idiomas.
-- Cuando mi negocio trabaja en un idioma que no es el inglés, quiero que el Catalog de mis clientes hable ese idioma de principio a fin, incluidas las líneas fijas y no solo el **Catalog header and footer** que tipeé. También quiero que un negocio abierto en ese idioma arranque con su Catalog header and footer y sus **Expense categories** ya en ese idioma. Así lo que leen los clientes es coherente y no tengo nada que traducir ni volver a tipear. Mientras mi negocio está en inglés, no cambia absolutamente nada de lo que vemos yo o mis clientes.
+- Cuando mi negocio trabaja en un idioma que no es el inglés, quiero configurar ese idioma una sola vez para todo el negocio, para que cada pantalla lo siga. Así llevo el negocio sin traducir mentalmente.
+- Cuando abro mi negocio en un idioma que no es el inglés, quiero que arranque con su **Catalog header and footer** y sus **Expense categories** ya en ese idioma, para no tener que traducirlos ni volver a tipearlos. Mientras mi negocio está en inglés, no cambia absolutamente nada de lo que vemos yo o mis clientes.
+- Cuando el idioma en que mi negocio usa la app no es el que leen mis clientes, o lo cambio, quiero que el **Catalog** siga en el idioma elegido para ellos, para que lo que mando y lo que queda fijado nunca cambie por una configuración que es solo sobre cómo trabajamos en la app. (Se define en [Catalog language](catalog-language.md): acá lo sirve que el Stored language no decida el texto del Catalog.)
 
 ## Qué es
 
 Todo **Business** tiene exactamente un **Stored language**, una etiqueta de **Language**. Las palabras en otros idiomas llegan con #317. Hasta entonces el inglés es el único **Selectable language**, el control de idioma no se muestra y no cambia nada visible para nadie.
 
-El Stored language cubre solo los textos propios de la app (**Product language**): las pantallas, y las líneas fijas del Catalog que leen los clientes. Nunca toca los datos propios de quien vende: los nombres de los Products, el Aroma, las notas, las Expense categories y el Catalog header and footer quedan exactamente como se guardaron. Los formatos de números y fechas siguen siendo argentinos, y los formatos de dinero y gramos del Catalog (`$11.000`, `2,5 g`) son los mismos en todos los idiomas.
+El Stored language cubre solo las pantallas de la app y los valores por defecto con que se abre un Business. No decide el idioma del Catalog que leen los clientes, que es una elección aparte ([Catalog language](catalog-language.md)). Nunca toca los datos propios de quien vende: los nombres de los Products, el Aroma, las notas, las Expense categories y el Catalog header and footer quedan exactamente como se guardaron. Los formatos de números y fechas siguen siendo argentinos, y los formatos de dinero y gramos del Catalog (`$11.000`, `2,5 g`) son los mismos en todos los idiomas.
 
 ## Stored language y Shown language
 
@@ -42,15 +43,16 @@ El Stored language cubre solo los textos propios de la app (**Product language**
 
 ## Catalog y Pinned catalog
 
-- **Las líneas fijas siguen al Shown language.** Las líneas fijas del Catalog son la línea de compartir, "Aroma/flavor", la línea `• Price: {price}/{unit}`, la línea `• From {quantity}: {price}/{unit}` del Bulk price y la línea vacía "Nothing to offer for now." (catalog.md). Salen en el Shown language del Business, calculado en el momento en que corre cada salida: la pantalla del Catalog, Test it, Publish y el Upkeep (incluida la corrida del comienzo del día). En inglés son idénticas byte a byte a la base `app/shared/copy/en.baseline.json`.
-- **El Catalog lee el idioma a través de su propio puerto.** El adaptador propio del Catalog sobre accounts es el único lugar donde lee el idioma de un Business, y el único lugar donde se le aplica el reemplazo forzado. El Upkeep lee el idioma en su propia sesión, después del commit que lo dispara.
-- **Un idioma sin textos nunca frena el Catalog.** Si el Shown language no tiene ningún texto (se quitó su archivo de textos), la pantalla del Catalog, Test it, Publish y el Upkeep arman todos el Catalog completo con las líneas fijas en inglés. El Stored language queda como está, ningún error llega a quien vende y no se agrega ningún motivo nuevo de Out of date. El Upkeep sigue su regla habitual y edita solo cuando el texto difiere. Una vez que vuelven los textos, el próximo Upkeep, a más tardar la corrida del comienzo del día, restaura las líneas de ese idioma. Los clientes nunca quedan con precios viejos por falta de textos.
-- Un cambio de idioma dispara el **Upkeep**. El Upkeep edita el Pinned catalog en el lugar solo cuando el texto del Catalog difiere del **Last published text** del bot y del chat del canal actuales, y nunca envía ni fija.
-- Se envía como máximo una edición por cambio.
-- No se envía nada cuando el idioma elegido es el que ya está guardado, cuando el texto sale idéntico o cuando el Business no tiene Pinned catalog.
-- Una edición fallida muestra **Out of date** con el motivo que corresponda de la lista fija existente (ningún motivo nuevo), y el cambio de idioma sigue en pie.
-- Un cambio de idioma no es un cambio de los **Bot settings**, así que no exige un nuevo **Test send**. Un Test send hecho antes de un cambio y un Publish después pueden diferir en el idioma; cada uno muestra el Catalog tal como está en su momento.
-- **Forced language:** mientras el Operator lo tiene activado, la pantalla del Catalog, Test it, Publish y el Upkeep usan todos `en-XA`. Activarlo o desactivarlo no agrega ningún disparador propio: el próximo Upkeep lo toma, a más tardar la corrida del comienzo del día.
+- **El texto del Catalog no sigue al Stored language ni al Shown language.** Su idioma lo decide solo el Catalog language del Business, y [Catalog language](catalog-language.md) es el único documento que define la regla, incluido qué hace ahí el Forced language.
+- **Un cambio de idioma no cambia el Catalog.** La pantalla del Catalog, Test it, Publish y el Upkeep dan el mismo texto antes y después.
+- **Un idioma sin textos no afecta al Catalog.** Que al Stored language le falten textos no cambia el texto del Catalog, no hace fallar ninguna de sus salidas y no agrega ningún motivo de Out of date.
+- **Un cambio de idioma igual dispara el Upkeep**, para reintentar una edición del Pinned catalog que había fallado. El Upkeep edita en el lugar solo cuando el texto del Catalog difiere del **Last published text** del bot y del chat del canal actuales, y nunca envía ni fija.
+  - Con el Pinned catalog al día no se envía ninguna edición.
+  - Una edición que había fallado se reintenta exactamente una vez por cambio, sin ningún mensaje nuevo.
+  - Si el idioma elegido es el que ya está guardado, no se dispara nada. Si el Business no tiene Pinned catalog, no se envía nada.
+- Si el reintento también falla, se muestra **Out of date** con el motivo que corresponda de la lista fija existente (ningún motivo nuevo), y el cambio de idioma sigue en pie.
+- Un cambio de idioma no es un cambio de los **Bot settings**, así que no exige un nuevo **Test send**.
+- **Forced language:** activarlo o desactivarlo no agrega ningún disparador propio. Donde cambia el texto del Catalog, el próximo Upkeep lo toma, a más tardar la corrida del comienzo del día.
 
 ## Business nuevo
 
@@ -76,11 +78,11 @@ La instalación corre localmente sin telemetría. Cada métrica es una cifra que
 
 - **Inglés conservado:** Businesses existentes con `en` guardado de forma explícita después de la migración: 100%. Filas sin Stored language: 0.
 - **Cambio en una acción:** acciones del User desde elegir un idioma en Settings → Business hasta que el cambio queda guardado: 1, sin paso de guardar.
-- **Catalog en silencio:** envíos o fijaciones nuevos causados por un cambio de idioma: 0. Ediciones en el lugar por cambio de idioma: como máximo 1. Ediciones ante una elección sin cambios o un texto idéntico: 0. Cambios de idioma deshechos por una edición fallida: 0.
+- **Catalog en silencio:** envíos o fijaciones nuevos causados por un cambio de idioma: 0. Ediciones por cambio de idioma con el Pinned catalog al día: 0. Reintentos por cambio de idioma después de una edición fallida: exactamente 1. Cambios de idioma deshechos por una edición fallida: 0.
 - **Teléfono leído una vez:** Businesses nuevos cuyo Stored language coincide con la mejor coincidencia seleccionable del teléfono que acepta, o inglés sin coincidencia: 100%. Lecturas del idioma del teléfono fuera de la aceptación de una Invitation de Business nuevo: 0.
 - **Test locale inalcanzable:** solicitudes aceptadas que guardan `en-XA`: 0.
-- **El Catalog sigue al idioma:** con un `de` de prueba (`selectable_languages=("en","de")`), un Business guardado como `de` recibe las líneas fijas de `de` desde `GET /catalog`, Test it, Publish y la corrida del comienzo del día; un Business `en` en la misma corrida es idéntico byte a byte a la base. Un cambio de `en` a `de` en un Business con Pinned catalog da exactamente 1 edición con las líneas de `de`. 100% pasando.
-- **Los textos faltantes caen al inglés:** un Business cuyo Stored language no tiene archivo de textos recibe el Catalog completo con las líneas fijas en inglés desde `GET /catalog`, Test it, Publish y el Upkeep, y un Business nuevo abierto en él recibe los valores por defecto en inglés. Salidas fallidas, cambios de estado a Out of date o Stored languages cambiados por los textos faltantes: 0.
+- **El Catalog no sigue al idioma de la app:** con un `de` de prueba (`selectable_languages=("en","de")`), un Business guardado como `de` y con Catalog language `english` recibe el texto en inglés, idéntico byte a byte a la referencia, desde `GET /catalog`, Test it, Publish y el Upkeep. Un cambio de `en` a `de` deja el texto sin cambios. 100% pasando.
+- **Los textos faltantes caen al inglés:** un Business nuevo abierto en un idioma sin archivo de textos recibe los valores por defecto en inglés. Salidas fallidas, cambios de estado a Out of date o Stored languages cambiados por los textos faltantes: 0.
 - **Los valores por defecto siguen al Stored language:** un Business abierto en `de` guarda el Catalog header and footer y las cuatro categorías de `de`; después de un cambio de idioma quedan sin cambios; Businesses abiertos bajo el `en-XA` forzado con valores por defecto en `en-XA`: 0; filas cambiadas en Businesses existentes: 0.
-- **Ningún inglés sobrante:** bajo el `en-XA` forzado, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto armados desde su fuente dejan 0 letras después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de dinero y gramos; un literal plantado hace fallar el control.
+- **Ningún inglés sobrante:** bajo el `en-XA` forzado y con Catalog language `english`, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto armados desde su fuente dejan 0 letras después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de dinero y gramos; un literal plantado hace fallar el control.
 - **El actual nunca desaparece:** con `de` de prueba guardado y quitado de los seleccionables, el control lo marca como actual, sin poder tocarlo, y ofrece solo los seleccionables; con una etiqueta que la app no sabe nombrar, el control muestra esa etiqueta como actual en texto plano, sin rol ni `aria-pressed`, y nunca la ofrece. Controles sin actual mientras hay un Stored language: 0.
