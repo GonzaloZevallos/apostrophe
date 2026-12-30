@@ -1,5 +1,9 @@
 {
   "inicio.ts:PINNED_CATALOG_OUT_OF_DATE": { "key": "inicio:pinnedCatalogOutOfDate" },
+  "inicio.ts:CHECKLIST_REQUIRED": { "key": "inicio:checklistRequired" },
+  "inicio.ts:CHECKLIST_OPTIONAL": { "key": "inicio:checklistOptional" },
+  "inicio.ts:STEP_STOCK_ENTRY": { "key": "inicio:stepStockEntry" },
+  "inicio.ts:STEP_SECOND_USER": { "key": "inicio:stepSecondUser" },
   "inicio.ts:INICIO_TEXT.weekdays[0]": { "key": "inicio:weekday.monday" },
   "inicio.ts:INICIO_TEXT.weekdays[1]": { "key": "inicio:weekday.tuesday" },
   "inicio.ts:INICIO_TEXT.weekdays[2]": { "key": "inicio:weekday.wednesday" },
