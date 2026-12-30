@@ -1,7 +1,8 @@
 /**
  * The Onboarding words that are not locale keys yet, and the limits of the area's copy. The step
- * frame and the step table read `locales/en/onboarding.json`; `ONBOARDING_TEXT.back` and
- * `DISCARD_DETAIL` stay exported while New sale and Products read them.
+ * frame, the step table and the product and stock steps read `locales/en/onboarding.json`;
+ * `ONBOARDING_TEXT.back` and `DISCARD_DETAIL` stay exported while New sale and Products read
+ * them, and `ONBOARDING_TEXT.continue` while the bot, partner and categories steps do.
  */
 
 import { baselineArgs } from './baselineArgs.ts'
@@ -25,12 +26,12 @@ export const LONG_REFUSALS: readonly string[] = [
   'onboarding:withTheBot',
   'onboarding:withTheLinkYourPartner',
   'onboarding:theyOrganiseWhatYouSpend',
+  'onboarding:anotherToAddNow',
 ]
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
 export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'ONBOARDING_TEXT.stepsCount': [['2', '5']],
-  'ONBOARDING_TEXT.varietyNamed': [['Rosa']],
   'ONBOARDING_TEXT.forLaterIn': [['Settings']],
   'ONBOARDING_TEXT.doneWith': [['Rosa']],
 })
@@ -48,12 +49,6 @@ export const ONBOARDING_TEXT = {
   addMyFirstSale: 'Add my first sale',
   goToHome: 'Go to Home',
   back: 'Back',
-  anotherToAddNow: 'Have another to add now? Each one takes its name, its price and its initial stock.',
-  withTodaysPriceAndStock: 'With today\'s price and its initial stock',
-  firstAddAVariety: 'First add a product with today\'s price.',
-  addAVariety: 'Add a product',
-  varietyNamed: (name: string | number) => `Product: ${name}`,
-  saveTheVariety: 'Save the product',
   publishItFromVarieties: 'Whenever you like, publish it from Products → Publish catalog',
   forLaterIn: (later: string | number) => `For later — in ${later}`,
   doneWith: (detail: string | number) => `Done · ${detail}`,

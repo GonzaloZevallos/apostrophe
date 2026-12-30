@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import { getOnboardingProgress, keepProgress, sendAdvance } from '../../api/onboarding'
 import Boton from '../../components/Boton'
@@ -18,12 +19,11 @@ import { anotherVarietyState } from './anotherVariety'
 import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 import { openingStockIntro } from '../../copy/readers/openingStockIntro'
-import { COMMON_TEXT } from '../../copy/common'
 
 export default function StockStep({ me, progress, onDirtyChange, onProgress }: StepBodyProps) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const [saved, setSaved] = useState(false)
@@ -48,17 +48,17 @@ export default function StockStep({ me, progress, onDirtyChange, onProgress }: S
     return (
       <>
         <p className="onboarding__porque">
-          {ONBOARDING_TEXT.anotherToAddNow}
+          {t('onboarding:anotherToAddNow')}
         </p>
         {savedName !== null && (
           <div className="onboarding__tarjeta">
             <span className="onboarding__tarjeta-nombre">{savedName}</span>
-            <span className="onboarding__tarjeta-detalle">{ONBOARDING_TEXT.withTodaysPriceAndStock}</span>
+            <span className="onboarding__tarjeta-detalle">{t('onboarding:withTodaysPriceAndStock')}</span>
           </div>
         )}
         <div className="onboarding__acciones">
           <StepSubmit disabled={sending} onSubmit={() => void run(sendAdvance)}>
-            {ONBOARDING_TEXT.continue}
+            {t('onboarding:continue')}
           </StepSubmit>
           <Boton
             variant="secondary"
@@ -66,7 +66,7 @@ export default function StockStep({ me, progress, onDirtyChange, onProgress }: S
             disabled={sending}
             onClick={() => void navigate(ONBOARDING_VARIETY, { state: inAppState(location, anotherVarietyState()) })}
           >
-            {COMMON_TEXT.addAnotherVariety}
+            {t('common:addAnotherVariety')}
           </Boton>
         </div>
         {notice}
@@ -76,9 +76,9 @@ export default function StockStep({ me, progress, onDirtyChange, onProgress }: S
   if (target === null) {
     return (
       <>
-        <p className="onboarding__porque">{ONBOARDING_TEXT.firstAddAVariety}</p>
+        <p className="onboarding__porque">{t('onboarding:firstAddAVariety')}</p>
         <Boton icon="agregar" onClick={() => void navigate(ONBOARDING_VARIETY)}>
-          {ONBOARDING_TEXT.addAVariety}
+          {t('onboarding:addAVariety')}
         </Boton>
       </>
     )

@@ -25,5 +25,11 @@
   "onboarding.ts:ONBOARDING_TEXT.discardWhatYouTyped": { "key": "onboarding:discardWhatYouTyped" },
   "onboarding.ts:ONBOARDING_TEXT.missing": { "key": "onboarding:missing", "params": ["name"] },
   "onboarding.ts:ONBOARDING_TEXT.goOnToTheSetup": { "key": "onboarding:goOnToTheSetup" },
+  "onboarding.ts:ONBOARDING_TEXT.anotherToAddNow": { "key": "onboarding:anotherToAddNow" },
+  "onboarding.ts:ONBOARDING_TEXT.withTodaysPriceAndStock": { "key": "onboarding:withTodaysPriceAndStock" },
+  "onboarding.ts:ONBOARDING_TEXT.firstAddAVariety": { "key": "onboarding:firstAddAVariety" },
+  "onboarding.ts:ONBOARDING_TEXT.addAVariety": { "key": "onboarding:addAVariety" },
+  "onboarding.ts:ONBOARDING_TEXT.varietyNamed": { "key": "onboarding:varietyNamed", "params": ["product"] },
+  "onboarding.ts:ONBOARDING_TEXT.saveTheVariety": { "key": "onboarding:saveTheVariety" },
   "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
 }

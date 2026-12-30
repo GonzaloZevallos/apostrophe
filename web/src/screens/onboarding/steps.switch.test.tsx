@@ -26,6 +26,7 @@ import { HOME } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import Listo from './Listo'
 import OnboardingStep from './OnboardingStep'
+import StockStep from './StockStep'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
@@ -121,5 +122,20 @@ test('a step frame re-renders its key title and `why` in place on a switch', asy
   expect(screen.queryByText('Expense categories')).not.toBeInTheDocument()
   expect(screen.getByText('de:theyOrganiseWhatYouSpend')).toBe(why)
   expect(screen.queryByText(english)).not.toBeInTheDocument()
+  expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
+})
+
+test('the stock step, once done, re-renders its own words and the common one in place on a switch', async () => {
+  const answer = progress(['done', 'done', 'pending', 'pending', 'pending', 'pending'])
+  inRouter(<StockStep me={ME} progress={answer} onDirtyChange={() => {}} onProgress={() => {}} />, answer)
+  const why = screen.getByText('Have another to add now? Each one takes its name, its price and its initial stock.')
+  const onward = screen.getByRole('button', { name: 'Continue' })
+  const another = screen.getByRole('button', { name: 'Add another product' })
+
+  await switchToGerman()
+
+  expect(screen.getByText('de:anotherToAddNow')).toBe(why)
+  expect(screen.getByRole('button', { name: 'de:continue' })).toBe(onward)
+  expect(screen.getByRole('button', { name: 'de:addAnotherVariety' })).toBe(another)
   expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
 })

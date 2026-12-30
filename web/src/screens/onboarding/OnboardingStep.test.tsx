@@ -131,10 +131,12 @@ test('isFirst and isLast are decided by the position in the steps, one step each
   expect(ORDER.filter(isLast)).toEqual(['categories'])
 })
 
-// New sale and Products still read these two exports; the part that deletes one removes its line.
+// New sale and Products still read `back` and `DISCARD_DETAIL`, and three Onboarding steps still
+// read `continue`; the part that deletes one of these exports removes its line.
 test('the words whose export stays read the same in the bundle', () => {
   expect(resolveKey(englishBundle(), 'onboarding:back')).toBe(ONBOARDING_TEXT.back)
   expect(resolveKey(englishBundle(), 'onboarding:discardDetail')).toBe(DISCARD_DETAIL)
+  expect(resolveKey(englishBundle(), 'onboarding:continue')).toBe(ONBOARDING_TEXT.continue)
 })
 
 test('step 1 has no "Back": "Close" is its only way out', async () => {
