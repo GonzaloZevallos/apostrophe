@@ -187,6 +187,19 @@ async function baselineOf(element: Locator): Promise<number> {
   })
 }
 
+/** The lines the text of `element` takes once the element is squeezed to 1px: one only if it cannot wrap. */
+async function squeezedLines(element: Locator): Promise<number> {
+  return element.evaluate((node: HTMLElement) => {
+    const before = node.style.width
+    node.style.width = '1px'
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+    node.style.width = before
+    return tops.size
+  })
+}
+
 /** The box of the rendered text, not of its element: text that overflows its box shows here. */
 async function textBox(element: Locator) {
   return element.evaluate((node) => {
@@ -256,7 +269,9 @@ test('on a computer a debtor’s row puts the name on top, and the amount and Co
     expect(Math.abs((await baselineOf(amount)) - (await baselineOf(collect))), `${width}: baseline`).toBeLessThanOrEqual(1)
     expect(overlap(button, amountText), `${width}: button over the amount`).toBe(false)
     expect(overlap(button, sinceText), `${width}: button over the date`).toBe(false)
-    expect(await amount.evaluate((node) => node.getClientRects().length), `${width}: amount lines`).toBe(1)
+    expect(await squeezedLines(amount), `${width}: amount lines`).toBe(1)
+    // The date may wrap, and squeezed it does: the count above can see a second line.
+    expect(await squeezedLines(since), `${width}: date lines`).toBeGreaterThan(1)
     expect(await nameText.evaluate((node) => getComputedStyle(node).textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth), `${width}: name cut`).toBe(true)
     expect(button.bottom - button.top, `${width}: touch target`).toBeGreaterThanOrEqual(44)
 
