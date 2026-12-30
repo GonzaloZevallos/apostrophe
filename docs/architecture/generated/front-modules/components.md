@@ -19,6 +19,7 @@ subgraph src["src"]
     src_components_BotonLink_tsx["BotonLink.tsx"]
     src_components_Boton_tsx["Boton.tsx"]
     src_components_BrandMark_tsx["BrandMark.tsx"]
+    src_components_CatalogMessage_tsx["CatalogMessage.tsx"]
     src_components_ConfirmDialog_tsx["ConfirmDialog.tsx"]
     src_components_ConfirmLayer_tsx["ConfirmLayer.tsx"]
     src_components_ContentArea_tsx["ContentArea.tsx"]
@@ -60,6 +61,7 @@ subgraph src["src"]
     src_components_UnitIntroSlot_tsx["UnitIntroSlot.tsx"]
     src_components_assignRef_ts["assignRef.ts"]
     src_components_botonVisual_tsx["botonVisual.tsx"]
+    src_components_caretOffset_ts["caretOffset.ts"]
     src_components_confirmLayerContext_ts["confirmLayerContext.ts"]
     src_components_feedback_ts["feedback.ts"]
     src_components_fixedSets_ts["fixedSets.ts"]
@@ -92,6 +94,7 @@ src_components_BotonLink_tsx-->src_components_InAppLink_tsx
 src_components_BotonLink_tsx-->src_components_botonVisual_tsx
 src_components_Boton_tsx-->src_components_Icono_tsx
 src_components_Boton_tsx-->src_components_botonVisual_tsx
+src_components_CatalogMessage_tsx-->src_components_caretOffset_ts
 src_components_ConfirmDialog_tsx-->src_components_AnswerButton_tsx
 src_components_ConfirmDialog_tsx-->src_components_Icono_tsx
 src_components_ConfirmDialog_tsx-->src_components_confirmLayerContext_ts
