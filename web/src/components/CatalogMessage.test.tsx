@@ -3,10 +3,10 @@
  * and the editing state, and drops the draft when the original text is typed back.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, useState, type Ref } from 'react'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import css from '../styles/app.css?raw'
 import CatalogMessage from './CatalogMessage'
 
@@ -21,6 +21,10 @@ interface HostProps {
   initialEditing?: boolean
   disabled?: boolean
   previewRef?: Ref<HTMLButtonElement>
+  /** The screen stops the editing on its own, as `Catalogo` does when a read brings no text. */
+  closedByScreen?: boolean
+  /** The screen ignores the end of the editing, so the field stays on screen after a blur. */
+  keptOnBlur?: boolean
 }
 
 function Host({
@@ -30,6 +34,8 @@ function Host({
   initialEditing = false,
   disabled = false,
   previewRef,
+  closedByScreen = false,
+  keptOnBlur = false,
 }: HostProps) {
   const [draft, setDraft] = useState(initialDraft)
   const [editing, setEditing] = useState(initialEditing)
@@ -40,8 +46,8 @@ function Host({
         marked={marked}
         plain={plain}
         draft={draft}
-        editing={editing}
-        onEditingChange={setEditing}
+        editing={editing && !closedByScreen}
+        onEditingChange={(next) => setEditing(keptOnBlur || next)}
         onChange={(next) => setDraft(next === plain ? null : next)}
         disabled={disabled}
         labelId="message-label"
@@ -165,6 +171,261 @@ describe('opening', () => {
 
     expect(field().parentElement).toHaveAttribute('data-text', `${PLAIN}!`)
     expect(screen.queryByText('Honey')).not.toBeInTheDocument()
+  })
+})
+
+const added: [object, string][] = []
+
+/** Adds what a browser has and jsdom lacks, until the test ends. */
+function fake(target: object, name: string, value: unknown) {
+  Object.defineProperty(target, name, { configurable: true, value })
+  added.push([target, name])
+}
+
+afterEach(() => {
+  for (const [target, name] of added.splice(0)) Reflect.deleteProperty(target, name)
+  vi.restoreAllMocks()
+})
+
+/** A tap or a click: `fireEvent` leaves `detail` at 0, which is what a keyboard makes. */
+const tap = (detail = 1) => fireEvent.click(preview(), { detail, clientX: 20, clientY: 600 })
+const caret = () => [field().selectionStart, field().selectionEnd]
+/** The text node after the bold one: ` 1 kg`. */
+const afterBold = () => screen.getByText('Honey').nextSibling as Text
+const IN_THE_KILO = 'Hi\nHoney 1'.length
+
+describe('the caret goes to the tapped spot', () => {
+  test('as caretPositionFromPoint reports it, asked at the point of the tap', () => {
+    const read = vi.fn(() => ({ offsetNode: afterBold(), offset: 2 }))
+    fake(document, 'caretPositionFromPoint', read)
+    render(<Host />)
+
+    tap()
+
+    expect(read).toHaveBeenCalledWith(20, 600)
+    expect(field()).toHaveFocus()
+    expect(caret()).toEqual([IN_THE_KILO, IN_THE_KILO])
+  })
+
+  test('as caretRangeFromPoint reports it, where the browser has only that one', () => {
+    fake(document, 'caretRangeFromPoint', () => ({ startContainer: afterBold(), startOffset: 2 }))
+    render(<Host />)
+
+    tap()
+
+    expect(caret()).toEqual([IN_THE_KILO, IN_THE_KILO])
+  })
+
+  test('a keyboard opening goes to the start and asks for no spot', () => {
+    const read = vi.fn(() => ({ offsetNode: afterBold(), offset: 2 }))
+    fake(document, 'caretPositionFromPoint', read)
+    render(<Host />)
+
+    tap(0)
+
+    expect(read).not.toHaveBeenCalled()
+    expect(caret()).toEqual([0, 0])
+  })
+
+  test.each([
+    ['caretPositionFromPoint reports nothing', 'caretPositionFromPoint', () => null],
+    ['caretRangeFromPoint reports nothing', 'caretRangeFromPoint', () => null],
+    ['the spot is outside the message', 'caretPositionFromPoint', () => ({ offsetNode: document.body, offset: 1 })],
+  ])('to the start when %s', (_case, name, read) => {
+    fake(document, name, read)
+    render(<Host />)
+
+    tap()
+
+    expect(caret()).toEqual([0, 0])
+  })
+
+  const SELECTION = ['user-select', '-webkit-user-select']
+  const inline = (element: HTMLElement) => SELECTION.map((name) => element.style.getPropertyValue(name))
+
+  test('the preview can be selected only while the spot is read', () => {
+    render(<Host />)
+    const button = preview()
+    let during: string[] = []
+    fake(document, 'caretPositionFromPoint', () => {
+      during = inline(button)
+      return null
+    })
+
+    tap()
+
+    expect(during).toEqual(['text', 'text'])
+    expect(inline(button)).toEqual(['', ''])
+  })
+
+  test('a read that throws leaves the preview as it was', () => {
+    render(<Host />)
+    const button = preview()
+    let thrown = ''
+    const swallow = (event: ErrorEvent) => {
+      thrown = String(event.message)
+      event.preventDefault()
+    }
+    window.addEventListener('error', swallow)
+    fake(document, 'caretPositionFromPoint', () => {
+      throw new Error('no spot')
+    })
+
+    tap()
+    window.removeEventListener('error', swallow)
+
+    expect(thrown).toContain('no spot')
+    expect(inline(button)).toEqual(['', ''])
+  })
+})
+
+/** `window.visualViewport`, which jsdom lacks: it resizes when a test says so. */
+class FakeViewport extends EventTarget {
+  height = 844
+  offsetTop = 0
+
+  resizeTo(height: number) {
+    this.height = height
+    this.dispatchEvent(new Event('resize'))
+  }
+}
+
+describe('the tapped line comes to the middle of what the keyboard leaves', () => {
+  /** jsdom has no `scrollIntoView`; the mock keeps the element each call was made on. */
+  function recordScrolls() {
+    const scroll = vi.fn<Element['scrollIntoView']>()
+    fake(Element.prototype, 'scrollIntoView', scroll)
+    return scroll
+  }
+
+  /** A phone: a viewport that can shrink, and elements that record their scrolls. */
+  function phone() {
+    const viewport = new FakeViewport()
+    fake(window, 'visualViewport', viewport)
+    return { viewport, scroll: recordScrolls() }
+  }
+
+  /** Where the message sits on the screen; the preview's parent is the box that stays. */
+  function placeMessage(top: number) {
+    const message = preview().parentElement as HTMLElement
+    const rect = vi.spyOn(message, 'getBoundingClientRect').mockReturnValue({ top } as DOMRect)
+    expect(rect).not.toHaveBeenCalled()
+  }
+
+  test('once, on the first shrink, centring the height of the tap', () => {
+    const { viewport, scroll } = phone()
+    render(<Host />)
+    placeMessage(100)
+    tap()
+    expect(scroll).not.toHaveBeenCalled()
+
+    viewport.resizeTo(500)
+    viewport.resizeTo(400)
+
+    expect(scroll.mock.calls).toEqual([[{ block: 'center' }]])
+    // The tap was 500 px under the message's top, and what is scrolled to is out of the way.
+    const marker = scroll.mock.contexts[0] as HTMLElement
+    expect(marker.style.top).toBe('500px')
+    expect(marker.style.position).toBe('absolute')
+    expect(marker).toHaveAttribute('aria-hidden', 'true')
+    expect(marker).toBeEmptyDOMElement()
+    expect(marker.parentElement).toBe(field().parentElement)
+  })
+
+  test('also when the browser reports no spot: the tap still has a line', () => {
+    const { viewport, scroll } = phone()
+    fake(document, 'caretPositionFromPoint', () => null)
+    render(<Host />)
+    tap()
+
+    viewport.resizeTo(500)
+
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  test('a change that does not shrink moves nothing and leaves the one time for later', () => {
+    const { viewport, scroll } = phone()
+    render(<Host />)
+    tap()
+
+    viewport.resizeTo(844)
+    viewport.resizeTo(900)
+    expect(scroll).not.toHaveBeenCalled()
+    viewport.resizeTo(500)
+
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['typing', () => fireEvent.change(field(), { target: { value: 'Typed' } })],
+    ['losing focus', () => act(() => field().blur())],
+  ])('not after %s', (_case, leave) => {
+    const { viewport, scroll } = phone()
+    // The field stays open, so only the typing or the blur itself can stop the watching.
+    render(<Host keptOnBlur />)
+    tap()
+
+    leave()
+    expect(field()).toBeInTheDocument()
+    viewport.resizeTo(500)
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('not after the message is gone from the screen', () => {
+    const { viewport, scroll } = phone()
+    const { unmount } = render(<Host />)
+    tap()
+
+    unmount()
+    viewport.resizeTo(500)
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('not after the screen closes the field itself', () => {
+    const { viewport, scroll } = phone()
+    const { rerender } = render(<Host />)
+    tap()
+
+    rerender(<Host closedByScreen />)
+    noField()
+    viewport.resizeTo(500)
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('once for two taps, when the screen leaves the preview up after the first', () => {
+    const { viewport, scroll } = phone()
+    render(<Host closedByScreen />)
+    tap()
+    tap()
+
+    viewport.resizeTo(500)
+
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  test('not for a keyboard opening, which has no tapped line', () => {
+    const { viewport, scroll } = phone()
+    render(<Host />)
+    tap(0)
+
+    viewport.resizeTo(500)
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('not where the browser cannot report changes to the visible area: the field still opens', () => {
+    fake(window, 'visualViewport', null)
+    const scroll = recordScrolls()
+    render(<Host />)
+
+    tap()
+    fireEvent.resize(window)
+
+    expect(field()).toHaveFocus()
+    expect(scroll).not.toHaveBeenCalled()
   })
 })
 

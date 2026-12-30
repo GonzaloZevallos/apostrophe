@@ -92,7 +92,7 @@ test('with its own action the button says that word and still creates the link t
     Promise.resolve(jsonResponse(201, { url: LINK_URL, expires_at: '2026-10-09T00:00:00Z' })),
   )
   vi.stubGlobal('fetch', fetchMock)
-  render(<InvitePartner onLinkCreated={() => undefined} action={{ label: 'Create the link', variant: 'primary' }} />)
+  render(<InvitePartner onLinkCreated={() => undefined} action={{ label: { kind: 'text', text: 'Create the link' }, variant: 'primary' }} />)
 
   expect(screen.queryByRole('button', { name: 'Invitá a un socio' })).not.toBeInTheDocument()
   const button = screen.getByRole('button', { name: 'Create the link' })

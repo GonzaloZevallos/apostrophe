@@ -1869,6 +1869,39 @@ def test_another_business_reads_none_of_the_archived_catalog_attributes(
     assert business_b.get("/catalog/archived").json() == []
 
 
+def test_each_business_reads_only_its_own_product_description(
+    business_a: TestClient, business_b: TestClient, engine: Engine
+) -> None:
+    """No route accepts a description, so each Business's is written to the column."""
+    owners = [(business_a, f"Ours {MARKER}"), (business_b, "Theirs")]
+    ids = []
+    for business, description in owners:
+        variety = business.post("/api/products", json={"name": "Described"}).json()
+        saved = business.put(
+            f"/catalog/products/{variety['id']}",
+            json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+        )
+        assert saved.status_code == 200, saved.text
+        with engine.begin() as connection:
+            written = connection.execute(
+                text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+                {"stored": description, "id": variety["id"]},
+            )
+            assert written.rowcount == 1
+        ids.append(variety["id"])
+
+    for business, description in owners:
+        listed = business.get("/catalog").json()["products"]
+        assert [r["description"] for r in listed] == [description]
+
+    for variety_id in ids:
+        archive_by_hand(engine, variety_id)
+
+    for business, description in owners:
+        archived = business.get("/catalog/archived").json()
+        assert [r["description"] for r in archived] == [description]
+
+
 def _priced_variety(client: TestClient) -> int:
     variety = client.post("/api/products", json={"name": "Lavanda"}).json()
     client.post(

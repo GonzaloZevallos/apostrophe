@@ -1,5 +1,9 @@
 {
   "inicio.ts:PINNED_CATALOG_OUT_OF_DATE": { "key": "inicio:pinnedCatalogOutOfDate" },
+  "inicio.ts:CHECKLIST_REQUIRED": { "key": "inicio:checklistRequired" },
+  "inicio.ts:CHECKLIST_OPTIONAL": { "key": "inicio:checklistOptional" },
+  "inicio.ts:STEP_STOCK_ENTRY": { "key": "inicio:stepStockEntry" },
+  "inicio.ts:STEP_SECOND_USER": { "key": "inicio:stepSecondUser" },
   "inicio.ts:INICIO_TEXT.weekdays[0]": { "key": "inicio:weekday.monday" },
   "inicio.ts:INICIO_TEXT.weekdays[1]": { "key": "inicio:weekday.tuesday" },
   "inicio.ts:INICIO_TEXT.weekdays[2]": { "key": "inicio:weekday.wednesday" },
@@ -18,5 +22,14 @@
   "inicio.ts:INICIO_TEXT.months[8]": { "key": "inicio:month.september" },
   "inicio.ts:INICIO_TEXT.months[9]": { "key": "inicio:month.october" },
   "inicio.ts:INICIO_TEXT.months[10]": { "key": "inicio:month.november" },
-  "inicio.ts:INICIO_TEXT.months[11]": { "key": "inicio:month.december" }
+  "inicio.ts:INICIO_TEXT.months[11]": { "key": "inicio:month.december" },
+  "inicio.ts:INICIO_TEXT.loQueTeQueda": { "key": "inicio:loQueTeQueda" },
+  "inicio.ts:INICIO_TEXT.desde0": { "key": "inicio:desde0", "params": ["date"] },
+  "inicio.ts:INICIO_TEXT.sinceDate": { "key": "inicio:sinceDate", "params": ["date"] },
+  "inicio.ts:INICIO_TEXT.vendisteHoy": { "key": "inicio:vendisteHoy" },
+  "inicio.ts:INICIO_TEXT.vendisteEstaSemana": { "key": "inicio:vendisteEstaSemana" },
+  "inicio.ts:INICIO_TEXT.vendisteEsteMes": { "key": "inicio:vendisteEsteMes" },
+  "inicio.ts:INICIO_TEXT.giftsWithoutCost": { "key": "inicio:giftsWithoutCost" },
+  "inicio.ts:INICIO_TEXT.pendingCostNote": { "key": "inicio:pendingCostNote" },
+  "inicio.ts:INICIO_TEXT.n0Promedio12": { "rows": [{ "key": "inicio:n0Promedio12", "params": ["sales", null, null], "fill": { "amount": "$ 11.000 · 3,5 g" } }] }
 }
