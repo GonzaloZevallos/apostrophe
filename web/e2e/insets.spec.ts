@@ -9,6 +9,7 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import {
@@ -206,6 +207,7 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     expect(bar.bottom, where('the Collect button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
     await openCollect(page)
+    await settleFocusScroll(page)
     await saveSaleButton(page).scrollIntoViewIfNeeded()
     const confirm = await boxOf(saveSaleButton(page))
     expect(confirm.bottom, where('the confirm button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
@@ -215,6 +217,9 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     if (!viewport.wide) {
       await changeCustomerButton(page).click()
       const sheetButton = customerSearchSheet(page).getByRole('button').last()
+      // The sheet focuses its search field itself.
+      await expect(customerSearchSheet(page).getByRole('searchbox')).toBeFocused()
+      await settleFocusScroll(page)
       await sheetButton.scrollIntoViewIfNeeded()
       expectInside(where('customer sheet button'), await boxOf(sheetButton), viewport)
     }
@@ -223,6 +228,11 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     await page.goto(CUSTOMERS)
     await page.getByRole('link', { name: 'Collect from Lucía Borde' }).first().click()
     await setInsets(page, true)
+    if (!viewport.wide) {
+      // The phone's sheet focuses its first field itself.
+      await expect(page.getByLabel('Amount', { exact: true })).toBeFocused()
+      await settleFocusScroll(page)
+    }
     await page.getByRole('button', { name: 'Save' }).evaluate((button) => {
       for (let el: Element | null = button; el; el = el.parentElement) el.scrollTop = el.scrollHeight
     })
