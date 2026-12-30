@@ -6,6 +6,10 @@ La situación principal es una sola persona que vende, con el celular, contestan
 
 Supuesto: antes, la foto estaba en la galería del celular o en un chat viejo, y el precio se tipeaba o se copiaba a mano del Catalog.
 
+**Cuando** mi instalación empieza a guardar fotos de Products, **quiero** que cada foto sea solo de mi Business, salga entera en su export y desaparezca con su removal, **para** confiar, cuando pueda agregar fotos, en que ninguna se pierde, queda olvidada o la ve otro Business.
+
+Quien habla es quien vende; el **Operator** corre por su cuenta la actualización, la vuelta a una versión anterior y la **Business removal**.
+
 # Product photo
 
 La única foto de un **Product**. Se agrega, se reemplaza, se quita y se comparte desde la página del Product, y se ve en miniatura en la lista de Products. No es el **Business logo** ni uno de los **Catalog attributes**. El resto de la página y de la lista se define en [varieties.md](varieties.md).
@@ -16,12 +20,14 @@ Criterios de éxito:
 2. **El precio es el correcto.** El texto lleva los precios vigentes en el momento de compartir, los mismos que muestra el Catalog, y nunca el **VIP price**.
 3. **Mantenerla al día es rápido.** Agregar o reemplazar la foto lleva menos de un minuto con una conexión normal.
 4. **La foto nunca le cuesta nada a quien vende.** No revela dónde se sacó, y una foto que falta, tarda o falla nunca tapa ni frena los precios ni el Stock.
+5. **Nada se pierde, queda olvidado ni se cruza.** La foto y su miniatura salen byte por byte en el **Business export** de su Business y se borran con su Business removal, sin tocar ni mostrar las de otro. Volver a una versión anterior nunca borra una foto guardada.
 
 Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. Por ahora existen dos piezas, sin ruta ni pantalla que las use: la que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`) y la que representa una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`).
+- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. Por ahora existen tres piezas, sin ruta ni pantalla que las use: la que reescribe un JPEG sin sus metadatos (`rewrite_jpeg`, en `app/product_photo/domain/jpeg.py`), la que representa una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`) y la tabla `product_photo`, que está vacía porque ningún código escribe en ella.
+- La tabla admite como máximo una foto por Product dentro de su Business, con su miniatura. El Business export y la Business removal ya la incluyen, y funcionan igual cuando está vacía ([Almacenamiento y copias](#almacenamiento-y-copias)).
 - Una foto lista para guardar es la foto y su miniatura, las dos ya reescritas: no se puede representar una con metadatos ni una que pase estos límites. El lado largo de la foto, hasta 1600 px; la miniatura, cuadrada, hasta 256 px de lado y 15.360 bytes; la foto y la miniatura sumadas, hasta 307.200 bytes. Se miden sobre los archivos ya reescritos, y un valor justo en el límite se acepta.
 - Lo que no es un JPEG legible, los bytes que la reescritura cambiaría al armar la foto directamente y una miniatura que no es cuadrada se rechazan con `product_photo.not_an_image`; pasar un límite, con `product_photo.too_big`. Su `checksum` se calcula siempre a partir de sus propios bytes: el SHA-256, en hexadecimal y minúsculas, de la miniatura seguida de la foto.
 - El máximo de 65 fotos por Business y el de 460.800 bytes para el cuerpo del pedido están solo declarados: todavía nada los aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, que el front todavía no lee.
@@ -114,6 +120,9 @@ Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
 ## Almacenamiento y copias
 
 - Dónde se guardan las fotos, el presupuesto por Business y cuántos Businesses entran en el límite de 90 MB de la copia diaria se registran en un ADR.
+- **Export y removal**: el Business export lleva la foto y su miniatura en base64 (`photo_base64` y `thumbnail_base64`), iguales byte por byte a lo guardado, y cada una nombra a su Product. La Business removal las borra; las fotos de otro Business quedan como estaban y nada de ellas aparece en el archivo.
+- **Borrado de verdad**: en los motores estándar de la instalación (`pysqlite`), el espacio que libera cualquier borrado, no solo el de una foto, se sobrescribe en el archivo de la base (`secure_delete`). No alcanza a las copias hechas antes, como una **Sealed copy** o un Business export, y en libSQL no está verificado.
+- **Volver a una versión anterior**: mientras haya una foto guardada, sacar la tabla se rechaza, no cambia nada y el mensaje, que solo ve el Operator, no muestra ningún dato guardado. Si el que rechaza es un paso más viejo, la tabla y la versión también quedan como estaban.
 - La copia diaria incluye las fotos y el **Restore drill** lo comprueba. Las dos cosas tienen que pasar con cuatro Businesses en su límite, que es la cantidad supuesta para el próximo año.
 - La copia va primero: si no entran, baja el peso máximo de cada foto a 250 KB; el límite de 65 fotos por Business no baja, y nunca se deja que la copia falle.
 
@@ -134,5 +143,8 @@ No se registra ningún dato de uso.
 - **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
 - **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0.
 - **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
+- **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
+- **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
+- **Borrado de verdad**: tests de que `secure_delete` está activado en los motores `pysqlite`, en archivo y en memoria.
 - **Aislamiento**: fotos servidas a otro Business, sin Session o después de quitarlas: 0.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.
