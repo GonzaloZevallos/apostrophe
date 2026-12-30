@@ -18,7 +18,8 @@ En la app todavía no tiene palabra propia.
 
 - Ninguna ruta ni pantalla la acepta: nadie puede cargar una todavía.
 - Si hay una guardada, cierra el bloque de su Product en el texto del Catalog.
-- Ninguna lectura de la API la devuelve como campo. El `text` de `GET /catalog` y el texto de un solo Product (product-catalog-text.md) sí la incluyen, como parte del bloque.
+- `GET /catalog` y `GET /catalog/archived` devuelven siempre, como `description`, la de cada Product, como texto o `null`, y solo a su propio Business. La traen también las respuestas de `PUT /catalog/header-footer` y `PUT /catalog/products/{product_id}`, que devuelven el Catalog.
+- El `text` de `GET /catalog` y el texto de un solo Product (product-catalog-text.md) la incluyen además como parte del bloque.
 - Sale en el Business export.
 
 ## La regla del texto
@@ -79,10 +80,11 @@ Se juzgan con los tests, sin medir el uso, porque nadie puede cargar una todaví
 - El límite es exacto: 500 caracteres se aceptan y 501 se rechazan, también con emoji y saltos de línea.
 - Ninguna Product description guardada se pierde ni cambia sin aviso: guardar los demás Catalog attributes, archivar y restaurar la conservan, y volver a la versión anterior se rechaza mientras haya alguna.
 - El Business export la lleva exactamente como está guardada.
+- `GET /catalog` y `GET /catalog/archived` devuelven la guardada, o `null` si no hay ninguna: 100% de aprobación.
 - Su texto aparece cero veces en mensajes de error, en líneas de log y en el Catalog de otro Business.
 
 ## Fuera de alcance
 
-- Cargarla o editarla desde una ruta o una pantalla, y devolverla como campo en una lectura: una tarea posterior.
+- Cargarla o editarla desde una ruta o una pantalla: una tarea posterior.
 - Mostrarla en la Spanish layout.
 - Acortarla, o revisar si sus `**` tienen pareja.

@@ -50,7 +50,7 @@ El cambio de Unit de un Product se rechaza cuando la Unit nueva no admite el Bul
 Cómo se leen y se revisan las filas de Bulk steps del formulario de precio, desde la parte 6 de GH-1762.
 
 - Las reglas viven en `web/src/screens/varieties/bulkStepRules.ts`, un módulo puro, sin React.
-- **Ninguna pantalla lo usa todavía.** Está en `web/scripts/docs/front-exclude.json` hasta que el formulario lo importe; la parte que lo conecta saca la entrada (D-62e6dc23).
+- **Ninguna pantalla lo usa todavía.** Tiene su propio archivo en `web/scripts/docs/front-exclude/` hasta que el formulario lo importe; la parte que lo conecta borra el archivo (D-62e6dc23).
 - El formulario de precio de hoy sigue con un solo Bulk price y un solo Bulk minimum, con sus propios mensajes.
 
 #### Las filas

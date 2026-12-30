@@ -37,6 +37,7 @@ class CatalogVarietyView:
     emoji: str | None
     indica_share: int | None
     aroma: str | None
+    description: str | None
     shown: bool
     state: CatalogState
 
@@ -101,6 +102,9 @@ def _qualify(
                     attributes.indica_share.percent if attributes.indica_share is not None else None
                 ),
                 aroma=attributes.aroma.text if attributes.aroma is not None else None,
+                description=(
+                    attributes.description.text if attributes.description is not None else None
+                ),
                 shown=attributes.shown,
                 state=state,
             )
