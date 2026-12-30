@@ -361,7 +361,7 @@ const DESCRIBED_CATALOG = {
     {
       product_id: DESCRIBED_PRODUCT_ID,
       name: 'Golden Cookies',
-      emoji: '🍪',
+      emoji: null,
       indica_share: 70,
       aroma: 'Vanilla',
       description: LONG_DESCRIPTION,
