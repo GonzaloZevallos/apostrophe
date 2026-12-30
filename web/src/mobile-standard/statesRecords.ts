@@ -343,6 +343,34 @@ const EDIT_THE_CATALOG_MESSAGE = [
   { fill: { label: CATALOG_TEXT.comoSeVeEn, value: 'Hi Ana, today only:' } },
 ] as const
 
+const DESCRIPTION_HEAD =
+  'Sweet and earthy, with a hint of vanilla.\n\nGrown indoors in small batches and cured for six weeks. **Ask** before it runs out.\nFull notes: https://example.com/strains/golden-cookies/'
+
+/** A Product description at its 500-character limit: line breaks, a blank line and a last link with no space in it. */
+export const LONG_DESCRIPTION = DESCRIPTION_HEAD + 'lab-results-'.repeat(40).slice(0, 500 - DESCRIPTION_HEAD.length)
+
+/** The seeded Golden Cookies, by id: the Product the long description is stubbed on. */
+const DESCRIBED_PRODUCT_ID = 2
+
+/** The whole `GET /catalog` answer with that one Product, described. */
+const DESCRIBED_CATALOG = {
+  text: null,
+  header: '',
+  footer: '',
+  products: [
+    {
+      product_id: DESCRIBED_PRODUCT_ID,
+      name: 'Golden Cookies',
+      emoji: '🍪',
+      indica_share: 70,
+      aroma: 'Vanilla',
+      description: LONG_DESCRIPTION,
+      shown: true,
+      state: 'in',
+    },
+  ],
+}
+
 export const RECORDS_STATES: readonly WalkState[] = [
   {
     // Twelve reasons, one of 60 characters: the phone list is open and its search shows.
@@ -898,6 +926,16 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   { screen: 'VariedadUmbral', route: LOW_VARIETY, steps: [{ press: VARIETIES_TEXT.editarAviso }], visible: VARIETIES_TEXT.guardaElAviso },
 
+  {
+    // The Product page's "In the catalog" ends with the whole description; only the read is stubbed.
+    screen: 'product/description-long',
+    offendersAs: 'VariedadDetalle',
+    route: pathTo(VARIETY, { id: DESCRIBED_PRODUCT_ID }),
+    steps: [],
+    // The walk matches a whole text node, with its whitespace collapsed.
+    visible: LONG_DESCRIPTION.replace(/\s+/g, ' '),
+    reads: [{ path: /^\/catalog$/, status: 200, body: DESCRIBED_CATALOG }],
+  },
   {
     screen: 'CatalogoAtributos',
     route: LOW_VARIETY,
