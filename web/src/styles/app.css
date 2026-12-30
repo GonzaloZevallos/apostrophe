@@ -2634,6 +2634,20 @@ a.boton--enlace {
   background: var(--papel);
 }
 
+.campo--segmented .selector-pago__opcion:focus-visible {
+  outline: 2px solid var(--acento);
+}
+
+/* Catalog message in Settings draws its own focus, never as the browser does: the same thin accent line
+ * as Collect, held off a button's fill. Only this screen: Onboarding shares the form and is not changed. */
+.ajustes-mensaje :is(.campo__input:focus-within, .boton-icono:focus-visible, .boton:focus-visible) {
+  outline: 2px solid var(--acento);
+}
+
+.ajustes-mensaje .boton:focus-visible {
+  outline-offset: 2px;
+}
+
 /* The dim backdrop is a pseudo-element, not the overlay's own background, so its
  * reduced opacity never touches the sheet sitting on top of it (plan, invariants:
  * only the token variables, no rgb/hsl literal — `opacity` alone, on a token
@@ -4624,9 +4638,12 @@ a.boton--enlace {
   .disposicion .ajustes-grupo {
     align-items: center;
     padding-top: 80px;
+    /* A narrow pane (1024 px) keeps the card off the list and off the window's edge. */
+    padding-inline: var(--espacio-sm);
   }
 
   .ajustes-grupo__tarjeta {
+    box-sizing: border-box;
     width: 480px;
     max-width: 100%;
     background: var(--papel);
