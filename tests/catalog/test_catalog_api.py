@@ -588,6 +588,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": None,
             "indica_share": None,
             "aroma": None,
+            "description": None,
         },
         {
             "product_id": plain,
@@ -596,6 +597,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": None,
             "indica_share": None,
             "aroma": None,
+            "description": None,
         },
         {
             "product_id": zeta,
@@ -604,6 +606,7 @@ def test_archived_lists_only_archived_varieties_with_their_stored_attributes_by_
             "emoji": "🌿",
             "indica_share": 70,
             "aroma": "Cítrico",
+            "description": None,
         },
     ]
     assert live not in [row["product_id"] for row in response.json()]
@@ -616,3 +619,103 @@ def test_archived_is_an_empty_list_when_nothing_is_archived(client: TestClient) 
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+DESCRIPTION = "First line\nSecond line\n\nAfter a blank line"
+
+
+def _description_on(client: TestClient, path: str, variety_id: int) -> str | None:
+    """The `description` one of the two Catalog reads answers for a Product it lists."""
+    body = client.get(path).json()
+    rows = body if path == "/catalog/archived" else body["products"]
+    (row,) = [r for r in rows if r["product_id"] == variety_id]
+    description: str | None = row["description"]
+    return description
+
+
+def _listed_on(client: TestClient) -> tuple[list[int], list[int]]:
+    live = [r["product_id"] for r in client.get("/catalog").json()["products"]]
+    archived = [r["product_id"] for r in client.get("/catalog/archived").json()]
+    return live, archived
+
+
+_NOTHING_SET: dict[str, Any] = {"shown": True, "emoji": None, "indica_share": None, "aroma": None}
+
+
+def test_the_catalog_returns_a_stored_description_as_stored(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
+
+
+def test_an_archived_products_stored_description_is_returned_as_stored(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+    archive_by_hand(engine, variety_id)
+
+    assert _description_on(client, "/catalog/archived", variety_id) == DESCRIPTION
+
+
+def test_a_product_with_no_description_reads_a_null_one_on_both_reads(client: TestClient) -> None:
+    """With and without an attributes row, the key is there and null."""
+    no_row = _variety(client, "No row")
+    no_description = _variety(client, "No description")
+    _set_attributes(client, no_description, _NOTHING_SET)
+
+    for variety_id in (no_row, no_description):
+        assert _description_on(client, "/catalog", variety_id) is None
+
+    for variety_id in (no_row, no_description):
+        archived = client.post(f"/api/products/{variety_id}/archive")
+        assert archived.status_code == 200, archived.text
+        assert _description_on(client, "/catalog/archived", variety_id) is None
+
+
+def test_a_description_follows_its_product_through_archive_restore_and_delete(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    archived = client.post(f"/api/products/{variety_id}/archive")
+
+    assert archived.status_code == 200, archived.text
+    assert _listed_on(client) == ([], [variety_id])
+    assert _description_on(client, "/catalog/archived", variety_id) == DESCRIPTION
+
+    restored = client.post(f"/api/products/{variety_id}/restore")
+
+    assert restored.status_code == 200, restored.text
+    assert _listed_on(client) == ([variety_id], [])
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
+
+    deleted = client.delete(f"/api/products/{variety_id}")
+
+    assert deleted.status_code == 204, deleted.text
+    assert _listed_on(client) == ([], [])
+
+
+def test_saving_the_other_attributes_answers_the_stored_description(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety(client, "Described")
+    _set_attributes(client, variety_id, _NOTHING_SET)
+    _describe(engine, variety_id, DESCRIPTION)
+
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={"shown": False, "emoji": "🌿", "indica_share": 30, "aroma": "dulce"},
+    )
+
+    assert saved.status_code == 200, saved.text
+    (row,) = saved.json()["products"]
+    assert (row["aroma"], row["description"]) == ("dulce", DESCRIPTION)
+    assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
