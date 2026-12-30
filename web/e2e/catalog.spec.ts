@@ -136,6 +136,33 @@ test('a seller edits a variety, the header and footer, then copies and shares to
   expect(consoleMessages).toEqual([])
 })
 
+test('a seller chooses the Catalog language, finds it saved and switches it back', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores del Idioma ${uniqueTag()}`,
+    email: `duena-idioma-${uniqueTag()}@example.com`,
+  })
+  const option = (name: 'English' | 'Spanish') =>
+    page.getByRole('radiogroup', { name: 'Catalog language' }).getByRole('radio', { name })
+  const save = () => page.getByRole('button', { name: 'Save the message' }).click()
+
+  await page.goto(SETTINGS_CATALOG_MESSAGE)
+  await expect(option('English')).toBeChecked()
+  await option('Spanish').click()
+  await expectToast(page, 'Catalog saved', save)
+
+  await page.reload()
+  await expect(option('Spanish')).toBeChecked()
+  await option('English').click()
+  await expectToast(page, 'Catalog saved', save)
+
+  await page.reload()
+  await expect(option('English')).toBeChecked()
+
+  expect(consoleMessages).toEqual([])
+})
+
 const MESSAGE = 'How it looks in Telegram'
 const EDITED = 'Hola Ana\n**2x1** hoy'
 

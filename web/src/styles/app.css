@@ -2618,6 +2618,22 @@ a.boton--enlace {
   margin-top: 12px;
 }
 
+/* A segmented choice that is a form field (Catalog message's Catalog language). The base track is
+ * --papel, the same as the surface behind it, so here it is --superficie and the marked option
+ * --papel; each option is at least a touch target tall. */
+.campo--segmented .selector-pago {
+  background: var(--superficie);
+}
+
+.campo--segmented .selector-pago__opcion {
+  min-height: var(--alto-tocable);
+  padding: 0 var(--espacio-md);
+}
+
+.campo--segmented .selector-pago__opcion--activa {
+  background: var(--papel);
+}
+
 /* The dim backdrop is a pseudo-element, not the overlay's own background, so its
  * reduced opacity never touches the sheet sitting on top of it (plan, invariants:
  * only the token variables, no rgb/hsl literal — `opacity` alone, on a token
@@ -6946,6 +6962,7 @@ a.boton--enlace {
  *   and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
+ * The exception: inside .campo--segmented the track is --superficie, so its options take --linea.
  * .search-field__clear (the search field's ×) stays transparent, since its box reaches the
  * field's border: its own two rules after the --superficie group scale it and draw a --linea
  * disc inside it, on its ::before.
@@ -7071,6 +7088,11 @@ a.boton--enlace {
     .selector-pago__opcion--activa,
     .selector-lista__fila--activa
   ):active:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--linea);
+}
+
+/* On its own, never inside an :is(...) above: that would raise the whole group's specificity. */
+.campo--segmented .selector-pago__opcion:active:not(:disabled):not([aria-disabled='true']) {
   background-color: var(--linea);
 }
 
