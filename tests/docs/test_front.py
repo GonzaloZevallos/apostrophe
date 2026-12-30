@@ -678,11 +678,28 @@ def test_every_real_entry_is_named_after_its_pattern() -> None:
         assert path.name == name, f"{ENTRIES}/{path.name} must be named {name}"
 
 
-def test_the_real_array_is_gone() -> None:
-    assert not (REPO_ROOT / ARRAY).exists(), (
+def _array_left(root: Path) -> str | None:
+    """Why the tree at `root` still holds the old array, or None."""
+    if not (root / ARRAY).exists():
+        return None
+    return (
         f"{ARRAY} is no longer read: move each line added to it into its own file under "
         f"{ENTRIES}/, named by scripts.docs.front.entry_name, and delete the array"
     )
+
+
+def test_an_array_left_in_the_tree_is_refused_with_what_to_do(tmp_path: Path) -> None:
+    (tmp_path / ARRAY).parent.mkdir(parents=True)
+    (tmp_path / ARRAY).write_text('["^src/a/"]')
+    assert _array_left(tmp_path) == (
+        f"{ARRAY} is no longer read: move each line added to it into its own file under "
+        f"{ENTRIES}/, named by scripts.docs.front.entry_name, and delete the array"
+    )
+
+
+def test_the_real_array_is_gone() -> None:
+    problem = _array_left(REPO_ROOT)
+    assert problem is None, problem
 
 
 def test_no_non_excluded_source_imports_a_test_library() -> None:
