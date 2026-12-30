@@ -192,6 +192,23 @@ def test_write_attributes_with_a_blank_cell_writes_no_emoji_share_or_aroma(
         assert attributes.aroma is None
 
 
+def test_write_attributes_over_a_product_with_a_description_keeps_it(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety_id(client)
+
+    with Session(engine) as session:
+        port = CatalogImport(session, business_id=1)
+        port.write_attributes(variety_id, _row(), TODAY, NoCommit())
+        session.execute(text("UPDATE catalog_attribute SET description = 'Stored before'"))
+        port.write_attributes(variety_id, _row(aroma="dulce"), TODAY, NoCommit())
+        session.commit()
+
+    with engine.connect() as connection:
+        stored = connection.execute(text("SELECT aroma, description FROM catalog_attribute")).one()
+    assert tuple(stored) == ("dulce", "Stored before")
+
+
 def test_write_attributes_refuses_an_indica_share_that_is_not_a_number_and_writes_nothing(
     client: TestClient, engine: Engine
 ) -> None:
