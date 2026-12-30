@@ -19,7 +19,7 @@ import BotonLink from '../../components/BotonLink'
 import Avatar from '../../components/Avatar'
 import Icono from '../../components/Icono'
 import PaneRowLink from '../../components/PaneRowLink'
-import SlidingRow, { LIST_ROW_ATTRIBUTE, SLIDING_ROW_ACTION_CLASS } from '../../components/SlidingRow'
+import SlidingRow, { LIST_ROW_ATTRIBUTE } from '../../components/SlidingRow'
 import type { Standing } from '../../api/payments'
 import { formatDateShort } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
@@ -89,7 +89,8 @@ export default function ClienteFila({ id, name, phoneDisplay = null, vip = false
         ) : (
           <SlidingRow
             actions={[
-              <BotonLink key="collect" {...collect} className={SLIDING_ROW_ACTION_CLASS}>
+              // The class is written out, not imported: the control scan reads only literals.
+              <BotonLink key="collect" {...collect} className="sliding-row__action">
                 {COMMON_TEXT.collect}
               </BotonLink>,
             ]}
