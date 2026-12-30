@@ -512,9 +512,7 @@ def put_bytes(
     )
 
 
-def test_a_body_exactly_at_the_limit_is_not_refused(
-    client: TestClient, mine: Photographed
-) -> None:
+def test_a_body_exactly_at_the_limit_is_not_refused(client: TestClient, mine: Photographed) -> None:
     response = put_bytes(client, mine.product_id, padded_body(460_800))
 
     assert response.status_code == 200, response.text
