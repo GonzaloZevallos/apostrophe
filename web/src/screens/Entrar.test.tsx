@@ -11,9 +11,22 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { SheetRouterProvider } from '../components/useSheetStack'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { AUTH_TEXT, INVITE_ONLY_LINE } from '../copy/auth'
+import { loadBundle } from '../../scripts/i18n/loadBundle'
+import { resolveKey } from '../i18n/resolve'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
-import Entrar, { BRAKE_MESSAGE, CREDENTIALS_WRONG, LOGIN_HINT, RETRY_MESSAGE } from './Entrar'
+import Entrar from './Entrar'
+
+const en = loadBundle('en')
+const word = (key: string): string => resolveKey(en, key)
+
+const EMAIL = word('auth:emailAddress')
+const PASSWORD = word('auth:password')
+const SIGN_IN = word('auth:signIn')
+const FORGOT = word('auth:forgotPassword')
+const CLOSE = word('common:close')
+const BRAKE_MESSAGE = word('auth:brakeMessage')
+const LOGIN_HINT = word('auth:loginHint')
+const CREDENTIALS_WRONG = word('auth:wrongEmailOrPassword')
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -53,7 +66,7 @@ afterEach(() => {
 
 test('the submit is text only and the screen follows the icon and text rule', () => {
   renderEntrar(new QueryClient())
-  expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute('type', 'submit')
+  expect(screen.getByRole('button', { name: SIGN_IN })).toHaveAttribute('type', 'submit')
   // "Show" is PasswordField's own show/hide toggle, an option control.
   expectIconAndTextRule(document.body)
 })
@@ -61,8 +74,8 @@ test('the submit is text only and the screen follows the icon and text rule', ()
 test('the email suggests the username and the password the current password', () => {
   renderEntrar(new QueryClient())
 
-  expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'username')
-  expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
+  expect(screen.getByLabelText(EMAIL)).toHaveAttribute('autocomplete', 'username')
+  expect(screen.getByLabelText(PASSWORD)).toHaveAttribute('autocomplete', 'current-password')
 })
 
 test('shows the fixed hint under the button, never a count of attempts', () => {
@@ -76,9 +89,9 @@ test('a wrong email or password shows the same inline refusal, naming neither', 
   vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { detail: 'nope' }))
   renderEntrar(new QueryClient())
 
-  await userEvent.type(screen.getByLabelText('Email address'), 'ana@x.com')
-  await userEvent.type(screen.getByLabelText('Password'), 'wrongpass1')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'wrongpass1')
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(CREDENTIALS_WRONG)
 })
@@ -92,9 +105,9 @@ test('the lock shows the brake message in place of the fixed hint', async () => 
   )
   renderEntrar(new QueryClient())
 
-  await userEvent.type(screen.getByLabelText('Email address'), 'ana@x.com')
-  await userEvent.type(screen.getByLabelText('Password'), 'wrongpass1')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'wrongpass1')
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
 
   expect(await screen.findByText(BRAKE_MESSAGE)).toBeInTheDocument()
   expect(screen.queryByText(LOGIN_HINT)).not.toBeInTheDocument()
@@ -104,11 +117,22 @@ test('a server error shows the generic retry, never a refusal that blames the in
   vi.mocked(fetch).mockResolvedValue(new Response('internal error', { status: 500 }))
   renderEntrar(new QueryClient())
 
-  await userEvent.type(screen.getByLabelText('Email address'), 'ana@x.com')
-  await userEvent.type(screen.getByLabelText('Password'), 'secreta123')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'secreta123')
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(RETRY_MESSAGE)
+  expect(await screen.findByRole('alert')).toHaveTextContent(word('common:genericError'))
+})
+
+test('any other known refusal asks to check the details', async () => {
+  vi.mocked(fetch).mockResolvedValue(jsonResponse(422, { detail: 'nope', code: 'RequestInvalid' }))
+  renderEntrar(new QueryClient())
+
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'secreta123')
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(word('refusals:generic'))
 })
 
 test('a successful login clears the whole cache before landing on Inicio', async () => {
@@ -117,9 +141,9 @@ test('a successful login clears the whole cache before landing on Inicio', async
   queryClient.setQueryData(['me'], { businessName: 'stale' })
   renderEntrar(queryClient)
 
-  await userEvent.type(screen.getByLabelText('Email address'), 'ana@x.com')
-  await userEvent.type(screen.getByLabelText('Password'), 'secreta123')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'secreta123')
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
 
   await waitFor(() => {
     expect(queryClient.getQueryData(['me'])).toBeUndefined()
@@ -146,14 +170,12 @@ test('shows the brand lockup at the top of the screen, named "apostrophe", with 
 test('the email input has the focus when the screen opens', () => {
   renderEntrar(new QueryClient())
 
-  expect(screen.getByLabelText('Email address')).toHaveFocus()
+  expect(screen.getByLabelText(EMAIL)).toHaveFocus()
 })
 
-const FORGOT = AUTH_TEXT.forgotPassword
-
 async function fillIn() {
-  await userEvent.type(screen.getByLabelText('Email address'), 'ana@x.com')
-  await userEvent.type(screen.getByLabelText('Password'), 'secreta123')
+  await userEvent.type(screen.getByLabelText(EMAIL), 'ana@x.com')
+  await userEvent.type(screen.getByLabelText(PASSWORD), 'secreta123')
 }
 
 async function openTheSheet() {
@@ -162,8 +184,8 @@ async function openTheSheet() {
 }
 
 function expectIntact() {
-  expect(screen.getByLabelText('Email address')).toHaveValue('ana@x.com')
-  expect(screen.getByLabelText('Password')).toHaveValue('secreta123')
+  expect(screen.getByLabelText(EMAIL)).toHaveValue('ana@x.com')
+  expect(screen.getByLabelText(PASSWORD)).toHaveValue('secreta123')
   expect(screen.getByRole('button', { name: FORGOT })).toHaveFocus()
   expect(fetch).not.toHaveBeenCalled()
 }
@@ -176,9 +198,9 @@ test('the trigger is a plain button outside the password field, before Sign in',
   expect(trigger.closest('label')).toBeNull()
   const buttons = screen.getAllByRole('button').map((button) => button.textContent)
   expect(buttons.indexOf(FORGOT)).toBeGreaterThan(buttons.indexOf('Show'))
-  expect(buttons.indexOf(FORGOT)).toBeLessThan(buttons.indexOf('Sign in'))
-  expect(screen.getByText(AUTH_TEXT.tagline)).toBeInTheDocument()
-  expect(screen.getByText(INVITE_ONLY_LINE)).toBeInTheDocument()
+  expect(buttons.indexOf(FORGOT)).toBeLessThan(buttons.indexOf(SIGN_IN))
+  expect(screen.getByText(word('auth:tagline'))).toBeInTheDocument()
+  expect(screen.getByText(word('auth:inviteOnlyLine'))).toBeInTheDocument()
 })
 
 test('Close, Escape and the system back each close the sheet, keeping what was typed and sending nothing', async () => {
@@ -186,7 +208,7 @@ test('Close, Escape and the system back each close the sheet, keeping what was t
   await fillIn()
 
   await openTheSheet()
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: CLOSE }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expectIntact()
 
@@ -215,11 +237,11 @@ test('the inline refusal survives opening and closing the sheet', async () => {
   vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { detail: 'nope' }))
   renderEntrar(new QueryClient())
   await fillIn()
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
   await screen.findByText(CREDENTIALS_WRONG)
 
   await openTheSheet()
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: CLOSE }))
 
   expect(screen.getByText(CREDENTIALS_WRONG)).toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -234,11 +256,11 @@ test('the brake message survives, and the trigger is still there to open the she
   )
   renderEntrar(new QueryClient())
   await fillIn()
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
   await screen.findByText(BRAKE_MESSAGE)
 
   await openTheSheet()
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: CLOSE }))
 
   expect(screen.getByText(BRAKE_MESSAGE)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: FORGOT })).toBeVisible()
@@ -251,14 +273,14 @@ test('while the sheet is open Sign in is inert and tabbing never leaves the shee
 
   const main = screen.getByRole('main')
   expect(main).toHaveAttribute('inert')
-  const close = screen.getByRole('button', { name: 'Close' })
+  const close = screen.getByRole('button', { name: CLOSE })
   expect(close).toHaveFocus()
   // jsdom's Tab ignores `inert`; browsers skip everything inside it, so each control outside the sheet must sit in it.
   for (const outside of [
-    screen.getByLabelText('Email address'),
-    screen.getByLabelText('Password'),
+    screen.getByLabelText(EMAIL),
+    screen.getByLabelText(PASSWORD),
     screen.getByRole('button', { name: FORGOT, hidden: true }),
-    screen.getByRole('button', { name: 'Sign in', hidden: true }),
+    screen.getByRole('button', { name: SIGN_IN, hidden: true }),
   ]) {
     expect(outside.closest('[inert]')).toBe(main)
   }
@@ -273,6 +295,6 @@ test('a sheet entry that was not opened here (reload, shared address) draws no s
 
   await waitFor(() => expect(router.state.location.state).not.toHaveProperty('sheet'))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Email address')).toHaveFocus()
+  expect(screen.getByLabelText(EMAIL)).toHaveFocus()
   expect(screen.getByRole('button', { name: FORGOT })).not.toHaveFocus()
 })
