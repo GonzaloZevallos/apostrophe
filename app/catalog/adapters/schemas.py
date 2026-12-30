@@ -28,6 +28,7 @@ class CatalogProductOut(BaseModel):
     emoji: str | None
     indica_share: int | None
     aroma: str | None
+    description: str | None
     shown: bool
     state: CatalogState
 
@@ -39,6 +40,7 @@ class CatalogProductOut(BaseModel):
             emoji=view.emoji,
             indica_share=view.indica_share,
             aroma=view.aroma,
+            description=view.description,
             shown=view.shown,
             state=view.state,
         )
@@ -78,6 +80,7 @@ class ArchivedCatalogProductOut(BaseModel):
     emoji: str | None
     indica_share: int | None
     aroma: str | None
+    description: str | None
 
     @classmethod
     def of(cls, view: ArchivedCatalogVarietyView) -> ArchivedCatalogProductOut:
@@ -88,4 +91,5 @@ class ArchivedCatalogProductOut(BaseModel):
             emoji=view.emoji,
             indica_share=view.indica_share,
             aroma=view.aroma,
+            description=view.description,
         )

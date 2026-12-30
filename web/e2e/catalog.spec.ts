@@ -131,6 +131,7 @@ test('a seller edits a variety, the header and footer, then copies and shares to
     .toEqual([EXPECTED_PLAIN_TEXT])
 
   await editOnThePhone(page)
+  await tapAPriceAndOpenTheKeyboard(page)
 
   expect(consoleMessages).toEqual([])
 })
@@ -212,6 +213,71 @@ async function editOnThePhone(page: Page): Promise<void> {
   await expect(preview).toBeFocused()
   await expect.poll(() => preview.textContent()).toBe(EXPECTED_PLAIN_TEXT)
   await expect(back).toHaveCount(0)
+}
+
+/**
+ * A tap on a price low on the screen opens the field with the caret on that line, and the line comes
+ * to the middle of what is left when the viewport shrinks, as with a phone's keyboard. Chromium
+ * brings a focused field into view by itself, so the test asks for the middle, not only for in view.
+ */
+async function tapAPriceAndOpenTheKeyboard(page: Page): Promise<void> {
+  const target = '• Price: $9.000/g'
+  const lineHeight = 26
+  const reduced = 500
+
+  // Short lines, which wrap the same in bold and plain, and enough below the price to scroll past it.
+  const lines = (word: string) => Array.from({ length: 20 }, (_, index) => `${word} ${index + 1}`).join('\n')
+  await page.getByRole('link', { name: 'Edit header and footer' }).click()
+  await page.getByLabel('Header', { exact: true }).fill(`**Ofertas**\n${lines('Aviso')}`)
+  await page.getByLabel('Footer', { exact: true }).fill(lines('Nota'))
+  await expectToast(page, 'Catalog saved', () => page.getByRole('button', { name: 'Save the message' }).click())
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expectPath(page, CATALOG)
+
+  const preview = page.getByRole('button', { name: MESSAGE })
+  const field = page.getByRole('textbox', { name: MESSAGE })
+  await expect(preview).toBeEnabled()
+  await expect(preview).toContainText('Ofertas')
+
+  // The line in the lower half of the screen, and how far under the message's top it is tapped.
+  const spot = await preview.evaluate((button, text) => {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode() as Text
+    while (!node.data.includes(text)) node = walker.nextNode() as Text
+    const range = document.createRange()
+    range.setStart(node, node.data.indexOf(text))
+    range.setEnd(node, node.data.indexOf(text) + text.length)
+    const middle = () => {
+      const rect = range.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    }
+    window.scrollBy({ top: middle().y - 620, behavior: 'instant' })
+    const { x, y } = middle()
+    const message = button.parentElement as HTMLElement
+    const below = y - message.getBoundingClientRect().top
+    // Nothing over the point: not the bottom bar.
+    const uncovered = button.contains(document.elementFromPoint(x, y))
+    return { x, y, below, uncovered, scrolled: window.scrollY }
+  }, target)
+  expect(spot.y).toBeGreaterThanOrEqual(560)
+  expect(spot.uncovered).toBe(true)
+
+  // The mouse, at the point: a locator's click may scroll first.
+  await page.mouse.click(spot.x, spot.y)
+  await expect(field).toBeFocused()
+  const value = await field.inputValue()
+  const caret = await field.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+  expect(caret).toBeGreaterThan(value.indexOf(target))
+  expect(caret).toBeLessThan(value.indexOf(target) + target.length)
+  expect(await page.evaluate(() => window.scrollY)).toBe(spot.scrolled)
+
+  await page.setViewportSize({ width: 390, height: reduced })
+  expect(spot.y).toBeGreaterThan(reduced)
+  const tapped = async () => ((await field.boundingBox())?.y ?? 0) + spot.below
+  await expect.poll(async () => Math.abs((await tapped()) - reduced / 2)).toBeLessThanOrEqual(lineHeight)
+  // Inside the viewport and under no bar: the field is what shows at that point.
+  const y = await tapped()
+  expect(await field.evaluate((element, at) => document.elementFromPoint(at.x, at.y) === element, { x: spot.x, y })).toBe(true)
 }
 
 import { pickStockVariety } from './helpers/stockVariety.js'

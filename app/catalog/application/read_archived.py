@@ -19,6 +19,7 @@ class ArchivedCatalogVarietyView:
     emoji: str | None
     indica_share: int | None
     aroma: str | None
+    description: str | None
 
 
 def read_archived(
@@ -39,6 +40,9 @@ def read_archived(
                     attributes.indica_share.percent if attributes.indica_share is not None else None
                 ),
                 aroma=attributes.aroma.text if attributes.aroma is not None else None,
+                description=(
+                    attributes.description.text if attributes.description is not None else None
+                ),
             )
         )
     return views

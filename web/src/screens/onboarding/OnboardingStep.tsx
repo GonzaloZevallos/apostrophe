@@ -14,6 +14,7 @@
 
 import { type ComponentType, useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
 import type { Me } from '../../api/me'
@@ -48,7 +49,6 @@ import {
 import { useLabel } from '../../i18n/label'
 import { HOME } from '../../routes'
 import { COMMON_TEXT } from '../../copy/common'
-import { CHECKLIST_REQUIRED, CHECKLIST_OPTIONAL } from '../../copy/inicio'
 import ContentArea from '../../components/ContentArea'
 
 export { DISCARD_DETAIL, PARTLY_SAVED_DETAIL }
@@ -84,6 +84,7 @@ function OnboardingStepFrame({
   const queryClient = useQueryClient()
   const info = stepInfo(slug)
   const resolve = useLabel()
+  const { t } = useTranslation()
   const [dirty, setDirty] = useState(false)
   const [partlySaved, setPartlySaved] = useState(false)
   const { blocker, disarm } = useLeaveGuard(dirty)
@@ -149,7 +150,7 @@ function OnboardingStepFrame({
         <div className="onboarding__progreso">
           <div className="onboarding__progreso-fila">
             <span className="onboarding__paso">{ONBOARDING_TEXT.stepOf(stepNumber(slug), STEP_COUNT)}</span>
-            <span className="onboarding__insignia">{info.required ? CHECKLIST_REQUIRED : CHECKLIST_OPTIONAL}</span>
+            <span className="onboarding__insignia">{t(info.required ? 'inicio:checklistRequired' : 'inicio:checklistOptional')}</span>
           </div>
           <StepIndicator steps={progress.steps} current={slug} />
         </div>

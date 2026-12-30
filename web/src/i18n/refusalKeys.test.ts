@@ -108,7 +108,10 @@ describe('refusalText with a language that lacks the refusals', () => {
     expect(keys.every((key) => isKey(key))).toBe(true)
   })
 
-  test.each(keys)('answers the English text of %s, never the key or an empty string', (key) => {
+  // A text born as a key has no baseline row: each one is asserted on its own below.
+  const mapped = new Set(Object.values(baselineKeys).map((mapping) => mapping['key']))
+
+  test.each(keys.filter((leaf) => mapped.has(leaf)))('answers the English text of %s, never the key or an empty string', (key) => {
     if (!isKey(key)) throw new Error('not a refusal key')
 
     const text = refusalText(t, { key })
@@ -117,6 +120,16 @@ describe('refusalText with a language that lacks the refusals', () => {
     expect(text).toBe(expectedOf(key))
     expect(text).not.toBe('')
     expect(text).not.toBe(key)
+  })
+
+  test('answers the English text of a file that does not work as a photo', () => {
+    expect(refusalText(t, { key: 'refusals:photoUnreadable' })).toBe('This file does not work as a photo. Choose another one.')
+  })
+
+  test('answers the photo limit with its count', () => {
+    expect(instance.t('refusals:photoLimit', { count: 65 })).toBe(
+      "The limit is 65 photos. Remove another product's photo to add one.",
+    )
   })
 })
 

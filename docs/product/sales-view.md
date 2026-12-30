@@ -14,7 +14,7 @@ La vista de la pestaña Sales: qué ventas mira la vendedora. Hay cinco, en este
 
 Se elige con el selector "View" (`SalesViewSelector`), un envoltorio del Selector compartido. Dates se completa con los campos From y To (`SalesDatesFields`), que van debajo del campo View y se muestran solo mientras Dates es la vista activa. Los rangos de cada vista los da la función pura `rangeFor` de `salesViews.ts`, que también declara `SALES_VIEW_KINDS`. Los tres módulos viven en `web/src/screens/ventas/`.
 
-**Estado de la entrega.** La parte 4 de GH-500 entregó los dos componentes y `salesViews.ts`, con sus propios tests. Ninguna pantalla los importa todavía. `Ventas.tsx` conserva sus pestañas de período Today · Week · Month · Dates hasta la parte que monta el selector, así que nada de esto se puede alcanzar en la app. Los tres módulos están en `web/scripts/docs/front-exclude.json`, y la parte que los monte saca esas entradas (D-62e6dc23).
+**Estado de la entrega.** La parte 4 de GH-500 entregó los dos componentes y `salesViews.ts`, con sus propios tests. Ninguna pantalla los importa todavía. `Ventas.tsx` conserva sus pestañas de período Today · Week · Month · Dates hasta la parte que monta el selector, así que nada de esto se puede alcanzar en la app. Cada uno de los tres módulos tiene su propio archivo en `web/scripts/docs/front-exclude/`, y la parte que los monte borra esos archivos (D-62e6dc23).
 
 Antes del selector, la vendedora cambiaba de período con las pestañas. Desde #1020 veía en cada tarjeta el chip de pago (Paid / Unpaid / Part-paid), pero no podía reducir la lista a las ventas sin pagar. Para ver quién le debe iba al bloque "Owed to you" de Home o a Customers, que siguen siendo los lugares del Total owed, el Balance y Owing since. Unpaid es una forma de mirar ventas, no la herramienta de deudas.
 
@@ -79,7 +79,7 @@ Se juzga primero en el teléfono. La computadora tiene el mismo comportamiento, 
 
 - **El rango inutilizable.** sales-summary.md trata hoy un rango de Dates inutilizable como `unusable`: no manda la consulta y no muestra nada. Con este componente, el rango aplicado sigue siendo siempre el último válido. La parte que monte el selector reconcilia las dos reglas, y manda la de acá.
 - **Un solo selector vivo.** Esa parte monta exactamente un `SalesViewSelector` y lo mantiene montado; si se vuelve a montar, Dates vuelve al mes actual.
-- **Recorrido y exclusiones.** Esa parte agrega las entradas de WalkState de la Sheet de View abierta y de Dates con un rango invertido, mide a 320 px el valor con la cuenta, y saca de `front-exclude.json` las entradas de `salesViews.ts`, `SalesViewSelector.tsx` y `SalesDatesFields.tsx`.
+- **Recorrido y exclusiones.** Esa parte agrega las entradas de WalkState de la Sheet de View abierta y de Dates con un rango invertido, mide a 320 px el valor con la cuenta, y borra de `web/scripts/docs/front-exclude/` los archivos de `salesViews.ts`, `SalesViewSelector.tsx` y `SalesDatesFields.tsx`.
 
 ## Textos
 
