@@ -2640,11 +2640,11 @@ a.boton--enlace {
 
 /* Catalog message in Settings draws its own focus, never as the browser does: the same thin accent line
  * as Collect, held off a button's fill. Only this screen: Onboarding shares the form and is not changed. */
-.ajustes-mensaje :is(.campo__input:focus-within, .boton-icono:focus-visible, .boton:focus-visible) {
+.catalog-message-settings :is(.campo__input:focus-within, .boton-icono:focus-visible, .boton:focus-visible) {
   outline: 2px solid var(--acento);
 }
 
-.ajustes-mensaje .boton:focus-visible {
+.catalog-message-settings .boton:focus-visible {
   outline-offset: 2px;
 }
 
@@ -8675,6 +8675,15 @@ a.boton--enlace {
  * Scoped to the screen's own frame, so no other screen's listed touch-action offender changes. */
 .motivos-pantalla button {
   touch-action: manipulation;
+}
+
+/* A narrow computer pane holds the card off its edges, which leaves a row's four actions a few px
+ * short of one line; this screen gives up side padding there instead. */
+@media (min-width: 900px) and (max-width: 1079.98px) {
+  .motivos-pantalla .ajustes-grupo__encabezado,
+  .motivos-pantalla .ajustes-grupo__cuerpo {
+    padding-inline: var(--espacio-lg);
+  }
 }
 
 /* Settings → Withdrawal reasons: a list of rows, each a name over its actions (every control is
