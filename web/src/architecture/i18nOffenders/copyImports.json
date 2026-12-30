@@ -46,7 +46,6 @@
   {"file":"src/screens/onboarding/BotStep.tsx","imports":["inicio.ts","onboarding.ts"],"issue":350},
   {"file":"src/screens/onboarding/CatalogMessageStep.tsx","imports":["onboarding.ts"],"issue":350},
   {"file":"src/screens/onboarding/CategoriesStep.tsx","imports":["onboarding.ts"],"issue":350},
-  {"file":"src/screens/onboarding/Listo.tsx","imports":["inicio.ts","onboarding.ts"],"issue":350},
   {"file":"src/screens/onboarding/PartnerStep.tsx","imports":["inicio.ts","onboarding.ts"],"issue":350},
   {"file":"src/screens/onboarding/StockStep.tsx","imports":["onboarding.ts"],"issue":350},
   {"file":"src/screens/onboarding/VarietyDone.tsx","imports":["inicio.ts","onboarding.ts"],"issue":350},

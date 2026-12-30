@@ -12,6 +12,7 @@ import { consumePaymentReturn, peekPaymentReturn } from "./paymentReturn";
 import { INTEGRATIONS_LINK_WORD } from "./copy/pinnedCatalog";
 import { englishBundle } from "./i18n/resources";
 import { resolveKey } from "./i18n/resolve";
+import { resolveStep } from "./i18n/step";
 import * as routes from "./routes";
 import {
   ENTRY_PARENTS,
@@ -670,10 +671,11 @@ function listoRowsOverBound(
   businesses: number,
 ): string[] {
   const ending = rows.filter((row) =>
-    (row.steps ?? []).some(
-      (step) =>
-        typeof step === "object" && step !== null && "click" in step && step.click === "Skip the rest",
-    ),
+    (row.steps ?? []).some((step) => {
+      if (typeof step !== "object" || step === null) return false;
+      const read = resolveStep(step, englishBundle());
+      return "click" in read && read.click === "Skip the rest";
+    }),
   );
   return ending.length <= businesses
     ? []
@@ -944,13 +946,15 @@ describe("screens.json against the English routes", () => {
 
   test("no more rows end the Onboarding with \"Skip the rest\" than the sample has businesses in Onboarding", () => {
     expect(listoRowsOverBound(screensJson.screens, sampleOnboardingBusinesses())).toEqual([]);
+    // A bound of 0 names the rows the check sees, so it cannot pass on an empty set.
+    expect(listoRowsOverBound(screensJson.screens, 0)[0]).toMatch(/\bOnboardingListo\b/);
   });
 
   test("the Listo bound refuses a row that ends the Onboarding of a business that is already finished, and counts La Huerta plus the sample's extra businesses", () => {
     const skip = [{ click: "Skip the rest" }];
     const rows = [
       { screen: "A", steps: skip },
-      { screen: "B", steps: skip },
+      { screen: "B", steps: [{ click: "onboarding:skipTheRest" }] },
       { screen: "C", steps: [{ click: "Otra cosa" }] },
     ];
     expect(listoRowsOverBound(rows, 2)).toEqual([]);

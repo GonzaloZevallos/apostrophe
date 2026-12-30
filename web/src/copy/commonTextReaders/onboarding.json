@@ -1,6 +1,5 @@
 [
   "web/src/screens/onboarding/CatalogMessageStep.tsx",
-  "web/src/screens/onboarding/Listo.tsx",
   "web/src/screens/onboarding/StockStep.tsx",
   "web/src/screens/onboarding/VarietyForm.tsx"
 ]
