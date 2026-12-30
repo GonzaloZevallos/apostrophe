@@ -24,7 +24,7 @@ Es solo para el celular: una pantalla que la monte mantiene sus acciones visible
 
 ![Customers en el teléfono](../assets/screens/Clientes.webp)
 
-Solo por debajo de 900 px. En la computadora, la fila de deudor conserva su botón "Collect" a la vista.
+Solo por debajo de 900 px. En la computadora, la fila de deudor conserva su botón "Collect" a la vista, con la disposición que define [debtor-row.md](debtor-row.md).
 
 - **Qué filas se deslizan**: las de todo Customer que debe, en "Owed to you", en "All", en los resultados de búsqueda y en la lista plana que se ve cuando falla la lectura de deudores.
 - **Cerrada**, muestra quién debe, cuánto y "owes you since dd/mm", con el monto y la fecha en el borde derecho. No tiene botón, chevron ni ninguna señal de que se desliza. Tocarla abre la ficha del Customer.
