@@ -163,6 +163,33 @@ test('a seller chooses the Catalog language, finds it saved and switches it back
   expect(consoleMessages).toEqual([])
 })
 
+test('the Catalog message fits a narrow computer pane and marks a keyboard-focused option', async ({
+  page,
+}) => {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Angostas ${uniqueTag()}`,
+    email: `duena-angosta-${uniqueTag()}@example.com`,
+  })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto(SETTINGS_CATALOG_MESSAGE)
+  const english = page
+    .getByRole('radiogroup', { name: 'Catalog language' })
+    .getByRole('radio', { name: 'English' })
+  await expect(english).toBeChecked()
+
+  const pane = page
+    .getByRole('main')
+    .filter({ has: page.getByRole('button', { name: 'Save the message' }) })
+  expect.soft(await pane.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+
+  await expect(async () => {
+    await page.keyboard.press('Tab')
+    await expect(english).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await expect(english).toHaveCSS('outline-style', 'solid')
+  await expect(english).toHaveCSS('outline-width', '2px')
+})
+
 const MESSAGE = 'How it looks in Telegram'
 const EDITED = 'Hola Ana\n**2x1** hoy'
 
