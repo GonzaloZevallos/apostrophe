@@ -13,9 +13,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
-import { STEP_SECOND_USER } from '../../copy/inicio'
 import { GENERIC_REFUSAL_MESSAGE, SETTINGS_TEXT } from '../../copy/settings'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import { queryClient } from '../../queryClient'
 import { HOME } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
@@ -178,7 +179,7 @@ const actions: { action: string; screenUnderTest: ReactElement; act: () => Promi
   {
     action: 'creating an invitation link',
     screenUnderTest: <InvitePartner onLinkCreated={() => undefined} />,
-    act: () => tap(STEP_SECOND_USER),
+    act: () => tap(resolveKey(englishBundle(), 'inicio:stepSecondUser')),
     message: GENERIC_ERROR,
   },
   {

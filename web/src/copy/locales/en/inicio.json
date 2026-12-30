@@ -1,5 +1,9 @@
 {
   "pinnedCatalogOutOfDate": "Your Telegram catalog is out of date",
+  "checklistRequired": "Required",
+  "checklistOptional": "Optional",
+  "stepStockEntry": "Add what you have today",
+  "stepSecondUser": "Invite a partner",
   "weekday": {
     "monday": "Monday",
     "tuesday": "Tuesday",
