@@ -98,8 +98,7 @@ for (const [page, readOnly] of [['live', false], ['read-only', true]] as const) 
   test.each([
     ['null', { ...UNSET, description: null }],
     ['an empty string', { ...UNSET, description: '' }],
-    // An answer without the field at all, which the type cannot express.
-    ['missing', JSON.parse(JSON.stringify(UNSET))],
+    ['missing', UNSET],
   ])(`the ${page} catalog section draws no Description row when it is %s`, (_case, row) => {
     inApp(<VarietyCatalogSection row={row} readOnly={readOnly} />)
 

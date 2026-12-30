@@ -347,13 +347,13 @@ const DESCRIPTION_HEAD =
   'Sweet and earthy, with a hint of vanilla.\n\nGrown indoors in small batches and cured for six weeks. **Ask** before it runs out.\nFull notes: https://example.com/strains/golden-cookies/'
 
 /** A Product description at its 500-character limit: line breaks, a blank line and a last link with no space in it. */
-export const LONG_DESCRIPTION = DESCRIPTION_HEAD + 'lab-results-'.repeat(40).slice(0, 500 - DESCRIPTION_HEAD.length)
+export const LONG_DESCRIPTION = DESCRIPTION_HEAD + 'labresults'.repeat(50).slice(0, 500 - DESCRIPTION_HEAD.length)
 
 /** The seeded Golden Cookies, by id: the Product the long description is stubbed on. */
 const DESCRIBED_PRODUCT_ID = 2
 
-/** The whole `GET /catalog` answer with that one Product, described. */
-const DESCRIBED_CATALOG = {
+/** The whole `GET /catalog` answer with that one Product, described. `states.test.ts` holds it to `Catalog`. */
+export const DESCRIBED_CATALOG = {
   text: null,
   header: '',
   footer: '',
@@ -366,7 +366,7 @@ const DESCRIBED_CATALOG = {
       aroma: 'Vanilla',
       description: LONG_DESCRIPTION,
       shown: true,
-      state: 'in',
+      state: 'in' as const,
     },
   ],
 }

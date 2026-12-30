@@ -20,7 +20,8 @@ import { VARIETIES_TEXT } from '../../copy/varieties'
 
 const NONE = '—'
 
-type Attributes = Pick<CatalogVariety, 'shown' | 'emoji' | 'indica_share' | 'aroma' | 'description'>
+/** `description` may be absent: an answer without the field draws no Description row, as `null` does. */
+type Attributes = Pick<CatalogVariety, 'shown' | 'emoji' | 'indica_share' | 'aroma'> & Partial<Pick<CatalogVariety, 'description'>>
 
 export default function VarietyCatalogSection({ row, readOnly = false }: { row: Attributes; readOnly?: boolean }) {
   const openForm = useOpenForm()

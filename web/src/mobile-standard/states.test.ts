@@ -11,7 +11,7 @@ import { offendersAsProblems, stateNameProblems, type WalkState } from './states
 import { isConvertedRow } from '../i18n/step.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { ANCIENT_VARIETY, checklistOf, LONG_DESCRIPTION, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
+import { ANCIENT_VARIETY, checklistOf, DESCRIBED_CATALOG, LONG_DESCRIPTION, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
 import {
   DETAIL_PAID_METHOD,
   DETAIL_PAID_NO_METHOD,
@@ -121,11 +121,14 @@ describe('the Product page state with a long description', () => {
     expect([...LONG_DESCRIPTION]).toHaveLength(500)
     expect(LONG_DESCRIPTION).toContain('\n\n')
     expect(LONG_DESCRIPTION).toMatch(/https:\/\/\S{200,}/)
+    // Ends in letters alone, with no hyphen or slash to break at: only overflow-wrap keeps it inside the page.
+    expect(LONG_DESCRIPTION).toMatch(/[a-z]{200,}$/)
   })
 
   it('answers GET /catalog alone, with the Product its route opens, and waits for the whole text', () => {
-    const catalog = stub?.body as Catalog | undefined
-    expect(catalog?.products.map((product) => [pathTo(VARIETY, { id: product.product_id }), product.description])).toEqual([
+    expect(stub?.body).toBe(DESCRIBED_CATALOG)
+    const catalog: Catalog = DESCRIBED_CATALOG
+    expect(catalog.products.map((product) => [pathTo(VARIETY, { id: product.product_id }), product.description])).toEqual([
       [state?.route, LONG_DESCRIPTION],
     ])
     expect(stub?.path.test('/catalog')).toBe(true)
