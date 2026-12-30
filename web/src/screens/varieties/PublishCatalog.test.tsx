@@ -816,6 +816,10 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
     await flush()
     expect(screen.getAllByText("You're offline")).toHaveLength(1)
     expect(button().getAttribute('aria-busy')).toBe('false')
+    expect(button().hasAttribute('disabled')).toBe(false)
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(rows()).toBeTruthy()
+    expect(busy()).toBe(false)
 
     server.readiness = () => json(200, readiness())
     server.firstRun = () => json(200, firstRun())
