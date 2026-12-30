@@ -39,6 +39,7 @@ subgraph src["src"]
     src_copy_logoSettings_ts["logoSettings.ts"]
     src_copy_onboarding_ts["onboarding.ts"]
     src_copy_payments_ts["payments.ts"]
+    src_copy_photoRefusals_ts["photoRefusals.ts"]
     src_copy_pinnedCatalog_ts["pinnedCatalog.ts"]
     src_copy_priceForm_ts["priceForm.ts"]
     src_copy_productsPublish_ts["productsPublish.ts"]
@@ -84,6 +85,7 @@ src_copy_onboarding_ts-->src_copy_stock_ts
 src_copy_payments_ts-->src_copy_baselineArgs_ts
 src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts
+src_copy_photoRefusals_ts-->src_copy_limits_ts
 src_copy_pinnedCatalog_ts-->src_copy_limits_ts
 src_copy_priceForm_ts-->src_copy_limits_ts
 src_copy_priceForm_ts-->src_copy_productsPublish_ts
