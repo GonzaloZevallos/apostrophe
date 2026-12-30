@@ -21,6 +21,7 @@ import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import { stubViewport } from '../../test-viewport'
+import { LIST_ROW_ATTRIBUTE } from '../../components/SlidingRow'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { InitialEntry } from 'react-router'
@@ -486,6 +487,34 @@ test('"Collect from X" is on every row that owes, in Owed to you and in All, and
   expect(all).toHaveLength(1)
   expect(all[0]).toHaveAttribute('href', pathTo(CUSTOMER_PAYMENT, { id: customerFixture.id }))
   expect(screen.queryByRole('link', { name: 'Collect from Lu' })).not.toBeInTheDocument()
+})
+
+test('on a computer a debtor has one Collect beside its row link, in a row of its own kind, and a settled row is as before', async () => {
+  stubViewport('computer')
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      () => jsonResponse(200, [customerFixture, LU_SETTLED]),
+      () => jsonResponse(200, DEBTORS_FIXTURE),
+    ),
+  )
+  renderClientes()
+  await showAll()
+  await screen.findByText('Lu')
+
+  const collect = screen.getByRole('link', { name: `Collect from ${customerFixture.name}` })
+  expect(collect).toBeVisible()
+  const row = collect.previousElementSibling
+  expect(row).toHaveAttribute('href', pathTo(CUSTOMER, { id: customerFixture.id }))
+  expect(row).toHaveTextContent(customerFixture.name)
+  expect(collect.parentElement?.children).toHaveLength(2)
+  expect(collect.parentElement).toHaveClass('lista-clientes__item--debe')
+  expect(collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
+
+  const settled = screen.getByRole('link', { name: /Lu/ })
+  expect(settled).toHaveAttribute('href', pathTo(CUSTOMER, { id: LU_SETTLED.id }))
+  expect(settled.parentElement?.children).toHaveLength(1)
+  expect(settled.parentElement).not.toHaveClass('lista-clientes__item--debe')
+  expect(settled.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
 })
 
 test('with nobody owing, only "Nobody owes you" shows with nothing to tap and no rows; All still lists everyone', async () => {
