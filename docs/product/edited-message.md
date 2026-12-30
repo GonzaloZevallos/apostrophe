@@ -64,7 +64,7 @@ Supuesto, no observado: sin esto, quien vende copia o comparte el mensaje, lo pe
 
 Límites aceptados:
 
-- El doble toque de un lector de pantalla puede llegar como un clic en el centro del mensaje, y el cursor queda ahí.
+- El doble toque de un lector de pantalla puede llegar como un clic en el centro del mensaje, y el cursor queda ahí. También puede llegar como una apertura con teclado: el cursor queda al principio y la página no se mueve.
 - La negrita y el texto plano pueden cortar las líneas en lugares distintos, así que la línea centrada puede quedar corrida unas pocas líneas. El cursor no se ve afectado.
 - Si el navegador no informa el punto tocado, puede mostrar por su cuenta el principio del mensaje, donde está el cursor, en lugar de la línea tocada. La app no vuelve a mover la página para corregirlo.
 - Cerca del final de la página, la línea sube solo hasta donde la página puede hacer scroll, así que en un iPhone puede quedar baja o tapada en parte hasta que se hace scroll o se tipea. No se agrega espacio vacío abajo, porque abrir un mensaje sin tocar no mueve nada. No está confirmado en un teléfono de verdad.
@@ -126,7 +126,7 @@ Límites aceptados:
 - El lugar del cursor y la línea tocada los resuelve `CatalogMessage`; la pantalla del Catalog no sabe nada de ellos. La forma en que los demás campos quedan a la vista sobre el teclado no cambia.
 - `copyText` y `shareText` se llaman antes de cualquier espera, para que alcance un solo toque.
 - La pregunta al salir usa `useLeaveGuard`, el único módulo que llama a `useBlocker`.
-- La vista previa y "Back to the original" llevan `touch-action: manipulation` y `user-select: none`; en el campo el texto se puede seleccionar.
+- La vista previa y "Back to the original" llevan `touch-action: manipulation` y `user-select: none`; la vista previa lo suspende solo mientras se lee el punto tocado, antes de abrir el campo. En el campo el texto se puede seleccionar.
 
 ## Fuera de alcance
 
