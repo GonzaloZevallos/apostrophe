@@ -480,6 +480,7 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "emoji": None,
         "indica_share": 50,
         "aroma": "another aroma",
+        "description": "another description",
     },
     ("PUT", "/catalog/header-footer"): {
         "header": "another header",
@@ -1894,22 +1895,22 @@ def test_another_business_reads_none_of_the_archived_catalog_attributes(
 def test_each_business_reads_only_its_own_product_description(
     business_a: TestClient, business_b: TestClient, engine: Engine
 ) -> None:
-    """No route accepts a description, so each Business's is written to the column."""
+    """Each Business saves its own through the route and reads only that one back."""
     owners = [(business_a, f"Ours {MARKER}"), (business_b, "Theirs")]
     ids = []
     for business, description in owners:
         variety = business.post("/api/products", json={"name": "Described"}).json()
         saved = business.put(
             f"/catalog/products/{variety['id']}",
-            json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+            json={
+                "shown": True,
+                "emoji": None,
+                "indica_share": None,
+                "aroma": None,
+                "description": description,
+            },
         )
         assert saved.status_code == 200, saved.text
-        with engine.begin() as connection:
-            written = connection.execute(
-                text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
-                {"stored": description, "id": variety["id"]},
-            )
-            assert written.rowcount == 1
         ids.append(variety["id"])
 
     for business, description in owners:
@@ -1922,6 +1923,27 @@ def test_each_business_reads_only_its_own_product_description(
     for business, description in owners:
         archived = business.get("/catalog/archived").json()
         assert [r["description"] for r in archived] == [description]
+
+
+def test_b_cannot_change_the_description_of_as_product(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    variety = business_a.post("/api/products", json={"name": "Described"}).json()
+    body = {"shown": True, "emoji": None, "indica_share": None, "aroma": None}
+    saved = business_a.put(
+        f"/catalog/products/{variety['id']}", json=body | {"description": f"Ours {MARKER}"}
+    )
+    assert saved.status_code == 200, saved.text
+
+    for description in ("Theirs", None):
+        refused = business_b.put(
+            f"/catalog/products/{variety['id']}", json=body | {"description": description}
+        )
+        assert refused.status_code == 404, refused.text
+        assert refused.json()["code"] == "catalog.variety_not_found"
+
+    (row,) = business_a.get("/catalog").json()["products"]
+    assert row["description"] == f"Ours {MARKER}"
 
 
 def _priced_variety(client: TestClient) -> int:

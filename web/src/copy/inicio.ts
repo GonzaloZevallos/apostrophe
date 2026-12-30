@@ -17,8 +17,3 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'help', key: 'inicio:stepSecondUser' },
 ]
 export const LONG_REFUSALS: readonly string[] = []
-
-/** "You gave away", the one word of this object still read from here: `ANALYSIS_TEXT.regalaste` shares it. */
-export const INICIO_TEXT = {
-  regalaste: 'You gave away',
-} as const

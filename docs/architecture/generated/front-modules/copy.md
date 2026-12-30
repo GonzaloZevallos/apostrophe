@@ -25,7 +25,6 @@ subgraph src["src"]
       src_copy_readers_unitRefusal_ts["unitRefusal.ts"]
     end
     src_copy_analysis_ts["analysis.ts"]
-    src_copy_auth_ts["auth.ts"]
     src_copy_baselineArgs_ts["baselineArgs.ts"]
     src_copy_catalog_ts["catalog.ts"]
     src_copy_common_ts["common.ts"]
@@ -53,11 +52,7 @@ subgraph src["src"]
 end
 src_copy_analysis_ts-->src_copy_analysis_ts
 src_copy_analysis_ts-->src_copy_baselineArgs_ts
-src_copy_analysis_ts-->src_copy_inicio_ts
 src_copy_analysis_ts-->src_copy_limits_ts
-src_copy_auth_ts-->src_copy_auth_ts
-src_copy_auth_ts-->src_copy_baselineArgs_ts
-src_copy_auth_ts-->src_copy_limits_ts
 src_copy_catalog_ts-->src_copy_limits_ts
 src_copy_common_ts-->src_copy_baselineArgs_ts
 src_copy_common_ts-->src_copy_common_ts

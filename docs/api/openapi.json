@@ -955,6 +955,17 @@
             ],
             "title": "Aroma"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "emoji": {
             "anyOf": [
               {

@@ -6,6 +6,7 @@
  * from `analisisCards`.
  */
 
+import { useTranslation } from 'react-i18next'
 import type { AnalysisView } from '../api/analysis'
 import Bar from './analisis/Bar'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
@@ -26,6 +27,7 @@ export function TarjetasVariedades({ products }: { products: AnalysisView['month
 
 export function TarjetasSemanas({ weeks, noSales }: { weeks: AnalysisView['weeks']; noSales: string }) {
   const money = useMoney()
+  const { t } = useTranslation()
   const maxSales = Math.max(0, ...weeks.map((week) => week.sales))
   return (
     <>
@@ -35,7 +37,7 @@ export function TarjetasSemanas({ weeks, noSales }: { weeks: AnalysisView['weeks
             key={week.first_day}
             card={weekCard(
               week,
-              withNoSales(periodFigures(week, money), noSales),
+              withNoSales(periodFigures(week, money, t), noSales),
               index === 0,
               money,
             )}
@@ -50,10 +52,11 @@ export function TarjetasSemanas({ weeks, noSales }: { weeks: AnalysisView['weeks
 
 export function TarjetasMeses({ months, noSales }: { months: AnalysisView['months']; noSales: string }) {
   const money = useMoney()
+  const { t } = useTranslation()
   return (
     <div className="analisis__meses">
       {months.map((row) => (
-        <AnalisisTarjeta key={row.month} card={monthCard(row, withNoSales(periodFigures(row, money), noSales), money)} />
+        <AnalisisTarjeta key={row.month} card={monthCard(row, withNoSales(periodFigures(row, money, t), noSales), money)} />
       ))}
     </div>
   )
