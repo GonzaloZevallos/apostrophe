@@ -12,7 +12,7 @@ import { CUSTOMER, CUSTOMERS, pathTo } from '../routes'
 import { fakeScroller, type Fake } from '../test/fakeScroller'
 import { movePageTo, servePageScroll, whenPageSettled } from './pageScrollRequest'
 import ScrollSync from './ScrollSync'
-import { SETTLE_FRAMES, SETTLED_MS } from './scroller'
+import { CEILING_MS, SETTLE_FRAMES, SETTLED_MS } from './scroller'
 
 function mount(fake?: Fake, initial = '/a') {
   const router = createMemoryRouter(
@@ -320,6 +320,27 @@ test('a move asked for during a pending restore is dropped; the callbacks are an
 })
 
 test.each([
+  ['the seller\'s input', async (fake: Fake) => act(async () => fake.touch())],
+  ['the ceiling', (fake: Fake) => elapse(fake, CEILING_MS)],
+])('a pending restore ended by %s, which leaves the page still, answers the held callbacks', async (_, end) => {
+  const fake = fakeScroller()
+  const router = mount(fake)
+  fake.userScroll(300)
+  await go(router, '/b')
+  await go(router, -1)
+  const settled = vi.fn()
+  whenPageSettled(settled)
+  await elapse(fake, 10 * SETTLED_MS)
+  expect(settled).not.toHaveBeenCalled()
+
+  await end(fake)
+  await elapse(fake)
+
+  expect(fake.y).toBe(0)
+  expect(settled).toHaveBeenCalledTimes(1)
+})
+
+test.each([
   ['a navigation to the top of another screen', (router: ReturnType<typeof mount>) => go(router, '/c')],
   ['a change of state alone', (router: ReturnType<typeof mount>) => go(router, '/a', { depth: 1 })],
 ])('a pending restore ended by %s still answers once, and a later move runs', async (_, leave) => {
@@ -330,6 +351,9 @@ test.each([
   await go(router, -1)
   const settled = vi.fn()
   whenPageSettled(settled)
+  // The quiet timer fires during the wait and arms no other.
+  await elapse(fake, 10 * SETTLED_MS)
+  expect(settled).not.toHaveBeenCalled()
 
   await leave(router)
   await elapse(fake)
