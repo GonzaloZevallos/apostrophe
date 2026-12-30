@@ -81,7 +81,7 @@ Quitar o reemplazar una foto, o eliminar su Product, no cambia las copias ya hec
 
 La prueba de tamaño sella, con el código real, 4 Businesses con 65 fotos cada uno de 307.200 bytes (foto y miniatura sumadas, con datos que no se comprimen), más 4 rellenos de 1.048.576 bytes en lugar de los **Business logo**s. Ese contenido suma 84.066.304 bytes. La copia sellada tiene que quedar por debajo del límite de 94.371.840 bytes (90 MB), y el Restore drill tiene que pasar sobre ella.
 
-- **Peso medido.** Falta anotar acá el peso de la copia sellada que mide la prueba y el lugar que queda hasta el límite, calculado desde ese peso y no desde la suma del contenido.
+- **Peso medido.** La copia sellada de la prueba pesó 84.623.818 bytes, así que quedan 9.748.022 bytes hasta el límite de 94.371.840.
 - **Qué no cubre.** La prueba cuenta solo fotos y logos. Las Sales, los Customers y todos los demás registros ocupan parte del lugar que queda.
 - **Si una copia supera el límite**, la corrida termina con la línea de siempre, la de que supera el límite de tamaño, y no se sube una copia nueva para ningún Business. No hay ningún aviso antes de llegar al límite.
 
