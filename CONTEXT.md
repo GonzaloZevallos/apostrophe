@@ -380,7 +380,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera, cada tabla tiene la cantidad de filas registrada en la copia y cada Product photo coincide con su checksum; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -810,7 +810,7 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta y ninguna lectura la devuelve como campo, aunque sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
 _Avoid_: Aroma, Note, detail, "description" a secas
 
 **Sliding row**:

@@ -21,7 +21,7 @@ import { canShare, shareText } from '../../share'
 import { formatDateShort } from '../../format/dates'
 import { inviteExpiry } from '../../copy/settings'
 import { COMMON_TEXT } from '../../copy/common'
-import { STEP_SECOND_USER } from '../../copy/inicio'
+import { useLabel, type Label } from '../../i18n/label'
 
 interface Invite {
   url: string
@@ -31,11 +31,11 @@ interface Invite {
 /** The button that creates a link: its word and weight. The Onboarding's step 5 passes its own
  * ("Create the link", primary); with none, Configuración → Usuarios keeps today's. */
 export interface InviteAction {
-  label: string
+  label: Label
   variant: 'primary' | 'secondary'
 }
 
-const DEFAULT_ACTION: InviteAction = { label: STEP_SECOND_USER, variant: 'secondary' }
+const DEFAULT_ACTION: InviteAction = { label: { kind: 'key', key: 'inicio:stepSecondUser' }, variant: 'secondary' }
 
 export default function InvitePartner({
   onLinkCreated,
@@ -48,6 +48,7 @@ export default function InvitePartner({
   const [invitePending, setInvitePending] = useState(false)
   const [inviteError, setInviteError] = useState(false)
   const [inviteOffline, setInviteOffline] = useState(false)
+  const resolve = useLabel()
 
   async function onInvite(): Promise<void> {
     setInviteError(false)
@@ -86,7 +87,7 @@ export default function InvitePartner({
   return (
     <>
       <Boton variant={action.variant === 'primary' ? 'primary' : 'secondary'} icon="personaMas" onClick={onInvite} disabled={invitePending}>
-        {action.label}
+        {resolve(action.label)}
       </Boton>
       {invite !== null && (
         <div className="usuarios__invitacion">
