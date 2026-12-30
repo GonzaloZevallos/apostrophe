@@ -15,6 +15,7 @@
 import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { CopyKey } from '../../i18n/resources.generated'
 import type {
   PanelClosedPeriodView,
   PanelGiftCost,
@@ -24,12 +25,10 @@ import type {
 import { salesCount } from '../../format/counts'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
 import { reasonCostParts } from '../analisisCost'
-import { INICIO_TEXT } from '../../copy/inicio'
 
-const PENDING_NOTE = INICIO_TEXT.pendingCostNote
+const PENDING_NOTE = 'inicio:pendingCostNote'
 
 /** Shortest and longest formatted figure the computer's card fits at a scaled size
  * (`app.css`, "Long figures"). */
@@ -44,11 +43,11 @@ function largoOf(formatted: string): string | undefined {
   return length < LARGO_MIN ? undefined : String(Math.min(length, LARGO_MAX))
 }
 
-const SALES_HEADING: Record<PanelTab, string> = {
-  today: INICIO_TEXT.vendisteHoy,
-  week: INICIO_TEXT.vendisteEstaSemana,
-  month: INICIO_TEXT.vendisteEsteMes,
-}
+const SALES_HEADING = {
+  today: 'inicio:vendisteHoy',
+  week: 'inicio:vendisteEstaSemana',
+  month: 'inicio:vendisteEsteMes',
+} as const satisfies Record<PanelTab, CopyKey>
 
 /** One list figure, ready to draw. */
 interface ListFigure {
@@ -62,7 +61,7 @@ interface ListFigure {
  * (`null` otherwise), then one line per withdrawal reason exactly as the API answers
  * them, right before Gastos. A fully pending reason has no amount, so it reads as its
  * quantities without cost, each in its own Unit, never `$ 0`. */
-function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): ListFigure[] {
+function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter, t: TFunction): ListFigure[] {
   const shortfall = period.shortfall
   const shortfallLines: ListFigure[] =
     shortfall === null
@@ -79,7 +78,7 @@ function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): List
   })
   const costLines = [...shortfallLines, ...reasonLines]
   return [
-    { key: 'gifted', label: INICIO_TEXT.regalaste, value: giftCostValue(period.gift_cost, money), pending: period.gift_cost.any_pending },
+    { key: 'gifted', label: t('inicio:regalaste'), value: giftCostValue(period.gift_cost, money, t), pending: period.gift_cost.any_pending },
     {
       key: 'cost_of_goods',
       label: COST_OF_GOODS_LABEL,
@@ -87,15 +86,17 @@ function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): List
       pending: period.pending_cost,
     },
     ...costLines,
-    { key: 'expenses', label: COMMON_TEXT.expenses, value: money.money(period.expenses), pending: false },
-    { key: 'purchases', label: COMMON_TEXT.flowerPurchases, value: money.money(period.purchases), pending: false },
+    { key: 'expenses', label: t('common:expenses'), value: money.money(period.expenses), pending: false },
+    { key: 'purchases', label: t('common:flowerPurchases'), value: money.money(period.purchases), pending: false },
   ]
 }
 
 /** The count of Sales, and their average when there are Sales: the whole subtitle. */
 function salesLead(period: PanelPeriodBaseView, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
-  return period.average_sale === null ? count : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale))
+  return period.average_sale === null
+    ? count
+    : t('inicio:n0Promedio12', { sales: count, amount: money.money(period.average_sale) })
 }
 
 function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView }) {
@@ -103,7 +104,7 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView 
   const { t } = useTranslation()
   return (
     <div className="panel-ventas">
-      <span className="rotulo">{SALES_HEADING[tab]}</span>
+      <span className="rotulo">{t(SALES_HEADING[tab])}</span>
       <span className="cifra-xl">{money.money(period.sales)}</span>
       <span className="pie">
         <span className="nowrap">{salesLead(period, money, t)}</span>
@@ -115,8 +116,8 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView 
 /** The Gifts' cost as the "You gave away" figure reads it: the Money amount, or "without
  * cost" when every gram given is still pending (`amount` is `null`), never a Money zero for
  * an unknown. The only place that figure is turned into text. */
-function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter): string {
-  return gift.amount === null ? INICIO_TEXT.giftsWithoutCost : money.money(gift.amount)
+function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter, t: TFunction): string {
+  return gift.amount === null ? t('inicio:giftsWithoutCost') : money.money(gift.amount)
 }
 
 /** Hoy's period or one of the closed periods, told apart by `tab`. */
@@ -146,24 +147,25 @@ export function PeriodFigures({
   period: PanelClosedPeriodView
 }) {
   const money = useMoney()
+  const { t } = useTranslation()
   return (
     <div className="panel-periodo panel-periodo--con-cifras">
       <Headline tab={tab} period={period} />
       <div className="panel-cifras">
         <div className="panel-lista">
-          {listFigures(period, money).map(({ key, label, value, pending }) => (
+          {listFigures(period, money, t).map(({ key, label, value, pending }) => (
             <ListItem key={key} label={label} value={value} pending={pending} />
           ))}
         </div>
 
         <div className="panel-resultados">
           <ResultCell
-            label={COMMON_TEXT.profit}
+            label={t('common:profit')}
             value={money.signed(period.profit)}
             accent
             pending={period.profit_pending}
           />
-          <ResultCell label={COMMON_TEXT.cash} value={money.signed(period.cash)} accent={false} pending={false} />
+          <ResultCell label={t('common:cash')} value={money.signed(period.cash)} accent={false} pending={false} />
         </div>
       </div>
     </div>
@@ -172,6 +174,7 @@ export function PeriodFigures({
 
 function ListItem({ label, value, pending }: { label: string; value: string; pending: boolean }) {
   const labelId = useId()
+  const { t } = useTranslation()
   return (
     <div className="panel-lista__item" role="group" aria-labelledby={labelId}>
       <div className="panel-lista__fila">
@@ -180,7 +183,7 @@ function ListItem({ label, value, pending }: { label: string; value: string; pen
           {value}
         </span>
       </div>
-      {pending && <span className="pie">{PENDING_NOTE}</span>}
+      {pending && <span className="pie">{t(PENDING_NOTE)}</span>}
     </div>
   )
 }
@@ -197,6 +200,7 @@ function ResultCell({
   pending: boolean
 }) {
   const labelId = useId()
+  const { t } = useTranslation()
   return (
     <div className="panel-resultados__celda" role="group" aria-labelledby={labelId}>
       <span id={labelId} className="rotulo">
@@ -208,7 +212,7 @@ function ResultCell({
       >
         {value}
       </span>
-      {pending && <span className="pie">{PENDING_NOTE}</span>}
+      {pending && <span className="pie">{t(PENDING_NOTE)}</span>}
     </div>
   )
 }
