@@ -6,6 +6,7 @@
  * line. Nothing here adds, compares or sorts an amount (CODING_STANDARDS.md section 10).
  */
 
+import type { TFunction } from 'i18next'
 import type { AnalysisMonthRowView, AnalysisWeekView, RowCostView, VarietyRowView } from '../api/analysis'
 import {
   ANALYSIS_TEXT,
@@ -130,7 +131,7 @@ const figure = (kind: AmountFigure['kind'], before: string, parts: AmountParts, 
 /** The one display model of a week or month row, after the Sales headline: Average sale, Sold,
  * You gave away, the cost lines, Expenses, Purchases, Profit, Cash. A null Average sale has no
  * amount; `withNoSales` fills in its words. Every figure is the API's; nothing is computed. */
-export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigure[] {
+export function periodFigures(period: Period, money: MoneyFormatter, t: TFunction): PeriodFigure[] {
   const optional = (kind: 'shortfall', label: string, cost: RowCostView | null): AmountFigure[] =>
     cost === null ? [] : [figure(kind, `${label} `, rowCostParts(cost, money))]
   return [
@@ -142,7 +143,7 @@ export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigu
         : amountParts(period.average_sale, [], money),
     ),
     { kind: 'sold', sold: period.sold },
-    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, giftCostParts(period.gift_cost, money)),
+    figure('gifted', `${t('inicio:regalaste')} `, giftCostParts(period.gift_cost, money)),
     figure('costOfGoods', `${COST_OF_GOODS_LABEL} `, rowCostParts(period.cost_of_goods, money)),
     ...optional('shortfall', SHORTFALL_LABEL, period.shortfall),
     ...period.withdrawals.map((line) =>
