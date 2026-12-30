@@ -18,9 +18,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.catalog.adapters.babel_words import BabelCatalogWords
-from app.catalog.adapters.business_language import SqlCatalogLanguage
 from app.catalog.adapters.import_port import CatalogImport
 from app.catalog.adapters.sql_attributes import SqlCatalogAttributes
+from app.catalog.adapters.sql_catalog_language import SqlCatalogLanguage
 from app.catalog.adapters.sql_catalog_varieties import SqlCatalogVarieties
 from app.catalog.adapters.sql_header_footer import SqlCatalogHeaderFooter
 from app.catalog.adapters.stock_status import StockStatusesFromStock
@@ -190,6 +190,23 @@ def test_write_attributes_with_a_blank_cell_writes_no_emoji_share_or_aroma(
         assert attributes.emoji is None
         assert attributes.indica_share is None
         assert attributes.aroma is None
+
+
+def test_write_attributes_over_a_product_with_a_description_keeps_it(
+    client: TestClient, engine: Engine
+) -> None:
+    variety_id = _variety_id(client)
+
+    with Session(engine) as session:
+        port = CatalogImport(session, business_id=1)
+        port.write_attributes(variety_id, _row(), TODAY, NoCommit())
+        session.execute(text("UPDATE catalog_attribute SET description = 'Stored before'"))
+        port.write_attributes(variety_id, _row(aroma="dulce"), TODAY, NoCommit())
+        session.commit()
+
+    with engine.connect() as connection:
+        stored = connection.execute(text("SELECT aroma, description FROM catalog_attribute")).one()
+    assert tuple(stored) == ("dulce", "Stored before")
 
 
 def test_write_attributes_refuses_an_indica_share_that_is_not_a_number_and_writes_nothing(

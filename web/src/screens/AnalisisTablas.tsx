@@ -5,6 +5,7 @@
  */
 
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { AnalysisView } from '../api/analysis'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { useMoney } from '../format/moneyContext'
@@ -191,6 +192,7 @@ export function TablaSemanas({
   noSales: string
 }) {
   const money = useMoney()
+  const { t } = useTranslation()
   return (
     <div className="analisis__tabla-contenedor analisis__tabla-contenedor--semanas">
       <table className="analisis__tabla analisis__tabla--periodos">
@@ -199,7 +201,7 @@ export function TablaSemanas({
         </thead>
         <tbody>
           {weeks.map((week, index) => {
-            const figures = withNoSales(periodFigures(week, money), noSales)
+            const figures = withNoSales(periodFigures(week, money, t), noSales)
             const current = index === 0
             return (
               <Fragment key={week.first_day}>
@@ -234,6 +236,7 @@ export function TablaMeses({
   noSales: string
 }) {
   const money = useMoney()
+  const { t } = useTranslation()
   return (
     <div className="analisis__tabla-contenedor analisis__tabla-contenedor--meses">
       <table className="analisis__tabla analisis__tabla--periodos">
@@ -242,7 +245,7 @@ export function TablaMeses({
         </thead>
         <tbody>
           {months.map((row) => {
-            const figures = withNoSales(periodFigures(row, money), noSales)
+            const figures = withNoSales(periodFigures(row, money, t), noSales)
             return (
               <Fragment key={row.month}>
                 <tr>

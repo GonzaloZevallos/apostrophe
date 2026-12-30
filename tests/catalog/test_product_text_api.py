@@ -163,7 +163,7 @@ def _catalog_block(client: TestClient, name: str) -> str:
     [
         (None, "en", "• Aroma/flavor: **Citrus**"),
         (TEST_LOCALE, "en", None),
-        (None, "de", f"{MARK}• Aroma/flavor: **Citrus**"),
+        (None, "de", "• Aroma/flavor: **Citrus**"),
     ],
     indirect=["settings"],
     ids=["en", "en-XA", "de"],
@@ -192,6 +192,7 @@ def test_the_text_is_the_catalog_block_without_the_apps_marks(
 
     assert text == _catalog_block(client, name)
     assert name in text
+    assert MARK not in text
     assert ("$10.000" in text) is is_bulk_pricing
     if filled and aroma_line is not None:
         assert aroma_line in text
@@ -223,7 +224,7 @@ def test_a_hidden_product_gives_its_text_and_stays_hidden(client: TestClient) ->
 
 
 def _describe(engine: Engine, product: int, description: str) -> None:
-    """No route accepts a description, so a test writes the column of a row already saved."""
+    """Writes the column of a row already saved, so a read is tested apart from the save."""
     with engine.begin() as connection:
         written = connection.execute(
             text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
