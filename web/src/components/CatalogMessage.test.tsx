@@ -395,6 +395,17 @@ describe('the tapped line comes to the middle of what the keyboard leaves', () =
     expect(scroll).not.toHaveBeenCalled()
   })
 
+  test('once for two taps, when the screen leaves the preview up after the first', () => {
+    const { viewport, scroll } = phone()
+    render(<Host closedByScreen />)
+    tap()
+    tap()
+
+    viewport.resizeTo(500)
+
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
   test('not for a keyboard opening, which has no tapped line', () => {
     const { viewport, scroll } = phone()
     render(<Host />)
