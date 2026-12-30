@@ -18,9 +18,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.catalog.adapters.babel_words import BabelCatalogWords
-from app.catalog.adapters.business_language import SqlCatalogLanguage
 from app.catalog.adapters.import_port import CatalogImport
 from app.catalog.adapters.sql_attributes import SqlCatalogAttributes
+from app.catalog.adapters.sql_catalog_language import SqlCatalogLanguage
 from app.catalog.adapters.sql_catalog_varieties import SqlCatalogVarieties
 from app.catalog.adapters.sql_header_footer import SqlCatalogHeaderFooter
 from app.catalog.adapters.stock_status import StockStatusesFromStock
