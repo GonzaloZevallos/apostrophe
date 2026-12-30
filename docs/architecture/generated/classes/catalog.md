@@ -200,6 +200,7 @@ classDiagram
 classDiagram
   class ArchivedCatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     indica_share : int #124; None
     name : str
@@ -208,7 +209,7 @@ classDiagram
   }
   class CatalogAttributesRepository {
     all() dict~int, CatalogAttributes~
-    put(variety_id: int, attributes: CatalogAttributes) None
+    put(variety_id: int, attributes: CatalogAttributes, description: ProductDescription #124; None #124; Keep) None
   }
   class CatalogHeaderFooterRepository {
     get() CatalogHeaderFooter
@@ -240,6 +241,7 @@ classDiagram
   }
   class CatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     id : int
     indica_share : int #124; None
@@ -259,6 +261,9 @@ classDiagram
   }
   class HeaderFooterDefaults {
     for_language(language: Language) CatalogHeaderFooter
+  }
+  class Keep {
+    name
   }
   class ProductTextView {
     state : Literal

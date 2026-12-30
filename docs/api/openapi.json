@@ -627,6 +627,17 @@
             ],
             "title": "Aroma"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "emoji": {
             "anyOf": [
               {
@@ -668,7 +679,8 @@
           "shown",
           "emoji",
           "indica_share",
-          "aroma"
+          "aroma",
+          "description"
         ],
         "title": "ArchivedCatalogProductOut",
         "type": "object"
@@ -1043,6 +1055,17 @@
             ],
             "title": "Aroma"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "emoji": {
             "anyOf": [
               {
@@ -1095,6 +1118,7 @@
           "emoji",
           "indica_share",
           "aroma",
+          "description",
           "shown",
           "state"
         ],
@@ -8516,6 +8540,150 @@
         "summary": "Current Price",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/products/{product_id}/photo": {
+      "delete": {
+        "operationId": "remove_photo_api_products__product_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Photo",
+        "tags": [
+          "product-photo"
+        ]
+      }
+    },
+    "/api/products/{product_id}/photo/{version}": {
+      "get": {
+        "operationId": "read_photo_api_products__product_id__photo__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Photo",
+        "tags": [
+          "product-photo"
+        ]
+      }
+    },
+    "/api/products/{product_id}/photo/{version}/thumbnail": {
+      "get": {
+        "operationId": "read_thumbnail_api_products__product_id__photo__version__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Thumbnail",
+        "tags": [
+          "product-photo"
         ]
       }
     },

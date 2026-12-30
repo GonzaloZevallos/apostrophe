@@ -80,7 +80,7 @@ export default function ClienteFila({ id, name, phoneDisplay = null, vip = false
     )
     const collect = { ...paymentLink(id, 'customers'), icon: 'cobro', ariaLabel: COMMON_TEXT.collectFrom(name) } as const
     return (
-      <div className="lista-clientes__item">
+      <div className="lista-clientes__item lista-clientes__item--debe">
         {computer ? (
           <>
             {card}

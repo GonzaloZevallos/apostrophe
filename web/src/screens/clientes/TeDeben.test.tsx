@@ -5,7 +5,7 @@
  * `GET /payments/debtors` alone (payments.md, "Quién debe y los totales").
  */
 
-import { CUSTOMER, CUSTOMERS } from '../../routes'
+import { CUSTOMER, CUSTOMERS, pathTo } from '../../routes'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -21,6 +21,10 @@ const DEBTORS_FIXTURE = debtorsOf()
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 function renderTeDeben(data: Debtors) {
   render(
     <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
@@ -33,10 +37,6 @@ function renderTeDeben(data: Debtors) {
     </MoneyFormatProvider>,
   )
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 const TWO_DEBTORS = debtorsOf({
   debtors: [
@@ -134,6 +134,29 @@ test('the summary card heads the view, and the old red figure is gone', () => {
   expect(total).toHaveTextContent(/\$ 57\.800$/)
   // The one place the Total owed is written is the card's group: a bare figure would be a second.
   expect(screen.getAllByText('$ 57.800')).toHaveLength(1)
+})
+
+test('on a computer each debtor has one visible Collect beside its row link, and the row does not slide', () => {
+  stubViewport('computer')
+  renderTeDeben(
+    debtorsOf({
+      debtors: [
+        ...DEBTORS_FIXTURE.debtors,
+        { customer: { id: 2, name: 'Beto', phone: null }, balance: 22000, owing_since: '2026-09-20', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
+      ],
+    }),
+  )
+
+  for (const [id, name] of [[DEBTORS_FIXTURE.debtors[0]!.customer.id, 'Ana Pérez'], [2, 'Beto']] as const) {
+    const collect = screen.getByRole('link', { name: `Collect from ${name}` })
+    expect(collect).toBeVisible()
+    const row = collect.previousElementSibling
+    expect(row).toHaveAttribute('href', pathTo(CUSTOMER, { id }))
+    expect(row).toHaveTextContent(name)
+    expect(collect.parentElement?.children).toHaveLength(2)
+    expect(collect.parentElement).toHaveClass('lista-clientes__item--debe')
+    expect(collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
+  }
 })
 
 test('with nobody owing the card is not drawn', () => {

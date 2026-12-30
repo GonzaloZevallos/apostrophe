@@ -120,6 +120,14 @@ speaks of its shape. The single author stands.
 - **The words source builds them (GH-2367).** `BabelCatalogWords` is the only module outside
   the Catalog's domain that builds `SpanishWords`
   (`tests/architecture/test_spanish_catalog_words.py`). What the `CatalogLanguage` port answers
-  decides who receives them: since GH-2368 (2026-12-29), `SqlCatalogLanguage` answers Spanish
-  from the stored Catalog language, ahead of the Forced and Stored languages, and otherwise an
-  app language as before.
+  decides who receives them: since GH-2369 (2026-12-30), `SqlCatalogLanguage` answers Spanish
+  for a stored `spanish`, otherwise the Forced language or English, and never the Stored
+  language.
+
+## Amendment (2026-12-29): the Product description is one more seller text (GH-2342)
+
+**Adds** to the Decision's list of seller texts; nothing above changes.
+
+- **Its `**` markers pass through**, like those of the header, footer, aroma and name.
+- **It closes the Product's block** in the English layout.
+- **The Spanish layout does not show it.**

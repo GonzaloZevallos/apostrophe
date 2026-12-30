@@ -23,6 +23,10 @@ const EXEMPT_FILES: CatchLists['exemptFiles'] = {
   '/src/theme.ts': { count: 3, reason: PROBE },
   '/src/phone/device.ts': { count: 1, reason: PROBE },
   '/src/phone/detectCountry.ts': { count: 1, reason: PROBE },
+  '/src/photo/reducePhoto.ts': {
+    count: 1,
+    reason: 'A file that cannot become a photo is an expected result: the typed refusal is the answer.',
+  },
   '/src/i18n/parity.ts': { count: 1, reason: 'Tooling, not run by the app.' },
   '/src/sales/pricing.ts': { count: 1, reason: 'A refused sale rule is an answer, no price; anything else is rethrown.' },
   '/src/format/dates.ts': {

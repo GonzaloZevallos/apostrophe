@@ -46,8 +46,8 @@ def change_language(
         changed = manage_business.change_business_language(
             accounts, session, business_id, body.language, settings.selectable_languages
         )
-    # Only a changed language can owe the pinned catalog an edit (docs/adr/0014): choosing
-    # the stored one schedules nothing.
+    # The app language never alters the catalog text, but the upkeep retries a pin edit that
+    # had failed (docs/adr/0014). Choosing the stored language schedules nothing.
     if changed:
         schedule_upkeep(request, background_tasks, business_id, session)
     profile = manage_business.business_profile(accounts, business_id)

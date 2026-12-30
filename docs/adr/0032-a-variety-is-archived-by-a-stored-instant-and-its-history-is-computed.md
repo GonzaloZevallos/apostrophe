@@ -59,7 +59,8 @@ shown flag, emoji, indica share and aroma had no read.
 
 - **`GET /catalog/archived`** is the one read of them, for the archived page and the
   Archivadas rows alike. It takes no parameters and answers a list
-  `[{variety_id, name, shown, emoji, indica_share, aroma}]` of the session business's
+  `[{product_id, name, shown, emoji, indica_share, aroma, description}]` (`description`
+  since 2026-12-29, GH-2342) of the session business's
   archived varieties, by name; an unset attribute is `null` and a variety with no
   attributes row reads as the defaults. It is a list, so it never answers 404 and adds no
   refusal code: `contract.json` is unchanged. There is no one-variety catalog `GET`.
