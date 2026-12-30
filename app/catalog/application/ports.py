@@ -126,6 +126,6 @@ class CatalogWordsSource(Protocol):
 class CatalogLanguage(Protocol):
     def language_of(self, business_id: int) -> CatalogTextLanguage:
         """What the business's catalog texts are written in: Spanish, or the language the
-        English layout's lines are written in. The adapter decides which. English for a
-        business that no longer exists."""
+        English layout's lines are written in. The adapter decides which. A business with no
+        stored Catalog language, or one that no longer exists, answers as `english` does."""
         ...

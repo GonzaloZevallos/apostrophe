@@ -27,7 +27,7 @@ Cómo elige el producto en qué idioma se muestran sus textos, y qué mantiene l
 ## Forced language
 
 - `APOSTROPHE_FORCED_LANGUAGE` acepta solo `en-XA`. Cualquier otro valor frena el arranque.
-- Cuando está puesta, reemplaza al Pre-sign-in language y al **Shown language** de todo lo que lee un User con la sesión iniciada. Nunca cambia un **Stored language**. Se aplica solo en el resolvedor del idioma del Business.
+- Cuando está puesta, reemplaza al Pre-sign-in language y al **Shown language** de todo lo que lee un User con la sesión iniciada. Nunca cambia un **Stored language**. Se aplica en el resolvedor del idioma del Business y, dentro del Catalog, solo en su propio adaptador, donde reemplaza únicamente al texto con Catalog language `english` (catalog-language.md).
 - La salida de los scripts del **Operator** y el reporte del **Spreadsheet import** se quedan en el idioma del Operator. Se arman a partir de `operator_translator(settings)`, nunca del Stored language de un Business.
 - Es un interruptor de toda la instalación que el Operator activa para juzgar la disposición. No está pensado para producción, y ningún dato de una solicitud puede activarlo.
 
@@ -41,7 +41,7 @@ Cómo elige el producto en qué idioma se muestran sus textos, y qué mantiene l
 
 - Todavía no se guarda ningún idioma del Business: ninguna columna, carga retroactiva, ruta, control en **Settings** ni pantalla. Hasta #317 el Shown language de todo Business es inglés, más el reemplazo forzado.
 - Configurar un Business en un idioma que no es seleccionable, o en `en-XA`, se rechaza con el código `business.language_not_selectable`.
-- El código que decide qué textos mostrar lee el Shown language. El código que edita o muestra el Stored language lee el guardado. Nunca uno por otro.
+- El código que decide qué textos mostrar lee el Shown language, salvo el texto del Catalog, que sigue al Catalog language (catalog-language.md). El código que edita o muestra el Stored language lee el guardado. Nunca uno por otro.
 - Un hexágono que no sea accounts lee el idioma de un Business solo a través de un puerto en su propia capa de aplicación, implementado por su propio adaptador.
 
 ## Controles de los textos
