@@ -1,7 +1,6 @@
 /**
  * The two Products leaf scans, on input they must reject and input they must accept, then over
- * the real `src/` and the front exclusions (`scripts/docs/front-exclude/` and, while it exists,
- * `front-exclude.json`).
+ * the real `src/` and the front exclusions (`scripts/docs/front-exclude/`).
  */
 
 import { expect, test } from 'vitest'
@@ -83,10 +82,6 @@ const entryFiles = import.meta.glob('/scripts/docs/front-exclude/*.json', { quer
   string,
   string
 >
-const arrayFile = import.meta.glob('/scripts/docs/front-exclude.json', { query: '?raw', import: 'default', eager: true }) as Record<
-  string,
-  string
->
 const sources = Object.entries(modules).map(([path, content]) => ({ path: path.replace(/^\//, ''), content }))
 
 test('nothing the computer layout reaches imports productsSegment', () => {
@@ -95,9 +90,6 @@ test('nothing the computer layout reaches imports productsSegment', () => {
 
 test('every front-exclude entry for a varieties module is still needed', () => {
   const entries = Object.values(entryFiles).map((content) => JSON.parse(content) as string)
-  // On its own, so ignoring the directory fails here while the array still holds every pattern.
   expect(entries.length).toBeGreaterThan(0)
-  const patterns = [...entries, ...Object.values(arrayFile).flatMap((content) => JSON.parse(content) as string[])]
-  expect(patterns.length).toBeGreaterThan(0)
-  expect(findStaleExclusions(sources, patterns)).toEqual([])
+  expect(findStaleExclusions(sources, entries)).toEqual([])
 })

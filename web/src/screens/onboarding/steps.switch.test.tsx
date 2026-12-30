@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { Me } from '../../api/me'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import common from '../../copy/locales/en/common.json'
+import inicio from '../../copy/locales/en/inicio.json'
 import { ONBOARDING_TEXT } from '../../copy/onboarding'
 import {
   applyShownLanguage,
@@ -31,8 +32,10 @@ import { SheetRouterProvider } from '../../components/useSheetStack'
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
 
-/** Every common value is its own marker: `de:<key>`. */
-const MARKERS = Object.fromEntries(Object.keys(common).map((name) => [name, `de:${name}`]))
+/** Every value is its own marker: `de:<key>`. */
+const markers = (bundle: object) => Object.fromEntries(Object.keys(bundle).map((name) => [name, `de:${name}`]))
+const MARKERS = markers(common)
+const INICIO_MARKERS = markers(inicio)
 
 function progress(states: StepState[]): OnboardingProgress {
   return {
@@ -66,7 +69,8 @@ function inRouter(element: React.ReactNode, answer: OnboardingProgress) {
 
 async function switchToGerman(): Promise<void> {
   addFixtureNamespace('common', MARKERS, 'de')
-  setLocaleLoader(() => Promise.resolve({ common: MARKERS }))
+  addFixtureNamespace('inicio', INICIO_MARKERS, 'de')
+  setLocaleLoader(() => Promise.resolve({ common: MARKERS, inicio: INICIO_MARKERS }))
   clearMissingKeys()
   await act(async () => {
     await applyShownLanguage('de')
@@ -81,6 +85,7 @@ afterEach(() => {
   setLocaleLoader(loadLocale)
   resetToBootLanguage()
   removeFixtureNamespace('common', 'de')
+  removeFixtureNamespace('inicio', 'de')
 })
 
 test('"Listo" names each step through its nameKey and re-renders it in place on a switch', async () => {
@@ -105,8 +110,11 @@ test('a step frame re-renders its key title in place and keeps `why` in English'
   )
   const title = screen.getByRole('heading', { name: 'Expense categories' })
   const why = screen.getByText(ONBOARDING_TEXT.theyOrganiseWhatYouSpend)
+  const badge = screen.getByText('Optional')
 
   await switchToGerman()
+
+  expect(screen.getByText('de:checklistOptional')).toBe(badge)
 
   expect(screen.getByRole('heading', { name: 'de:expenseCategories' })).toBe(title)
   expect(screen.queryByText('Expense categories')).not.toBeInTheDocument()

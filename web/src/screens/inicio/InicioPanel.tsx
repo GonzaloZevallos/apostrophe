@@ -36,16 +36,15 @@ import { useMoney } from '../../format/moneyContext'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor, unitOf } from '../../stock/detail'
 import { quantityText } from '../../stock/quantityText'
-import { INICIO_TEXT } from '../../copy/inicio'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import PeriodPanel, { type PeriodPanelProps } from './PeriodFigures'
-import { COMMON_TEXT } from '../../copy/common'
 
 assertType<Equal<FixedValue<typeof HOME_PERIODS>, PanelTab>>()
 
-function rangeLabel(tab: PanelTab, period: PanelPeriodBaseView): string {
-  if (tab === 'today') return COMMON_TEXT.todayWith(formatDateShort(period.start))
+function rangeLabel(tab: PanelTab, period: PanelPeriodBaseView, t: TFunction): string {
+  if (tab === 'today') return t('common:todayWith', { date: formatDateShort(period.start) })
   return `${formatDateShort(period.start)} – ${formatDateShort(period.end)}`
 }
 
@@ -73,6 +72,7 @@ export default function InicioPanel({
   onTab: (tab: PanelTab) => void
   today: string
 }) {
+  const { t } = useTranslation()
   const props = periodProps(panel, tab)
   const { debts, stock } = panel
   const figures = stockFigures(stock)
@@ -80,8 +80,8 @@ export default function InicioPanel({
   return (
     <>
       <div className="inicio__periodos">
-        <Pestanas items={HOME_PERIODS} value={tab} onChange={onTab} ariaLabel={COMMON_TEXT.period} />
-        <span className="pie">{rangeLabel(tab, props.period)}</span>
+        <Pestanas items={HOME_PERIODS} value={tab} onChange={onTab} ariaLabel={t('common:period')} />
+        <span className="pie">{rangeLabel(tab, props.period, t)}</span>
       </div>
 
       <PeriodPanel {...props} />
@@ -93,7 +93,7 @@ export default function InicioPanel({
         <TeDebenBlock debts={debts} />
 
         <div>
-          <span className="rotulo">{INICIO_TEXT.loQueTeQueda}</span>
+          <span className="rotulo">{t('inicio:loQueTeQueda')}</span>
           {figures === null ? (
             <ErrorGenerico />
           ) : (
@@ -165,7 +165,7 @@ function TeDebenBlock({ debts }: { debts: PanelDebts }) {
   if (debts.oldest === null) {
     return (
       <div className="bloque-deben">
-        <span className="rotulo">{COMMON_TEXT.owedToYou}</span>
+        <span className="rotulo">{t('common:owedToYou')}</span>
         <span className="pie" tabIndex={-1} data-place={OWED_PLACE}>{t(EMPTY_STATE_KEYS.nobodyOwes)}</span>
       </div>
     )
@@ -174,26 +174,26 @@ function TeDebenBlock({ debts }: { debts: PanelDebts }) {
   return (
     <div className="bloque-deben">
       <InAppLink to={CUSTOMERS} className="bloque-deben__titulo" data-place={OWED_PLACE}>
-        {COMMON_TEXT.owedToYou}
+        {t('common:owedToYou')}
       </InAppLink>
       <span className="cifra-xl">{money.money(debts.total_owed)}</span>
       <span className="pie bloque-deben__cuenta">{salesOwingCount(t, debts.sales_owing_count)}</span>
-      <span className="pie bloque-deben__desde">{INICIO_TEXT.desde0(formatDateShort(debts.oldest))}</span>
+      <span className="pie bloque-deben__desde">{t('inicio:desde0', { date: formatDateShort(debts.oldest) })}</span>
       {debts.teaser.map((row) => (
         <div key={row.customer_id} className="bloque-deben__fila">
           <InAppLink to={pathTo(CUSTOMER, { id: row.customer_id })} className="bloque-deben__datos">
             <span className="bloque-deben__nombre">{row.name}</span>
             <span className="pie">
               <span className="monto-deuda cifra-n">{money.money(row.balance)}</span>
-              {INICIO_TEXT.sinceDate(formatDateShort(row.owing_since))}
+              {t('inicio:sinceDate', { date: formatDateShort(row.owing_since) })}
             </span>
           </InAppLink>
           <BotonLink
             icon="cobro"
             {...paymentLink(row.customer_id, 'home')}
-            ariaLabel={COMMON_TEXT.collectFrom(row.name)}
+            ariaLabel={t('common:collectFrom', { customer: row.name })}
           >
-            {COMMON_TEXT.collect}
+            {t('common:collect')}
           </BotonLink>
         </div>
       ))}
