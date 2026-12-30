@@ -27,6 +27,7 @@ from app.onboarding.adapters.router import as_http as onboarding_as_http
 from app.payment_methods.adapters.router import as_http as payment_methods_as_http
 from app.payments.adapters.router import as_http as payments_as_http
 from app.pinned_catalog.adapters.router import as_http as pinned_catalog_as_http
+from app.product_photo.adapters.router import as_http as product_photo_as_http
 from app.products.adapters.router import as_http as products_as_http
 from app.results.adapters.router import as_http as results_as_http
 from app.sales.adapters.router import as_http as sales_as_http
@@ -53,6 +54,7 @@ TRANSLATORS: list[TranslateErrors] = [
     pinned_catalog_as_http,
     onboarding_as_http,
     money_format_as_http,
+    product_photo_as_http,
 ]
 
 # Added by the app-wide 422 handler (ADR-0005) and by the write check of
