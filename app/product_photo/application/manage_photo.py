@@ -1,12 +1,24 @@
-"""Removing and serving a Product photo (docs/product/product-photo.md).
+"""Saving, removing and serving a Product photo (docs/product/product-photo.md).
 
 A read never commits, and every miss is the same refusal. What refuses a write belongs to
 the port: a refusal raises out of the call, so nothing is committed.
 """
 
 from app.product_photo.application.ports import ProductPhotos
-from app.product_photo.domain.photo import PhotoNotFound
+from app.product_photo.domain.photo import PhotoNotFound, ProductPhoto
 from app.shared.transaction import Transaction
+
+
+def save_photo(
+    photos: ProductPhotos,
+    transaction: Transaction,
+    product_id: int,
+    photo: bytes,
+    thumbnail: bytes,
+) -> str:
+    version = photos.save(product_id, ProductPhoto.from_upload(photo, thumbnail))
+    transaction.commit()
+    return version
 
 
 def remove_photo(photos: ProductPhotos, transaction: Transaction, product_id: int) -> None:
