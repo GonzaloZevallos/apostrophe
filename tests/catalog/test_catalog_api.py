@@ -134,7 +134,7 @@ def _catalog_text(client: TestClient) -> str:
 
 
 def _describe(engine: Engine, variety_id: int, description: str) -> None:
-    """No route accepts a description, so a test writes the column of a row already saved."""
+    """Writes the column of a row already saved, so a read is tested apart from the save."""
     with engine.begin() as connection:
         written = connection.execute(
             text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),

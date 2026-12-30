@@ -45,6 +45,7 @@ En la app todavía no tiene palabra propia.
 - Un texto en blanco cuenta como que no hay ninguna.
 - Admite hasta 500 caracteres, contados como code points después de normalizar, con los saltos de línea y los emoji incluidos. Uno más largo se rechaza con `catalog.description_too_long`, sin repetir el texto.
 - No es la regla del Aroma, que colapsa todos los espacios en blanco en uno solo.
+- `web/src/format/description.vectors.json` tiene los casos que comparten el servidor y el futuro contador del formulario, y los code points que se recortan.
 
 ## Su lugar en el Catalog
 
@@ -77,6 +78,7 @@ Lo mantiene al día la Upkeep de siempre (pinned-catalog.md). Con un Pinned cata
 
 - Guardar los demás Catalog attributes sin mandar `description` la deja como estaba. Si el Product todavía no tenía Catalog attributes guardados, queda sin ninguna.
 - Mandar `description` en `null` o en blanco la borra.
+- La Spreadsheet import conserva la guardada (`app/catalog/adapters/import_port.py`).
 - Archivar y restaurar el Product la conservan.
 - Eliminar el Product la borra, junto con sus demás Catalog attributes. Solo se puede eliminar un Product sin Product history.
 
