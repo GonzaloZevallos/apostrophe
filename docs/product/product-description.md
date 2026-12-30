@@ -107,7 +107,7 @@ Se juzgan con los tests y los controles, sin medir el uso, porque nadie puede ca
 - `GET /catalog` y `GET /catalog/archived` devuelven la guardada, o `null` si no hay ninguna: 100% de aprobación.
 - Su texto aparece cero veces en mensajes de error, en líneas de log, en la consola y el almacenamiento del navegador, y en el Catalog de otro Business.
 - **Completa en la página del Product**: un Product activo y uno archivado con una guardada muestran todo el texto, con sus saltos de línea, como última fila de "In the catalog", también si está oculto, agotado o sin precio.
-- **Entra en todo ancho**: con 500 caracteres, saltos de línea y un link largo sin espacios, la página nunca se desplaza de costado en un celular de 320 px ni en la computadora, en claro y oscuro.
+- **Entra en todo ancho**: con 500 caracteres, saltos de línea y un link largo sin espacios, la página nunca se desplaza de costado en un celular de 320 px ni en la computadora, en claro y oscuro. Los tests del navegador (`web/e2e/productPage.spec.ts`) lo comprueban a 320 px y a 1280 px, en la página activa y en la archivada.
 - **Nada cambia sin una**: la página de un Product sin Product description se ve exactamente como antes, sin fila, etiqueta ni "—".
 - **Mobile check**: recorre la página del Product con ese texto largo, no informa nada nuevo y ninguna lista de infractores crece.
 
