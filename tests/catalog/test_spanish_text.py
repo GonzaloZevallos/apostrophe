@@ -202,3 +202,25 @@ def test_one_entry_is_its_spanish_catalog_block_without_a_heading(
 
     assert catalog_entry_text(WORDS, DOLLARS, one) == expected
     assert catalog.split("\n\n")[-1] == expected
+
+
+def test_the_spanish_layout_never_shows_a_description() -> None:
+    def one(description: str | None) -> CatalogEntry:
+        return entry(
+            "A",
+            indica_share=60,
+            aroma="x",
+            list_price=11000,
+            bulk_price=9000,
+            bulk_minimum="10",
+            description=description,
+        )
+
+    plain, described = one(None), one("Grown indoors.")
+
+    assert catalog_text(WORDS, DOLLARS, HEADER, FOOTER, [described]) == catalog_text(
+        WORDS, DOLLARS, HEADER, FOOTER, [plain]
+    )
+    assert catalog_entry_text(WORDS, DOLLARS, described) == catalog_entry_text(
+        WORDS, DOLLARS, plain
+    )

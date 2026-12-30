@@ -239,6 +239,14 @@ def seeded(
                 "SELECT business_id, 'key-' || id, 'fingerprint', 'answer', id FROM sale"
             )
         )
+        # One photo per Product, for both Businesses (no route writes one yet).
+        connection.execute(
+            text(
+                "INSERT INTO product_photo "
+                "(business_id, variety_id, version, checksum, thumbnail, photo) "
+                "SELECT business_id, id, 'version', 'checksum', x'01', x'02' FROM variety"
+            )
+        )
     return {"leaving": leaving_records, "staying": staying_records}
 
 

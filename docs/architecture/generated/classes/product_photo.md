@@ -6,6 +6,8 @@
 
 ```mermaid
 classDiagram
+  class adapters {
+  }
   class application {
   }
   class domain {
@@ -15,6 +17,8 @@ classDiagram
   class photo {
   }
   class product_photo {
+  }
+  class tables {
   }
   photo --> jpeg
 ```
@@ -59,4 +63,15 @@ No classes in this layer.
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class ProductPhotoRow {
+    business_id : Mapped~int~
+    checksum : Mapped~str~
+    id : Mapped~int~
+    photo : Mapped~bytes~
+    thumbnail : Mapped~bytes~
+    variety_id : Mapped~int~
+    version : Mapped~str~
+  }
+```

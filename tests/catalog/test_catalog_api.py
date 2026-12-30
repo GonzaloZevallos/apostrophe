@@ -136,8 +136,24 @@ def test_only_in_varieties_qualify_for_the_text(client: TestClient) -> None:
     assert "Hidden one" not in catalog["text"]
 
 
-def test_a_stored_description_leaves_the_catalog_text_byte_identical(
-    client: TestClient, engine: Engine
+def _catalog_text(client: TestClient) -> str:
+    catalog_text: str | None = client.get("/catalog").json()["text"]
+    assert catalog_text is not None
+    return catalog_text
+
+
+def _describe(engine: Engine, variety_id: int, description: str) -> None:
+    """No route accepts a description, so a test writes the column of a row already saved."""
+    with engine.begin() as connection:
+        written = connection.execute(
+            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
+            {"stored": description, "id": variety_id},
+        )
+        assert written.rowcount == 1
+
+
+def test_a_stored_description_ends_its_products_block_in_the_catalog_text(
+    client: TestClient, other_client: TestClient, engine: Engine
 ) -> None:
     variety_id = _variety(client, "Described")
     _price(client, variety_id)
@@ -147,17 +163,61 @@ def test_a_stored_description_leaves_the_catalog_text_byte_identical(
         json={"shown": True, "emoji": None, "indica_share": 50, "aroma": "dulce"},
     )
     assert saved.status_code == 200, saved.text
-    before = client.get("/catalog").json()["text"]
-    assert before is not None
+    blanked = client.put("/catalog/header-footer", json={"header": "", "footer": ""})
+    assert blanked.status_code == 200, blanked.text
+    theirs = _variety(other_client, "Theirs")
+    _price(other_client, theirs)
+    _stock(other_client, theirs, "50")
+    before = _catalog_text(client)
+    theirs_before = _catalog_text(other_client)
 
-    with engine.begin() as connection:
-        written = connection.execute(
-            text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
-            {"stored": "First line\nSecond line", "id": variety_id},
+    _describe(engine, variety_id, "First line\nSecond line")
+
+    assert _catalog_text(client) == before + "\nFirst line\nSecond line"
+    theirs_after = _catalog_text(other_client)
+    assert theirs_after == theirs_before
+    assert "First line" not in theirs_after
+
+
+def test_a_description_never_puts_a_product_into_the_catalog_text(
+    client: TestClient, engine: Engine
+) -> None:
+    qualifying = _variety(client, "Qualifies")
+    _price(client, qualifying)
+    _stock(client, qualifying, "50")
+    hidden = _variety(client, "Hidden one")
+    archived = _variety(client, "Archived one")
+    unpriced = _variety(client, "Unpriced one")
+    out_of_stock = _variety(client, "Out of stock one")
+    for variety_id in (hidden, archived, out_of_stock):
+        _price(client, variety_id)
+    for variety_id in (hidden, archived, unpriced):
+        _stock(client, variety_id, "50")
+    described = {
+        hidden: "Text of the hidden one",
+        archived: "Text of the archived one",
+        unpriced: "Text of the unpriced one",
+        out_of_stock: "Text of the out of stock one",
+    }
+    for variety_id, description in described.items():
+        saved = client.put(
+            f"/catalog/products/{variety_id}",
+            json={
+                "shown": variety_id != hidden,
+                "emoji": None,
+                "indica_share": None,
+                "aroma": None,
+            },
         )
-        assert written.rowcount == 1
+        assert saved.status_code == 200, saved.text
+        _describe(engine, variety_id, description)
+    archive_by_hand(engine, archived)
 
-    assert client.get("/catalog").json()["text"] == before
+    catalog_text = _catalog_text(client)
+
+    assert "Qualifies" in catalog_text
+    for description in described.values():
+        assert description not in catalog_text
 
 
 def test_nothing_qualifies_answers_a_null_text(client: TestClient) -> None:

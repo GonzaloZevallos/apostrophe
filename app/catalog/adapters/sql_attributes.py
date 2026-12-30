@@ -26,6 +26,8 @@ class SqlCatalogAttributes:
         return {row.variety_id: _attributes(row) for row in self._session.scalars(statement)}
 
     def put(self, variety_id: int, attributes: CatalogAttributes) -> None:
+        """Ignores the description it is given: no caller can set one yet. An update keeps
+        the stored value and a new row stores `NULL`."""
         values = {
             "business_id": self._business_id,
             "variety_id": variety_id,
@@ -52,5 +54,9 @@ class SqlCatalogAttributes:
 
 def _attributes(row: CatalogAttributeRow) -> CatalogAttributes:
     return CatalogAttributes.of(
-        shown=row.is_shown, emoji=row.emoji, indica_share=row.indica_share, aroma=row.aroma
+        shown=row.is_shown,
+        emoji=row.emoji,
+        indica_share=row.indica_share,
+        aroma=row.aroma,
+        description=row.description,
     )
