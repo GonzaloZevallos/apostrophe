@@ -4,10 +4,13 @@ refusal never echoes what was typed (CODING_STANDARDS §9), and that a new busin
 opens with its default header and footer already there.
 """
 
+import json
+import logging
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
@@ -656,3 +659,151 @@ def test_saving_the_other_attributes_answers_the_stored_description(
     (row,) = saved.json()["products"]
     assert (row["aroma"], row["description"]) == ("dulce", DESCRIPTION)
     assert _description_on(client, "/catalog", variety_id) == DESCRIPTION
+
+
+def _put_description(client: TestClient, variety_id: int, description: object) -> Response:
+    return client.put(
+        f"/catalog/products/{variety_id}", json={**_NOTHING_SET, "description": description}
+    )
+
+
+def test_the_route_saves_a_description_in_normalised_form(client: TestClient) -> None:
+    variety_id = _variety(client, "Described")
+
+    saved = _put_description(client, variety_id, " \r\n**Bold** line\r\nsecond\r\rthird  \n")
+
+    assert saved.status_code == 200, saved.text
+    assert _description_on(client, "/catalog", variety_id) == "**Bold** line\nsecond\n\nthird"
+
+
+def _product_row(client: TestClient, variety_id: int) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = client.get("/catalog").json()["products"]
+    (row,) = [r for r in rows if r["product_id"] == variety_id]
+    return row
+
+
+# Every other attribute differs from `_NOTHING_SET`, so a refusal that stored any shows.
+_CHANGED: dict[str, Any] = {"shown": False, "emoji": "🌿", "indica_share": 30, "aroma": "dulce"}
+
+
+def _put_raw_description(client: TestClient, variety_id: int, as_json: str) -> Response:
+    """`as_json` goes into the body byte for byte: the client cannot encode a lone
+    surrogate, nor would it send an emoji as two escapes."""
+    body = json.dumps({**_CHANGED, "description": "TYPED"}).replace('"TYPED"', as_json)
+    return client.put(
+        f"/catalog/products/{variety_id}",
+        content=body.encode("ascii"),
+        headers={"Content-Type": "application/json"},
+    )
+
+
+@pytest.mark.parametrize(
+    "sent",
+    ['"secreto \\ud800"', '["secreto"]', '{"secreto": 1}', "4815162342"],
+    ids=["lone_surrogate", "list", "object", "number"],
+)
+def test_a_malformed_description_is_refused_the_same_for_every_product(
+    client: TestClient, sent: str
+) -> None:
+    variety_id = _variety(client, "Described")
+    assert _put_description(client, variety_id, "Kept").status_code == 200
+    before = _product_row(client, variety_id)
+
+    existing = _put_raw_description(client, variety_id, sent)
+    unknown = _put_raw_description(client, 9999, sent)
+
+    assert (existing.status_code, unknown.status_code) == (422, 422)
+    assert existing.json() == unknown.json()
+    assert existing.json()["code"] == "RequestInvalid"
+    assert [error["loc"] for error in existing.json()["detail"]] == [["body", "description"]]
+    for echoed in ("secreto", "ud800", "4815162342"):
+        assert echoed not in existing.text
+    assert _product_row(client, variety_id) == before
+
+
+def test_an_omitted_description_keeps_the_stored_one(client: TestClient) -> None:
+    described = _variety(client, "Described")
+    bare = _variety(client, "Bare")
+    assert _put_description(client, described, "Kept").status_code == 200
+
+    for variety_id in (described, bare):
+        _set_attributes(client, variety_id, _CHANGED)
+
+    assert _product_row(client, described)["description"] == "Kept"
+    assert _product_row(client, bare)["description"] is None
+
+
+@pytest.mark.parametrize("sent", [None, "", " \r\n\t "], ids=["null", "empty", "blank"])
+def test_a_null_or_blank_description_clears_the_stored_one(
+    client: TestClient, sent: str | None
+) -> None:
+    variety_id = _variety(client, "Described")
+    assert _put_description(client, variety_id, "Gone soon").status_code == 200
+
+    cleared = _put_description(client, variety_id, sent)
+
+    assert cleared.status_code == 200, cleared.text
+    assert _product_row(client, variety_id)["description"] is None
+
+
+# Trimmed away before the 500 are counted, so the sent text is longer than the stored one.
+_AT_THE_LIMIT = "  " + "ñ" * 499 + "🌿" + "\r\n"
+_OVER_THE_LIMIT = "z" * 501
+
+
+def test_a_description_of_500_code_points_is_saved_and_one_of_501_refused_whole(
+    client: TestClient,
+) -> None:
+    variety_id = _variety(client, "Described")
+    saved = _put_description(client, variety_id, _AT_THE_LIMIT)
+    assert saved.status_code == 200, saved.text
+    assert _product_row(client, variety_id)["description"] == "ñ" * 499 + "🌿"
+    before = _product_row(client, variety_id)
+
+    refused = client.put(
+        f"/catalog/products/{variety_id}", json={**_CHANGED, "description": _OVER_THE_LIMIT}
+    )
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "catalog.description_too_long"
+    assert "zzz" not in refused.text
+    assert _product_row(client, variety_id) == before
+
+
+@pytest.mark.parametrize("sent", ["short", _OVER_THE_LIMIT], ids=["short", "too_long"])
+def test_an_archived_product_refuses_a_description_of_any_length(
+    client: TestClient, engine: Engine, sent: str
+) -> None:
+    variety_id = _variety(client, "Described")
+    assert _put_description(client, variety_id, "Kept").status_code == 200
+    archive_by_hand(engine, variety_id)
+
+    refused = _put_description(client, variety_id, sent)
+
+    assert (refused.status_code, refused.json()["code"]) == (404, "variety.archived")
+    assert sent not in refused.text
+    assert _description_on(client, "/catalog/archived", variety_id) == "Kept"
+
+
+def test_an_emoji_sent_as_two_escapes_is_saved(client: TestClient) -> None:
+    variety_id = _variety(client, "Described")
+
+    saved = _put_raw_description(client, variety_id, '"\\ud83d\\ude00"')
+
+    assert saved.status_code == 200, saved.text
+    assert _product_row(client, variety_id)["description"] == "\U0001f600"
+
+
+def test_no_log_line_carries_a_description(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    variety_id = _variety(client, "Described")
+    caplog.set_level(logging.DEBUG)
+
+    saved = _put_description(client, variety_id, "secreto guardado")
+    too_long = _put_description(client, variety_id, "secreto " * 80)
+    malformed = _put_raw_description(client, variety_id, '"secreto \\ud800"')
+
+    assert [r.status_code for r in (saved, too_long, malformed)] == [200, 422, 422]
+    assert caplog.records, "nothing was captured, so nothing was checked"
+    assert "secreto" not in caplog.text
