@@ -13,6 +13,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import ForgotSheet from './ForgotSheet'
 import { SheetStackProvider, useSheet } from '../components/useSheetStack'
@@ -20,16 +21,11 @@ import { ApiError, NetworkError, UNKNOWN_CODE } from '../api/client'
 import { kindOf, resolveOverride, type RefusalCode } from '../api/refusals'
 import { login } from '../session'
 import SinConexion from '../components/SinConexion'
-import { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import AuthPage from '../components/AuthPage'
 import Boton from '../components/Boton'
 import PasswordField from '../components/PasswordField'
-import { BRAKE_MESSAGE, INVITE_ONLY_LINE, LOGIN_HINT, AUTH_TEXT } from '../copy/auth'
-import { GENERIC_REFUSAL_MESSAGE as COPY_GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
 
-export const CREDENTIALS_WRONG = AUTH_TEXT.wrongEmailOrPassword
-export const GENERIC_REFUSAL_MESSAGE = COPY_GENERIC_REFUSAL_MESSAGE
-export { BRAKE_MESSAGE, LOGIN_HINT, ERROR_GENERICO_MENSAJE as RETRY_MESSAGE }
+type SignInError = 'auth:wrongEmailOrPassword' | 'refusals:generic' | 'common:genericError'
 
 const LOGIN_OVERRIDES: Partial<Record<RefusalCode, 'locked'>> = {
   'account.login_locked': 'locked',
@@ -44,9 +40,10 @@ export default function Entrar() {
 }
 
 function SignInForm() {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SignInError | null>(null)
   const [locked, setLocked] = useState(false)
   const [offline, setOffline] = useState(false)
   const [sending, setSending] = useState(false)
@@ -93,7 +90,7 @@ function SignInForm() {
       await login({ queryClient, navigate }, email, password)
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
-        setError(CREDENTIALS_WRONG)
+        setError('auth:wrongEmailOrPassword')
       } else if (caught instanceof ApiError && resolveOverride(LOGIN_OVERRIDES, caught.code) === 'locked') {
         setLocked(true)
       } else if (
@@ -101,11 +98,11 @@ function SignInForm() {
         caught.code !== UNKNOWN_CODE &&
         kindOf(caught.code) === 'refusal'
       ) {
-        setError(GENERIC_REFUSAL_MESSAGE)
+        setError('refusals:generic')
       } else if (caught instanceof NetworkError) {
         setOffline(true)
       } else {
-        setError(ERROR_GENERICO_MENSAJE)
+        setError('common:genericError')
       }
     } finally {
       setSending(false)
@@ -115,10 +112,10 @@ function SignInForm() {
   return (
     <>
       <AuthPage brand inert={forgot.isOpen}>
-        <p className="subtitulo">{AUTH_TEXT.tagline}</p>
+        <p className="subtitulo">{t('auth:tagline')}</p>
         <form className="formulario formulario--entrar" onSubmit={onSubmit}>
           <label className="campo">
-            <span className="campo__rotulo">{AUTH_TEXT.emailAddress}</span>
+            <span className="campo__rotulo">{t('auth:emailAddress')}</span>
             <input
               ref={emailInput}
               className="campo__input"
@@ -130,11 +127,11 @@ function SignInForm() {
             />
           </label>
           <PasswordField
-            label={AUTH_TEXT.password}
+            label={t('auth:password')}
             autoComplete="current-password"
             value={password}
             onChange={setPassword}
-            error={error}
+            error={error === null ? null : t(error)}
           />
           <span ref={forgotTrigger} className="auth-page__olvido">
             <Boton
@@ -144,22 +141,22 @@ function SignInForm() {
                 forgot.open()
               }}
             >
-              {AUTH_TEXT.forgotPassword}
+              {t('auth:forgotPassword')}
             </Boton>
           </span>
           <Boton textOnly="submit" type="submit" disabled={sending}>
-            {AUTH_TEXT.signIn}
+            {t('auth:signIn')}
           </Boton>
           {locked ? (
             <span className="campo__error" role="alert">
-              {BRAKE_MESSAGE}
+              {t('auth:brakeMessage')}
             </span>
           ) : (
-            <span className="ayuda-fija">{LOGIN_HINT}</span>
+            <span className="ayuda-fija">{t('auth:loginHint')}</span>
           )}
           {offline && <SinConexion />}
         </form>
-        <div className="pie">{INVITE_ONLY_LINE}</div>
+        <div className="pie">{t('auth:inviteOnlyLine')}</div>
       </AuthPage>
       {forgot.isOpen && <ForgotSheet onClose={forgot.close} />}
     </>

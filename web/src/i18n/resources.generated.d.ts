@@ -2,6 +2,7 @@
 import type { KeysOf } from './keys'
 
 export type Resources = {
+  "auth": typeof import('../copy/locales/en/auth.json')
   "brand": typeof import('../copy/locales/en/brand.json')
   "common": typeof import('../copy/locales/en/common.json')
   "customerTypes": typeof import('../copy/locales/en/customerTypes.json')
