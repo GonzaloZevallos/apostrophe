@@ -6,9 +6,11 @@
  * tree changes.
  */
 
+import { useTranslation } from 'react-i18next'
 import PhoneHeaderRow from '../../../components/PhoneHeaderRow'
 import { formatDateLine } from '../../../format/dates'
 
 export default function TodayDateRow({ today }: { today: string }) {
-  return <PhoneHeaderRow text={formatDateLine(today)} look="date" as="span" />
+  const { t } = useTranslation()
+  return <PhoneHeaderRow text={formatDateLine(today, t)} look="date" as="span" />
 }

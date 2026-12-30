@@ -16,6 +16,7 @@ subgraph src["src"]
       src_copy_readers_openingStockIntro_ts["openingStockIntro.ts"]
       src_copy_readers_paymentMethodIcons_ts["paymentMethodIcons.ts"]
       src_copy_readers_paymentStates_ts["paymentStates.ts"]
+      src_copy_readers_periodsAndOrigins_ts["periodsAndOrigins.ts"]
       src_copy_readers_priceWithUnit_ts["priceWithUnit.ts"]
       src_copy_readers_productsSegments_ts["productsSegments.ts"]
       src_copy_readers_quantityRefusal_ts["quantityRefusal.ts"]
@@ -75,7 +76,6 @@ src_copy_expenses_ts-->src_copy_limits_ts
 src_copy_expenses_ts-->src_copy_stock_ts
 src_copy_inicio_ts-->src_copy_baselineArgs_ts
 src_copy_inicio_ts-->src_copy_common_ts
-src_copy_inicio_ts-->src_copy_dates_ts
 src_copy_inicio_ts-->src_copy_inicio_ts
 src_copy_inicio_ts-->src_copy_limits_ts
 src_copy_logoRefusals_ts-->src_copy_limits_ts

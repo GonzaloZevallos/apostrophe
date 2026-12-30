@@ -26,6 +26,7 @@ erDiagram
     VARCHAR(64) emoji "nullable"
     INTEGER indica_share "nullable"
     VARCHAR(200) aroma "nullable"
+    VARCHAR(500) description "nullable"
   }
   catalog_header_footer {
     INTEGER id PK
@@ -174,6 +175,15 @@ erDiagram
     BOOLEAN is_bulk_pricing
     BOOLEAN is_vip_customers
   }
+  product_photo {
+    INTEGER id PK
+    INTEGER business_id FK
+    INTEGER variety_id FK
+    VARCHAR(64) version
+    VARCHAR(64) checksum
+    BLOB thumbnail
+    BLOB photo
+  }
   reset_link {
     INTEGER id PK
     INTEGER business_id FK
@@ -274,6 +284,7 @@ erDiagram
   business ||--o{ payment : business_id
   business ||--o{ payment_method : business_id
   business ||--o{ price_entry : business_id
+  business ||--o{ product_photo : business_id
   business ||--o{ reset_link : business_id
   business ||--o{ sale : business_id
   business ||--o{ sale_line : business_id
@@ -308,6 +319,7 @@ erDiagram
   variety ||--o{ catalog_attribute : variety_id
   variety ||--o{ customer_type_price : variety_id
   variety ||--o{ price_entry : variety_id
+  variety ||--o{ product_photo : variety_id
   variety ||--o{ sale_line : variety_id
   variety ||--o{ stock_entry : variety_id
   variety ||--o{ stock_threshold : variety_id

@@ -6,14 +6,21 @@
 
 ```mermaid
 classDiagram
+  class adapters {
+  }
   class application {
   }
   class domain {
   }
   class jpeg {
   }
+  class photo {
+  }
   class product_photo {
   }
+  class tables {
+  }
+  photo --> jpeg
 ```
 
 ## domain
@@ -28,6 +35,21 @@ classDiagram
   class NotAnImage {
     code : ClassVar~str~
   }
+  class PhotoLimitReached {
+    code : ClassVar~str~
+  }
+  class PhotoNotFound {
+    code : ClassVar~str~
+  }
+  class PhotoTooBig {
+    code : ClassVar~str~
+  }
+  class ProductPhoto {
+    checksum : str
+    photo : bytes
+    thumbnail : bytes
+    from_upload(photo: bytes, thumbnail: bytes) ProductPhoto
+  }
   class _Frame {
     components : int
     height : int
@@ -41,4 +63,15 @@ No classes in this layer.
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class ProductPhotoRow {
+    business_id : Mapped~int~
+    checksum : Mapped~str~
+    id : Mapped~int~
+    photo : Mapped~bytes~
+    thumbnail : Mapped~bytes~
+    variety_id : Mapped~int~
+    version : Mapped~str~
+  }
+```
