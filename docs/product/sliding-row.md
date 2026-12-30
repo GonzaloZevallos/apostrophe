@@ -6,6 +6,7 @@
 - Cuando deslizo una fila en el celular para hacer algo con ella, quiero que cada acción se destaque con su ícono y su palabra completa, para tocar la correcta sin adivinar.
 - Cuando dejé una fila abierta en el celular y sigo con otra cosa (toco otra fila, muevo la lista o cambio de idea), quiero que la fila abierta se cierre sin que ese toque abra ni dispare nada en una fila, para seguir recorriendo la lista sin terminar en una pantalla que no pedí.
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
+- Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
 
 ## Qué es
 
@@ -13,9 +14,33 @@ La fila compartida de las listas del celular que se desliza hacia la izquierda p
 
 Es neutral: no sabe qué contiene la fila ni qué hacen sus acciones, y no tiene ningún texto propio.
 
-**Todavía ninguna pantalla la monta**, así que nada de lo que ve quien vende cambia.
+La usan las filas de deudor de Customers en el celular, con una sola acción, "Collect" ("Dónde se usa", abajo). Ninguna otra pantalla la monta todavía.
 
 Es solo para el celular: una pantalla que la monte mantiene sus acciones visibles en la computadora.
+
+## Dónde se usa
+
+### Customers, en el celular (GH-2455)
+
+![Customers en el teléfono](../assets/screens/Clientes.webp)
+
+Solo por debajo de 900 px. En la computadora, la fila de deudor conserva su botón "Collect" a la vista.
+
+- **Qué filas se deslizan**: las de todo Customer que debe, en "Owed to you", en "All", en los resultados de búsqueda y en la lista plana que se ve cuando falla la lectura de deudores.
+- **Cerrada**, muestra quién debe, cuánto y "owes you since dd/mm", con el monto y la fecha en el borde derecho. No tiene botón, chevron ni ninguna señal de que se desliza. Tocarla abre la ficha del Customer.
+- **Abierta**, muestra una sola acción, "Collect", con su ícono y su palabra. Su nombre accesible es "Collect from <name>", y cada deudor tiene exactamente un link con ese nombre.
+- **"Collect"** abre Record payment con ese Customer ya elegido, como un paso más en el historial de la app. Son un deslizamiento y un toque. Deslizar solo no abre ni registra nada.
+- **Las filas de quien no debe** conservan su chevron y no se deslizan. Son filas marcadas: con otra fila abierta, tocarlas solo la cierra.
+- **Al volver de Record payment**, la lista está en el mismo lugar y todas las filas están cerradas. A dónde va el foco lo dice [payment-return.md](payment-return.md).
+- **Detrás del formulario de un Customer nuevo**, las filas siguen inertes: no se deslizan ni responden.
+- **Nada se guarda en el dispositivo**: ni qué fila estaba abierta ni si la persona ya deslizó alguna vez.
+
+Costos aceptados:
+
+- cobrar desde Customers en el celular pasa de un toque a un deslizamiento y un toque;
+- una fila cerrada no avisa que se puede deslizar.
+
+Home no cambia: su bloque "Owed to you" conserva "Collect" a la vista.
 
 ## La pieza
 
@@ -119,7 +144,9 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
-Los criterios de éxito para quien vende se comprueban cuando una pantalla monte la fila, en un navegador, y los del toque y el lector de pantalla en un celular:
+### Para quien vende, en cualquier pantalla que la monte
+
+Estos criterios se comprueban en un navegador, y los del toque y el lector de pantalla en un celular. Customers es la primera pantalla donde se pueden comprobar; el conjunto completo de pruebas de toque es de una parte posterior.
 
 1. Cerrada, muestra solo su contenido, y un deslizamiento hacia la izquierda muestra todas las acciones, en orden.
 2. Deslizar nunca abre el link ni dispara una acción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
@@ -130,3 +157,21 @@ Los criterios de éxito para quien vende se comprueban cuando una pantalla monte
 7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido se ven enteros, dentro de la fila.
 8. Una acción activada con el teclado se ejecuta exactamente una vez, y la fila sigue abierta mientras el foco está en sus acciones, así que la persona no pierde su lugar. Valen los límites aceptados de "Uso sin el gesto".
 9. Para quien desliza y toca, nada cambia por el uso sin el gesto.
+
+### En Customers, en el celular (GH-2455)
+
+1. **Más deudores a la vista**: a 390 px y con los mismos datos, la fila de deudor es más baja que antes y entra al menos una fila entera más. El PR lleva el alto de la fila y la cantidad de filas enteras, antes y después.
+2. **Cobrar ahí mismo**: un deslizamiento y un toque abren Record payment con el Customer elegido en 4 de 4 estados de la lista ("Owed to you", "All", búsqueda y lista plana). Deslizar solo abre o registra algo en 0. Lo comprueban los tests de pantalla y `web/e2e/clientesCobrar.spec.ts`, con un deslizamiento táctil real. `tapBudget` cuenta el deslizamiento aparte de los toques.
+3. **De vuelta en su lugar**: al volver de Record payment, la lista está donde estaba y hay 0 filas abiertas, también cuando "Close" se activa con el teclado (`web/e2e/cobroHoja.spec.ts`).
+4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
+5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
+6. **Sin infractores**: el Mobile check pasa con 0 entradas nuevas en las listas de infractores.
+
+No hay medición de uso en la app.
+
+## Fuera de alcance
+
+- Una acción "Remind" en la fila de deudor (#1374).
+- Deslizar las filas de Home o de otras listas, o deslizar en la computadora.
+- Una señal, un aviso o una explicación de que la fila se desliza.
+- Recordar qué fila estaba abierta.
