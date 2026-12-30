@@ -92,6 +92,7 @@ from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
 from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSettings
 from app.product_photo.adapters.leaving import SqlProductPhotoLeaving
+from app.product_photo.adapters.router import router as product_photo_router
 from app.products.adapters.onboarding_facts import SqlProductFacts
 from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
@@ -502,6 +503,9 @@ def create_app(
     # touch the pin, and its router decides (ADR-0014).
     app.include_router(money_format_router, dependencies=gated)
     app.include_router(front_reports_router, dependencies=gated)
+    # Not `upkeep_gated`: a photo is no part of what the pinned catalog says. Not
+    # `money_gated`: no amount is answered.
+    app.include_router(product_photo_router, dependencies=gated)
     # After the last router: a failure's Error record names its route from this map.
     app.state.route_templates = route_templates(app.routes)
     filter_server_log()
