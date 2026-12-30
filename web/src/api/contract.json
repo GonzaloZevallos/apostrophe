@@ -26,6 +26,7 @@
     "customer_type.name_taken": { "kind": "refusal" },
     "customer_type.in_use": { "kind": "refusal" },
     "customer_type.not_found": { "kind": "gone" },
+    "product_photo.not_found": { "kind": "gone" },
     "variety.not_found": { "kind": "gone" },
     "variety.archived": { "kind": "gone" },
     "variety.name_taken": { "kind": "refusal" },
