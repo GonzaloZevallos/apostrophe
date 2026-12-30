@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { Catalog } from '../../api/catalog'
 import { FOOTER_TOO_LONG_MESSAGE, HEADER_TOO_LONG_MESSAGE } from '../../copy/settings'
 import { stubViewport } from '../../test-viewport'
 import CatalogMessageForm from './CatalogMessageForm'
@@ -20,10 +21,11 @@ function jsonResponse(status: number, body: unknown): Response {
   })
 }
 
-const CATALOG = {
+const CATALOG: Catalog = {
   text: null,
   header: '🌿 **CATÁLOGO** 🌿',
   footer: '📩 Consultas y pedidos por privado.',
+  catalog_language: 'english',
   products: [],
 }
 
@@ -57,6 +59,7 @@ function renderForm(put?: (body: Sent) => Response, submitLabel?: string, action
         onDirtyChange={onDirtyChange}
         submitLabel={submitLabel}
         actions={actions}
+        showsLanguage={false}
       />
     </QueryClientProvider>,
   )

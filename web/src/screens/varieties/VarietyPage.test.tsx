@@ -91,6 +91,7 @@ const CATALOG = {
   text: 'texto',
   header: '',
   footer: '',
+  catalog_language: 'english' as const,
   products: [
     { product_id: 1, name: '24K Gold', emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', shown: true, state: 'in' },
     { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, shown: true, state: 'in' },

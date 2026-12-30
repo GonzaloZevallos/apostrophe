@@ -11,10 +11,12 @@ import { SALES_TEXT } from '../copy/sales'
 import { SETTINGS_TEXT } from '../copy/settings'
 import * as registry from './fixedSets'
 import {
+  CATALOG_LANGUAGES,
   CUSTOMER_TYPE_ICON_SET,
   FIXED_SETS,
   floorFor,
   HOME_PERIODS,
+  LANGUAGES,
   PAYMENT_STATES,
   RAW_CHIP_SITES,
   rawSites,
@@ -82,6 +84,16 @@ test('the payment states are Paid and Owing, and never a method', () => {
   expect(everyValue).not.toContain('transfer')
 })
 
+test('the Catalog languages are English and Spanish in that order', () => {
+  expect(values(CATALOG_LANGUAGES)).toEqual(['english', 'spanish'])
+  expect(labels(CATALOG_LANGUAGES)).toEqual(['English', 'Spanish'])
+})
+
+test("the app's own language choice has no Spanish: the Catalog language is a separate set", () => {
+  expect(values(LANGUAGES).filter((tag) => tag === 'spanish' || tag.startsWith('es'))).toEqual([])
+  expect(labels(LANGUAGES).filter((name) => /spanish|español/i.test(name))).toEqual([])
+})
+
 test('the customer-type icons keep their order, glyphs and accessible names', () => {
   expect(values(CUSTOMER_TYPE_ICON_SET)).toEqual([
     'circle', 'star', 'heart', 'diamond', 'flag', 'tag', 'crown', 'bell',
@@ -128,6 +140,8 @@ test('FIXED_SETS gives every exported set a non-empty reason, and names nothing 
     PAYMENT_STATES: 'fixed set: payment state, which is not a method',
     LANGUAGES:
       'fixed set: the languages the Copy module has texts for; adding one is a code change in the Copy module',
+    CATALOG_LANGUAGES:
+      'fixed set: the languages the backend writes the Catalog in; adding one is a code change in the Catalog layouts',
     UNITS: "one fixed list for every business, owner's decision 2026-11-04",
   })
 })

@@ -21,10 +21,14 @@ export interface CatalogVariety {
   state: CatalogVarietyState
 }
 
+/** The language the app writes the Catalog in for Customers, apart from the app's own. */
+export type CatalogLanguageChoice = 'english' | 'spanish'
+
 export interface Catalog {
   text: string | null
   header: string
   footer: string
+  catalog_language: CatalogLanguageChoice
   products: CatalogVariety[]
 }
 
