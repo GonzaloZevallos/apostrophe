@@ -1,19 +1,20 @@
 /**
  * Copy the getting-in screens share (ADR-0025). A screen never imports a message
- * constant from another screen: what two of them say lives here.
+ * constant from another screen: what two of them say lives here. Sign in and the Forgot sheet
+ * read the `auth` namespace (`locales/en/auth.json`); the exports kept here are for the readers
+ * that have not moved to it.
  */
 
 import { baselineArgs, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './auth.ts'
-import { SAMPLES, type LimitedCopy } from './limits.ts'
+import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
+export const NAMESPACE = 'auth'
 
 export const WEAK_PASSWORD_MESSAGE = 'The password needs at least 10 characters'
 export const DEAD_LINK_MESSAGE = 'This link no longer works. Ask whoever sent it for a new one.'
 export const BRAKE_MESSAGE = '5 failed attempts · try again in 15 minutes'
-export const LOGIN_HINT = 'After 5 failed attempts, the email is blocked for 15 minutes'
-export const INVITE_ONLY_LINE = 'You can only get in with an invitation from your business.'
 export const expiryLine = (isNewBusiness: boolean, expiry: string): string =>
   isNewBusiness
     ? `The invitation can be used once and expires on ${expiry}.`
@@ -23,17 +24,17 @@ export const NOT_USABLE_DETAIL = 'It expired or someone used it first. Ask the b
 
 /** The always-visible notices here, measured by `copy/copyLimits.test.ts`. The weak-password
  * refusal stays out: it is an inline refusal, aimed at 80 and kept with its fix. */
-export const LIMITED_COPY: readonly LimitedCopy[] = [
+export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'notice', text: DEAD_LINK_MESSAGE },
-  { kind: 'notice', text: BRAKE_MESSAGE },
-  { kind: 'help', text: LOGIN_HINT },
-  { kind: 'help', text: INVITE_ONLY_LINE },
+  { kind: 'notice', key: 'auth:brakeMessage' },
+  { kind: 'help', key: 'auth:loginHint' },
+  { kind: 'help', key: 'auth:inviteOnlyLine' },
   { kind: 'help', text: expiryLine(true, SAMPLES.date) },
   { kind: 'help', text: expiryLine(false, SAMPLES.date) },
   { kind: 'notice', text: NOT_USABLE_TITLE },
   { kind: 'notice', text: NOT_USABLE_DETAIL },
 ]
-export const LONG_REFUSALS: readonly string[] = []
+export const LONG_REFUSALS: readonly string[] = ['auth:forgotSheet.whoGivesLink', 'auth:forgotSheet.whatLinkDoes']
 
 
 const { date: D } = FIXTURE
@@ -58,11 +59,10 @@ export const FORGOT_SHEET_TEXT = {
     'The link works once, for 24 hours. It lets you choose a new password without knowing the current one.',
 } as const
 
-/** Every text a person reads in this area that is not a named message above, by key. */
+/** The texts of this area that are not a named message above and are still read from here, by name. */
 export const AUTH_TEXT = {
   currentPassword: 'Current password',
   newPassword: 'New password',
-  tagline: 'Welcome back. Your business, noted.',
   emailAddress: 'Email address',
   password: 'Password',
   signIn: 'Sign in',
@@ -74,7 +74,6 @@ export const AUTH_TEXT = {
   chooseYourNewPassword: 'Choose your new password',
   saveAndSignIn: 'Save and sign in',
   currentPasswordWrong: 'That is not the current password.',
-  wrongEmailOrPassword: 'Wrong email or password',
   emailTaken: 'An account with that email already exists',
   enterValidEmail: 'Enter a valid email',
   validInvitation: 'Valid invitation',

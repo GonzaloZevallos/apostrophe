@@ -200,6 +200,7 @@ classDiagram
 classDiagram
   class ArchivedCatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     indica_share : int #124; None
     name : str
@@ -240,6 +241,7 @@ classDiagram
   }
   class CatalogVarietyView {
     aroma : str #124; None
+    description : str #124; None
     emoji : str #124; None
     id : int
     indica_share : int #124; None

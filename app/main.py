@@ -91,6 +91,7 @@ from app.pinned_catalog.application.push import BusinessLocks
 from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
 from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSettings
+from app.product_photo.adapters.leaving import SqlProductPhotoLeaving
 from app.products.adapters.onboarding_facts import SqlProductFacts
 from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
@@ -374,8 +375,11 @@ def create_app(
     # What the catalog text is written in: `SqlCatalogLanguage` reads the stored Catalog
     # language first, per call, then the app language, with the forced one read once here.
     app.state.catalog_language = partial(SqlCatalogLanguage, forced=settings.forced_language)
-    # Deleting a variety removes what stock and the catalog keep of it (docs/adr/0006).
-    app.state.variety_leaving = CompositeLeaving(SqlStockLeaving, SqlCatalogLeaving)
+    # Deleting a variety removes what stock, the catalog and the Product photo keep of it
+    # (docs/adr/0006).
+    app.state.variety_leaving = CompositeLeaving(
+        SqlStockLeaving, SqlCatalogLeaving, SqlProductPhotoLeaving
+    )
     # Two more factories of the same shape: customers reaches a balance, and sales a
     # "still owing" mark, only through `Balances`/`OwingSales`, never `app.payments`
     # directly (the plan's invariant). `app/customers/adapters/router.py` and
