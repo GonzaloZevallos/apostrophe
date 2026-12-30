@@ -372,8 +372,8 @@ def create_app(
     app.state.catalog_money_format = SqlMoneyFormat
     # The catalog's fixed lines, built once over the copy module (docs/adr/0050).
     app.state.catalog_words = BabelCatalogWords(copy_catalog)
-    # The language those lines are shown in: the forced one read once here, the stored one
-    # read per call by `SqlCatalogLanguage` (the only place the catalog applies the override).
+    # What the catalog text is written in: `SqlCatalogLanguage` reads the stored Catalog
+    # language first, per call, then the app language, with the forced one read once here.
     app.state.catalog_language = partial(SqlCatalogLanguage, forced=settings.forced_language)
     # Deleting a variety removes what stock, the catalog and the Product photo keep of it
     # (docs/adr/0006).

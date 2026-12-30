@@ -65,7 +65,6 @@ src_copy_customers_ts-->src_copy_baselineArgs_ts
 src_copy_customers_ts-->src_copy_common_ts
 src_copy_customers_ts-->src_copy_customers_ts
 src_copy_customers_ts-->src_copy_limits_ts
-src_copy_customers_ts-->src_copy_shell_ts
 src_copy_dates_ts-->src_copy_baselineArgs_ts
 src_copy_dates_ts-->src_copy_dates_ts
 src_copy_dates_ts-->src_copy_limits_ts
@@ -74,9 +73,7 @@ src_copy_expenses_ts-->src_copy_baselineArgs_ts
 src_copy_expenses_ts-->src_copy_expenses_ts
 src_copy_expenses_ts-->src_copy_limits_ts
 src_copy_expenses_ts-->src_copy_stock_ts
-src_copy_inicio_ts-->src_copy_baselineArgs_ts
 src_copy_inicio_ts-->src_copy_common_ts
-src_copy_inicio_ts-->src_copy_inicio_ts
 src_copy_inicio_ts-->src_copy_limits_ts
 src_copy_logoRefusals_ts-->src_copy_limits_ts
 src_copy_logoSettings_ts-->src_copy_limits_ts
@@ -102,7 +99,6 @@ src_copy_sales_ts-->src_copy_customers_ts
 src_copy_sales_ts-->src_copy_limits_ts
 src_copy_sales_ts-->src_copy_onboarding_ts
 src_copy_sales_ts-->src_copy_sales_ts
-src_copy_sales_ts-->src_copy_shell_ts
 src_copy_sales_ts-->src_copy_stock_ts
 src_copy_settings_ts-->src_copy_baselineArgs_ts
 src_copy_settings_ts-->src_copy_limits_ts

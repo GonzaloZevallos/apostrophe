@@ -4,25 +4,13 @@ refusal never echoes what was typed (CODING_STANDARDS §9), and that a new busin
 opens with its default header and footer already there.
 """
 
-from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
-from app.catalog.application.ports import (
-    CatalogLanguage,
-    CatalogMoneyFormat,
-    CatalogPricingSettings,
-    CatalogWordsSource,
-)
-from app.clock import business_day
-from app.pinned_catalog.adapters.publishable_catalog import publishable_text
-from tests.conftest import MovableClock
 from tests.fakes.archive import archive_by_hand
 
 TODAY = "2026-10-02"
@@ -272,13 +260,6 @@ def test_the_catalog_language_is_stored_kept_when_not_given_and_switched_back(
     assert client.get("/catalog").json()["catalog_language"] == "english"
 
 
-def _qualifying_variety(client: TestClient, name: str) -> int:
-    variety_id = _variety(client, name)
-    _price(client, variety_id)
-    _stock(client, variety_id, "50")
-    return variety_id
-
-
 def _stored_header_footer(engine: Engine) -> tuple[str, str, str]:
     with engine.connect() as connection:
         header, footer, language = connection.execute(
@@ -292,22 +273,6 @@ def _store_by_hand(engine: Engine, catalog_language: str) -> None:
         connection.execute(
             text("UPDATE catalog_header_footer SET catalog_language = :value"),
             {"value": catalog_language},
-        )
-
-
-def _publishable(app: FastAPI, engine: Engine, clock: MovableClock) -> str:
-    with engine.connect() as connection:
-        business_id = connection.execute(text("SELECT id FROM business")).scalar_one()
-    state = app.state
-    with Session(engine) as session:
-        return publishable_text(
-            session,
-            business_id,
-            business_day(clock()),
-            cast(Callable[[Session, int], CatalogPricingSettings], state.catalog_pricing_settings),
-            cast(Callable[[Session, int], CatalogMoneyFormat], state.catalog_money_format),
-            cast(CatalogWordsSource, state.catalog_words),
-            cast(Callable[[Session], CatalogLanguage], state.catalog_language),
         )
 
 
@@ -378,25 +343,6 @@ def test_saving_the_catalog_language_never_changes_another_businesss(
     assert other_client.get("/catalog").json()["catalog_language"] == "english"
 
 
-def test_the_catalog_text_is_identical_under_both_catalog_languages(
-    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
-) -> None:
-    _qualifying_variety(client, "Same words")
-
-    texts = []
-    published = []
-    for catalog_language in ("english", "spanish"):
-        saved = _save_header_footer(client, catalog_language=catalog_language)
-        assert saved["catalog_language"] == catalog_language
-        texts.append(client.get("/catalog").json()["text"])
-        published.append(_publishable(app, engine, clock))
-
-    assert texts[0] is not None and "Same words" in texts[0]
-    assert "Same words" in published[0]
-    assert texts[0] == texts[1]
-    assert published[0] == published[1]
-
-
 def test_reading_the_catalog_over_a_corrupt_catalog_language_raises(
     client: TestClient, engine: Engine
 ) -> None:
@@ -427,15 +373,6 @@ def test_a_save_naming_a_language_replaces_a_corrupt_one(
 
     assert saved["catalog_language"] == "spanish"
     assert _stored_header_footer(engine) == ("Hola", "Chau", "spanish")
-
-
-def test_the_published_text_never_reads_the_catalog_language(
-    client: TestClient, app: FastAPI, engine: Engine, clock: MovableClock
-) -> None:
-    _qualifying_variety(client, "Still published")
-    _store_by_hand(engine, "klingon")
-
-    assert "Still published" in _publishable(app, engine, clock)
 
 
 def test_an_invalid_emoji_is_refused_without_echoing_the_aroma(client: TestClient) -> None:
