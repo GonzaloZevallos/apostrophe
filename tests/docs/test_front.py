@@ -286,22 +286,10 @@ def _entry(root: Path, name: str, content: str | bytes) -> None:
     target.write_bytes(content.encode() if isinstance(content, str) else content)
 
 
-def _array(root: Path, content: str | bytes) -> None:
-    target = root / ARRAY
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(content.encode() if isinstance(content, str) else content)
-
-
-def test_the_patterns_are_the_entries_by_file_name_and_then_the_array(tmp_path: Path) -> None:
+def test_the_patterns_are_the_entries_by_file_name(tmp_path: Path) -> None:
     _entry(tmp_path, "b.json", '"^src/b/"\n')
     _entry(tmp_path, "a.json", '"^src/z/"\n')
-    _array(tmp_path, '["^src/array/"]')
-    assert load_patterns(tmp_path) == ["^src/z/", "^src/b/", "^src/array/"]
-
-
-def test_without_the_array_the_patterns_are_the_entries(tmp_path: Path) -> None:
-    _entry(tmp_path, "a.json", '"^src/a/"\n')
-    assert load_patterns(tmp_path) == ["^src/a/"]
+    assert load_patterns(tmp_path) == ["^src/z/", "^src/b/"]
 
 
 @pytest.mark.parametrize(
@@ -376,7 +364,6 @@ def test_an_entry_that_cannot_be_read_fails_with_its_path(
     [
         ("is_dir", ENTRIES),
         ("is_file", f"{ENTRIES}/locked.json"),
-        ("exists", ARRAY),
     ],
 )
 def test_a_path_that_cannot_be_looked_up_fails_with_its_path(
@@ -400,34 +387,9 @@ def test_a_path_that_cannot_be_looked_up_fails_with_its_path(
 def test_a_missing_or_empty_directory_fails_with_its_path(
     tmp_path: Path, present: bool, reason: str
 ) -> None:
-    _array(tmp_path, '["^src/a/"]')
     if present:
-        (tmp_path / ENTRIES).mkdir()
+        (tmp_path / ENTRIES).mkdir(parents=True)
     assert _refusal(tmp_path) == f"{ENTRIES}: {reason}"
-
-
-@pytest.mark.parametrize(
-    ("content", "reason"),
-    [
-        (b"[", "cannot be read: Expecting value"),
-        (b"\xff", "cannot be read: 'utf-8' codec can't decode byte 0xff"),
-        (b'{"a": 1}', "must be a JSON list of strings"),
-        (b"[1]", "must be a JSON list of strings"),
-        (b'[""]', "holds a blank string"),
-        (b'["("]', "'(' is not a regex: missing ), unterminated subpattern"),
-    ],
-    ids=["malformed", "not-utf8", "not-a-list", "not-strings", "blank", "no-compile"],
-)
-def test_a_bad_array_fails_with_its_own_path(tmp_path: Path, content: bytes, reason: str) -> None:
-    _entry(tmp_path, "good.json", '"^src/a/"\n')
-    _array(tmp_path, content)
-    assert _refusal(tmp_path).startswith(f"{ARRAY}: {reason}")
-
-
-def test_an_array_that_is_not_a_file_fails_with_its_own_path(tmp_path: Path) -> None:
-    _entry(tmp_path, "good.json", '"^src/a/"\n')
-    (tmp_path / ARRAY).mkdir()
-    assert _refusal(tmp_path).startswith(f"{ARRAY}: cannot be read: [Errno 21]")
 
 
 # --- the resolver -----------------------------------------------------------------------
@@ -716,10 +678,11 @@ def test_every_real_entry_is_named_after_its_pattern() -> None:
         assert path.name == name, f"{ENTRIES}/{path.name} must be named {name}"
 
 
-def test_the_real_array_gains_no_entry() -> None:
-    array = REPO_ROOT / ARRAY
-    lines = json.loads(array.read_text(encoding="utf-8")) if array.exists() else []
-    assert len(lines) <= 49, f"do not add to {ARRAY}: add a file to {ENTRIES}/ instead"
+def test_the_real_array_is_gone() -> None:
+    assert not (REPO_ROOT / ARRAY).exists(), (
+        f"{ARRAY} is no longer read: move each line added to it into its own file under "
+        f"{ENTRIES}/, named by scripts.docs.front.entry_name, and delete the array"
+    )
 
 
 def test_no_non_excluded_source_imports_a_test_library() -> None:
