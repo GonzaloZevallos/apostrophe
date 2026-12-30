@@ -12,7 +12,7 @@ El formulario ya rechaza un **Phone number** repetido, pero no dice nada de un n
 
 ## Estado
 
-Existen la lectura del servidor (parte 1 de GH-1790) y el componente del aviso con sus textos, que la llama (`SameNameNotice`, `web/src/screens/clientes/SameNameNotice.tsx`). **Todavía ninguna pantalla monta el componente**, así que nada de lo que ve o hace una persona cambió. `web/scripts/docs/front-exclude.json` lo registra como no montado, y la parte de GH-1790 que lo monte saca esa entrada (D-62e6dc23).
+Existen la lectura del servidor (parte 1 de GH-1790) y el componente del aviso con sus textos, que la llama (`SameNameNotice`, `web/src/screens/clientes/SameNameNotice.tsx`). **Todavía ninguna pantalla monta el componente**, así que nada de lo que ve o hace una persona cambió. Un archivo propio en `web/scripts/docs/front-exclude/` lo registra como no montado, y la parte de GH-1790 que lo monte borra ese archivo (D-62e6dc23).
 
 ## La lectura
 
