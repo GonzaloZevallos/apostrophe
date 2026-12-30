@@ -37,8 +37,9 @@ interface Region {
   height: number
 }
 
-/** Tried in turn at the starting size; the last one is also the quality of every smaller size. */
+/** Tried in turn at the starting size, before `MINIMUM_QUALITY`. */
 const QUALITIES = [0.85, 0.75, 0.65] as const
+/** The last quality tried at the starting size, and the quality of every smaller size. */
 const MINIMUM_QUALITY = 0.6
 /** Each smaller size is this much of the one before. */
 const SHRINK = 0.8

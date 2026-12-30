@@ -184,6 +184,16 @@ describe('the search for a weight that fits', () => {
     expect(result.thumbnail.size).toBe(13100)
   })
 
+  test('rounds the short side to the nearest pixel and a smaller long side down', async () => {
+    const weigh = (encode: Encode) => (isPhoto(encode) ? 1000 : encode.width * 100)
+
+    const { photo, encodes } = await reduced({ width: 3000, height: 2000, weigh })
+
+    // 1600 by 1066.67; then 256 shrinks through 204.8, 163.84 and 131.07.
+    expect(photo).toMatchObject({ width: 1600, height: 1067 })
+    expect(encodes.filter((encode) => !isPhoto(encode)).map((encode) => encode.width)).toEqual([256, 256, 256, 256, 204, 163, 131])
+  })
+
   test('reduces further a photo that fits the total alone but not beside its thumbnail', async () => {
     const weigh = (encode: Encode) => {
       if (!isPhoto(encode)) return 10_000
