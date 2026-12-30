@@ -219,9 +219,7 @@ def register_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.register_product(products, session, body.name, body.unit)
-        return ProductOut.of(
-            product, today, vip_type_id, unit_locked=False, photo_version=None
-        )
+        return ProductOut.of(product, today, vip_type_id, unit_locked=False, photo_version=None)
 
 
 @router.get("/{product_id}")

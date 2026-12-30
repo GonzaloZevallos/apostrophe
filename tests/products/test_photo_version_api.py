@@ -85,9 +85,7 @@ def test_the_list_and_the_single_answer_give_the_version_or_null(
     assert _one(client, bare) is None
 
 
-def test_edit_answers_the_version_the_photo_already_had(
-    client: TestClient, engine: Engine
-) -> None:
+def test_edit_answers_the_version_the_photo_already_had(client: TestClient, engine: Engine) -> None:
     product_id = _register(client)["id"]
     version = _give_photo(engine, product_id)
 
@@ -177,9 +175,9 @@ def test_no_answer_carries_another_businesss_version(
     assert _listed(other_client, archived=True) == {}
 
 
-def _asking(engine: Engine, client: TestClient, method: str, url: str, **kwargs: Any) -> tuple[
-    Response, list[str]
-]:
+def _asking(
+    engine: Engine, client: TestClient, method: str, url: str, **kwargs: Any
+) -> tuple[Response, list[str]]:
     """The answer to one request, and the statements it ran that name `product_photo`."""
     with captured_statements(engine) as statements:
         answer = client.request(method, url, **kwargs)
@@ -233,14 +231,14 @@ def test_create_and_empty_lists_read_no_photo(client: TestClient, engine: Engine
     assert on_photos == []
 
 
-def _priced_and_pictured(client: TestClient, engine: Engine, name: str, *, picture_it: bool) -> None:
+def _priced(client: TestClient, engine: Engine, name: str, *, pictured: bool) -> None:
     product_id = _register(client, name)["id"]
     priced = client.post(
         f"/api/products/{product_id}/prices",
         json={"effective_from": "2026-10-01", "list_price": 100},
     )
     assert priced.status_code == 201, priced.text
-    if picture_it:
+    if pictured:
         _give_photo(engine, product_id)
 
 
@@ -254,12 +252,12 @@ def test_the_list_costs_the_same_for_one_product_and_for_three(
         on_photos = [sql for sql, _ in statements if "product_photo" in sql]
         return len(answer.json()), len(on_photos), len(statements)
 
-    _priced_and_pictured(client, engine, "First", picture_it=True)
+    _priced(client, engine, "First", pictured=True)
     products, photo_reads, total = cost()
     assert (products, photo_reads) == (1, 1)
 
-    _priced_and_pictured(client, engine, "Second", picture_it=True)
-    _priced_and_pictured(client, engine, "Third", picture_it=False)
+    _priced(client, engine, "Second", pictured=True)
+    _priced(client, engine, "Third", pictured=False)
 
     assert cost() == (3, 1, total)
 
