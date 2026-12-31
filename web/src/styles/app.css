@@ -293,6 +293,17 @@ textarea.campo__input {
   opacity: 0;
 }
 
+/* "In the catalog"'s Edit form draws the same line on its fields and controls, the title row's "Close"
+ * included, at every width. */
+.gasto-form:has(> .atributos-catalogo__formulario)
+  :is(.campo__input:focus-within, .interruptor:focus-visible, .boton-icono:focus-visible, .boton:focus-visible) {
+  outline: 2px solid var(--acento);
+}
+
+.gasto-form:has(> .atributos-catalogo__formulario) .boton:focus-visible {
+  outline-offset: 2px;
+}
+
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
  * input keeps its full width and height and the sign is never part of its value. */
 .campo__monto {
@@ -2642,6 +2653,36 @@ a.boton--enlace {
   margin-top: 12px;
 }
 
+/* A segmented choice that is a form field (Catalog message's Catalog language). The base track is
+ * --papel, the same as the surface behind it, so here it is --superficie and the marked option
+ * --papel; each option is at least a touch target tall. */
+.campo--segmented .selector-pago {
+  background: var(--superficie);
+}
+
+.campo--segmented .selector-pago__opcion {
+  min-height: var(--alto-tocable);
+  padding: 0 var(--espacio-md);
+}
+
+.campo--segmented .selector-pago__opcion--activa {
+  background: var(--papel);
+}
+
+.campo--segmented .selector-pago__opcion:focus-visible {
+  outline: 2px solid var(--acento);
+}
+
+/* Catalog message in Settings draws its own focus, never as the browser does: the same thin accent line
+ * as Collect, held off a button's fill. Only this screen: Onboarding shares the form and is not changed. */
+.catalog-message-settings :is(.campo__input:focus-within, .boton-icono:focus-visible, .boton:focus-visible) {
+  outline: 2px solid var(--acento);
+}
+
+.catalog-message-settings .boton:focus-visible {
+  outline-offset: 2px;
+}
+
 /* The dim backdrop is a pseudo-element, not the overlay's own background, so its
  * reduced opacity never touches the sheet sitting on top of it (plan, invariants:
  * only the token variables, no rgb/hsl literal — `opacity` alone, on a token
@@ -4632,9 +4673,12 @@ a.boton--enlace {
   .disposicion .ajustes-grupo {
     align-items: center;
     padding-top: 80px;
+    /* A narrow pane (1024 px) keeps the card off the list and off the window's edge. */
+    padding-inline: var(--espacio-sm);
   }
 
   .ajustes-grupo__tarjeta {
+    box-sizing: border-box;
     width: 480px;
     max-width: 100%;
     background: var(--papel);
@@ -6226,11 +6270,19 @@ a.boton--enlace {
     background: var(--papel);
   }
 
-  /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
-   * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
-   * room, so nothing moves or scrolls. */
+  /* A refusal of a sheet's last field, scrolled to the nearest edge, stops above the pinned row. */
+  .campo__error--above-actions {
+    scroll-margin-bottom: calc(var(--sheet-actions-height) + var(--inset-abajo));
+  }
+
+  /* The paper of the two pinned rows of Collect and of "In the catalog"'s Edit form reaches past both
+   * their sides: a field scrolled behind one draws its focus outline outside itself, and none of it may
+   * show beside the row. A shadow takes no room, so nothing moves or scrolls. A `gasto-form`'s title
+   * row is its `.gasto-form__cabecera`. */
   .sheet__body:has(> .cobro__formulario) .encabezado-fila,
-  .sheet__body:has(> .cobro__formulario) .sheet__actions {
+  .sheet__body:has(> .cobro__formulario) .sheet__actions,
+  .sheet__body:has(.atributos-catalogo__formulario) :is(.encabezado-fila, .gasto-form__cabecera),
+  .sheet__body:has(.atributos-catalogo__formulario) .sheet__actions {
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
       var(--espacio-sm) 0 0 var(--papel);
@@ -7090,6 +7142,7 @@ a.boton--enlace {
  *   and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
+ * The exception: inside .campo--segmented the track is --superficie, so its options take --linea.
  * .search-field__clear (the search field's ×) stays transparent, since its box reaches the
  * field's border: its own two rules after the --superficie group scale it and draw a --linea
  * disc inside it, on its ::before.
@@ -7215,6 +7268,11 @@ a.boton--enlace {
     .selector-pago__opcion--activa,
     .selector-lista__fila--activa
   ):active:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--linea);
+}
+
+/* On its own, never inside an :is(...) above: that would raise the whole group's specificity. */
+.campo--segmented .selector-pago__opcion:active:not(:disabled):not([aria-disabled='true']) {
   background-color: var(--linea);
 }
 
@@ -8781,6 +8839,15 @@ a.boton--enlace {
  * Scoped to the screen's own frame, so no other screen's listed touch-action offender changes. */
 .motivos-pantalla button {
   touch-action: manipulation;
+}
+
+/* A narrow computer pane holds the card off its edges, which leaves a row's four actions a few px
+ * short of one line; this screen gives up side padding there instead. */
+@media (min-width: 900px) and (max-width: 1079.98px) {
+  .motivos-pantalla .ajustes-grupo__encabezado,
+  .motivos-pantalla .ajustes-grupo__cuerpo {
+    padding-inline: var(--espacio-lg);
+  }
 }
 
 /* Settings → Withdrawal reasons: a list of rows, each a name over its actions (every control is

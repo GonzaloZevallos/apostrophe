@@ -69,6 +69,9 @@ const PAYMENT_STATE_REASON = 'fixed set: payment state, which is not a method'
 const LANGUAGES_REASON =
   'fixed set: the languages the Copy module has texts for; adding one is a code change in the Copy module'
 
+const CATALOG_LANGUAGES_REASON =
+  'fixed set: the languages the backend writes the Catalog in; adding one is a code change in the Catalog layouts'
+
 const UNITS_REASON = "one fixed list for every business, owner's decision 2026-11-04"
 
 /** Home's period tabs. */
@@ -171,6 +174,12 @@ export const LANGUAGES = fixedSet(
   SHIPPED_LANGUAGE_TAGS.map((tag) => ({ value: tag, label: () => languageName(tag) })),
 )
 
+/** Catalog message's Catalog language choice: what Customers read, not the app's own language. */
+export const CATALOG_LANGUAGES = fixedSet(CATALOG_LANGUAGES_REASON, [
+  { value: 'english', label: () => SETTINGS_TEXT.catalogLanguageEnglish },
+  { value: 'spanish', label: () => SETTINGS_TEXT.catalogLanguageSpanish },
+])
+
 /** The seven Units a Product can be measured in, the same closed list as the backend `Unit`. */
 export const UNITS = fixedSet(
   UNITS_REASON,
@@ -252,6 +261,7 @@ export const FIXED_SETS = {
   STOCK_ENTRY_ORIGINS: ORIGINS_REASON,
   PAYMENT_STATES: PAYMENT_STATE_REASON,
   LANGUAGES: LANGUAGES_REASON,
+  CATALOG_LANGUAGES: CATALOG_LANGUAGES_REASON,
   MONEY_DECIMALS: MONEY_DECIMALS_REASON,
   UNITS: UNITS_REASON,
 } as const

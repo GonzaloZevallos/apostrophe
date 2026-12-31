@@ -39,7 +39,6 @@ import {
 } from '../../routes'
 import { useBackOr } from '../../components/useBackOr'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
-import { CHECKLIST_DONE } from '../../copy/inicio'
 import { resolveKey } from '../../i18n/resolve'
 import { englishBundle } from '../../i18n/resources'
 import { stepInfo } from './steps'
@@ -218,7 +217,7 @@ test('"Done" entered with the flag has one line per step and never an amount', a
   expect(screen.getByText('For later — in Settings → Integrations')).toBeInTheDocument()
   expect(screen.getByText('For later — in Settings → Users')).toBeInTheDocument()
   // The two done lines and the heading, which share the word.
-  expect(screen.getAllByText(CHECKLIST_DONE)).toHaveLength(3)
+  expect(screen.getAllByText(resolveKey(englishBundle(), 'common:done'))).toHaveLength(3)
 })
 
 test('"Done" counts one product and one entry in the singular', async () => {

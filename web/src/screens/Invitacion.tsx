@@ -28,6 +28,7 @@ import Loading from '../components/Loading'
 import PasswordField from '../components/PasswordField'
 import SinConexion from '../components/SinConexion'
 import ErrorGenerico from '../components/ErrorGenerico'
+import { reportUnexpected } from '../errorReports/report'
 import { formatDateShort } from '../format/dates'
 import { BUSINESS_NAME_INVALID_MESSAGE } from '../copy/settings'
 import { type Label, useLabel } from '../i18n/label'
@@ -74,6 +75,7 @@ export default function Invitacion() {
         setStatus('ready')
       })
       .catch((caught: unknown) => {
+        reportUnexpected(caught)
         if (cancelled) return
         if (caught instanceof ApiError && isGone(caught.code)) {
           setStatus('not_usable')
@@ -103,6 +105,7 @@ export default function Invitacion() {
         view.kind,
       )
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError) {
         const action = resolveOverride(ACCEPT_OVERRIDES, caught.code)
         if (action?.kind === 'not_usable') {

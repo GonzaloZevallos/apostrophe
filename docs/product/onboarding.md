@@ -121,7 +121,7 @@ Rige para "Skip" y "Skip the rest" (GH-1891).
   - Con un Product alcanza para seguir.
   - El avance se queda en los pasos 1–2 mientras se agregan Products.
   - "Add another product" es la única forma en que el Onboarding agrega otro Product.
-- **El paso 4** termina en el bot guardado y, después de un Test it exitoso o al volver a un paso 4 ya hecho, dice: "Whenever you like, publish it from Products → Publish catalog" (`ONBOARDING_TEXT.publishItFromVarieties`, que `BotStep.tsx` lee como `PUBLISH_LINE`). El Onboarding nunca publica: **Publish** queda en el botón Publish catalog de Products y en la pantalla del Catalog, y el estado del fijado en la pantalla del Catalog.
+- **El paso 4** termina en el bot guardado y, después de un Test it exitoso o al volver a un paso 4 ya hecho, dice: "Whenever you like, publish it from Products → Publish catalog" (la clave `onboarding:publishItFromVarieties`, que lee `BotStep.tsx`). El Onboarding nunca publica: **Publish** queda en el botón Publish catalog de Products y en la pantalla del Catalog, y el estado del fijado en la pantalla del Catalog.
 - **El paso 5** dice "Send the link to your partner" y nunca espera a que el socio se sume.
 - **Un paso salteado** dice dónde se puede hacer más adelante: Settings → Integrations, Users, Catalog message o Expense categories. Saltear el paso 3 o el 6 conserva los valores por defecto.
 

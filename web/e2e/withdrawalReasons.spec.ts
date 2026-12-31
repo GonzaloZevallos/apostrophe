@@ -13,7 +13,7 @@ import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
 import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
-import { HOME, VARIETIES } from '../src/routes.js'
+import { HOME, SETTINGS_WITHDRAWAL_REASONS, VARIETIES } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { openTakeFromStock } from './helpers/openScreens.js'
 import { settingsEntry } from './helpers/chrome.js'
@@ -23,6 +23,25 @@ import { uniqueTag } from './helpers/unique.js'
 import { pickGram } from './helpers/soldBy.js'
 
 test.use({ viewport: { width: 390, height: 844 } })
+
+test('on a narrow computer pane a reason with all four actions keeps them on one line', async ({ page }) => {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Angostas ${uniqueTag()}`,
+    email: `duena-angosta-${uniqueTag()}@example.com`,
+  })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto(SETTINGS_WITHDRAWAL_REASONS)
+  // A third reason puts "Own use" between two others, so its row has Up, Down, Rename and Delete.
+  await page.getByRole('button', { name: 'Add reason' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Gifts')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Reason saved')).toBeVisible()
+
+  const actions = page.getByRole('listitem').filter({ hasText: 'Own use' }).getByRole('button')
+  await expect(actions).toHaveCount(4)
+  const tops = await actions.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+})
 
 test('a seller adds a withdrawal reason, records a withdrawal with it and reads it on Inicio', async ({
   page,
