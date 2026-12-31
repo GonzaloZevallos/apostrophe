@@ -6153,7 +6153,8 @@ a.boton--enlace {
 /* A form as a sheet on a phone (ADR-0062): one `Sheet` draws it full screen, over the visible
  * viewport (`--vv-top`, `--vv-alto`). "Close" is the form's own and sticks to the top; the form's
  * main action sits in `.sheet__actions`, the form's last child, pushed to the bottom and sticky
- * there, with errors above it. The body scrolls by itself and the page behind is held still. A
+ * there, with errors above it (a sheet with a reserved failure place shows them at its top while
+ * the keyboard is open, below). The body scrolls by itself and the page behind is held still. A
  * phone sheet has no outside, so it draws no backdrop and no strip. */
 @media (max-width: 899.98px) {
   html:has(.sheet) {
@@ -6238,6 +6239,79 @@ a.boton--enlace {
   /* A tap on a sheet's control is a tap, never a double-tap zoom (the phone standard's touch). */
   .sheet button {
     touch-action: manipulation;
+  }
+}
+
+/* A sheet with a reserved failure place (`SaveFailureSlot`, Collect) on a phone. The place grows the
+ * foot, so the body's scroll padding counts it (`--save-failure-height`, which the slot measures).
+ * With the keyboard open the place leaves the foot: the message is painted at the top of the visible
+ * sheet, over the title row, and Collect sits at its own padding above the keyboard. Every rule here
+ * applies only to a sheet that holds the slot. */
+@media (max-width: 899.98px) {
+  /* Top: the sticky title row. Bottom: the sticky foot, the place and its gap included. */
+  .sheet__body:has(.save-failure-slot) {
+    scroll-padding-top: calc(var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable));
+    scroll-padding-bottom: calc(
+      var(--sheet-actions-height) + var(--save-failure-height, 0px) + var(--espacio-md) + var(--inset-abajo)
+    );
+  }
+
+  /* Held with no message too, so a failure never covers the field being typed in. A refusal's line ends
+   * the title row or one `--espacio-sm` under the message, whichever is lower, and the padding keeps
+   * another `--espacio-sm` clear under it. */
+  .sheet[data-teclado='abierto'] .sheet__body:has(.save-failure-slot) {
+    scroll-padding-top: max(
+      var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable) + var(--espacio-sm),
+      var(--inset-arriba) + var(--espacio-md) + var(--save-failure-height, 0px) + 2 * var(--espacio-sm)
+    );
+    scroll-padding-bottom: calc(var(--sheet-actions-height) + var(--inset-abajo));
+  }
+
+  /* Over the title row (1), under the sheet (20), so the How they pay list still paints over it. */
+  .sheet[data-teclado='abierto'] .sheet__body:has(.save-failure-slot) .sheet__actions {
+    z-index: 2;
+  }
+
+  /* Fixed, so it takes no room in the foot. A tap goes through it, so Close works under it. */
+  .sheet[data-teclado='abierto'] .save-failure-slot {
+    position: fixed;
+    top: calc(var(--vv-top, 0px) + var(--inset-arriba) + var(--espacio-md));
+    left: calc(var(--inset-izquierda) + var(--margen-pantalla));
+    right: calc(var(--inset-derecha) + var(--margen-pantalla));
+    align-items: start;
+    pointer-events: none;
+  }
+
+  /* A refusal is bare text, so it gets the sheet's paper behind it; the offline notice has its own box. */
+  .sheet[data-teclado='abierto'] .save-failure-slot > .save-failure-slot__message--refusal {
+    position: relative;
+    z-index: 0;
+  }
+
+  /* From the top of the visible sheet, edge to edge, down to the lower of the message's bottom and the
+   * title row's, so no part of the row shows half covered. Out of flow: it moves nothing. */
+  .sheet[data-teclado='abierto'] .save-failure-slot > .save-failure-slot__message--refusal::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    box-sizing: border-box;
+    top: calc(-1 * (var(--inset-arriba) + var(--espacio-md)));
+    left: calc(-1 * (var(--inset-izquierda) + var(--margen-pantalla)));
+    right: calc(-1 * (var(--inset-derecha) + var(--margen-pantalla)));
+    height: max(
+      100% + var(--inset-arriba) + var(--espacio-md) + var(--espacio-sm),
+      var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable)
+    );
+    background: var(--papel);
+    border-bottom: 1px solid var(--linea);
+  }
+
+  /* Toasts move to the top, clear of Collect; not over the How they pay list or a confirmation, and the
+   * global offline banner stays where it is. */
+  html:has(.sheet[data-teclado='abierto'] .save-failure-slot):not(:has(.selector-lista)):not(.html--confirmando)
+    .aviso-flotante:not(:has(.aviso-sin-conexion)) {
+    top: calc(var(--inset-arriba) + var(--espacio-md));
+    bottom: auto;
   }
 }
 
