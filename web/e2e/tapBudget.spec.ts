@@ -5,7 +5,8 @@
  * (the avatar; phone Gastos is a detail screen with no avatar and no figure, owner's decision on
  * #724); a stock entry and a stock withdrawal in three on the phone (Products, Stock, then the action; two
  * from Products itself) and in two on a computer, which has no segment; Publish catalog in two (the Products tab, then the button, ending on the "Catalog published" toast). A
- * computer never takes more taps than the phone. A tap is a click this spec makes through `tap()`, so the count is of what a seller
+ * computer never takes more taps than the phone. Collecting from Customers on the phone is one slide and one tap, the slide
+ * counted apart. A tap is a click this spec makes through `tap()`, or the touch tap after a slide, so the count is of what a seller
  * does, not of what the code calls. One expense is also recorded from the Expenses card on
  * Analysis, and the form's exit goes back by history to the screen that opened it.
  */
@@ -41,6 +42,7 @@ import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { seedRecords, seedSale, signUp } from './helpers/seed.js'
+import { slideAndCollect } from './helpers/slideRow.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { uniqueTag } from './helpers/unique.js'
 import { servedCountry } from './helpers/phoneCountries.js'
@@ -68,11 +70,20 @@ test('every root the registry shows on the phone is measured by this spec', () =
 
 interface Counter {
   taps: number
+  slides?: number
 }
 
 async function tap(counter: Counter, target: Locator): Promise<void> {
   counter.taps += 1
   await target.click()
+}
+
+/** "Collect" on the debtor's row in Customers: a click on a computer, one slide and one tap on the phone. */
+async function collectInCustomers(page: Page, counter: Counter, computer: boolean): Promise<void> {
+  if (computer) return tap(counter, page.getByRole('link', { name: 'Collect from Carla Toques' }).first())
+  counter.slides = (counter.slides ?? 0) + 1
+  counter.taps += 1
+  await slideAndCollect(page, 'Carla Toques')
 }
 
 /** The Home | Analysis segment's "Analysis" option. */
@@ -202,6 +213,8 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
   const measure = (key: string, device: 'phone' | 'computer', count: number): void => {
     taps[key] = { ...(taps[key] ?? { phone: 0, computer: 0 }), [device]: count }
   }
+  /** The slides each collect took on the phone; a computer has none. */
+  const slides: Record<string, number> = {}
 
   for (const [device, size] of [['phone', PHONE], ['computer', COMPUTER]] as const) {
     await page.setViewportSize(size)
@@ -223,23 +236,26 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
       if (root === HOME || root === CUSTOMERS) {
         await page.goto(root)
         counter = { taps: 0 }
-        await tap(counter, page.getByRole('link', { name: 'Collect from Carla Toques' }).first())
+        if (root === CUSTOMERS) await collectInCustomers(page, counter, computer)
+        else await tap(counter, page.getByRole('link', { name: 'Collect from Carla Toques' }).first())
         await expectPath(page, CUSTOMER_PAYMENT)
         await expect(page.getByRole('button', { name: 'Close' }), label).toBeVisible()
         measure(`payment ${root}`, device, counter.taps)
+        if (!computer) slides[`payment ${root}`] = counter.slides ?? 0
       }
 
       // Collecting from any tab root: Clientes through its tab (none from Clientes itself),
-      // then "Collect from <name>" on the debtor's row. Two taps at most, never more on a computer.
+      // then "Collect from <name>" on the debtor's row, behind a slide on the phone. Two taps at most, never more on a computer.
       await page.goto(root)
       counter = { taps: 0 }
       if (root !== CUSTOMERS) await viaTab(page, counter, computer, 'Customers')
       await expectPath(page, CUSTOMERS)
-      await tap(counter, page.getByRole('link', { name: 'Collect from Carla Toques' }).first())
+      await collectInCustomers(page, counter, computer)
       await expectPath(page, CUSTOMER_PAYMENT)
       await expect(page.getByRole('button', { name: 'Close' }), label).toBeVisible()
       await expect(page.locator('.cobro__cliente'), label).toContainText('Carla Toques')
       measure(`collect ${root}`, device, counter.taps)
+      if (!computer) slides[`collect ${root}`] = counter.slides ?? 0
 
       await page.goto(root)
       counter = { taps: 0 }
@@ -304,6 +320,13 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
     expect(computer, `computer: ${key}`).toBeGreaterThan(0)
     expect(computer, `computer: ${key}`).toBeLessThanOrEqual(phone)
   }
+  // Collecting on the phone: from Customers one slide and one tap, plus the tab's tap from another root. Home has no slide.
+  for (const root of ROOTS) {
+    expect(slides[`collect ${root}`], `phone slides: collect ${root}`).toBe(1)
+    expect(taps[`collect ${root}`]?.phone, `phone: collect ${root}`).toBe(root === CUSTOMERS ? 1 : 2)
+  }
+  expect(slides[`payment ${CUSTOMERS}`]).toBe(1)
+  expect(slides[`payment ${HOME}`]).toBe(0)
   // Stock entry and withdrawal: Products, Stock, the action from every other root; two from Products.
   for (const action of ['stock entry', 'withdrawal']) {
     for (const root of ROOTS) {

@@ -26,6 +26,7 @@ import {
   NEW_SALE_BUTTON,
 } from "./helpers/chrome.js";
 import { seedLedger } from "./helpers/ledger.js";
+import { bringRowIntoView, slideAndCollect } from "./helpers/slideRow.js";
 
 const WIDTHS = [320, 360, 390] as const;
 const HEIGHT = 560;
@@ -179,10 +180,8 @@ test("a card keeps the bar and its + inside the viewport; a sheet shows neither"
 
   // Collect from the customers list opens a sheet on the phone.
   await page.goto(CUSTOMERS);
-  await page
-    .getByRole("link", { name: `Collect from ${name}` })
-    .first()
-    .click();
+  await bringRowIntoView(page.getByRole("link", { name: new RegExp(`^${name}`) }));
+  await slideAndCollect(page, name);
   await expect(page.locator(".sheet")).toBeVisible();
   await expect(bottomBar(page)).toHaveCount(0);
   await expect(anyNewSaleButton(page)).toHaveCount(0);

@@ -29,6 +29,8 @@ PASS_THROUGH: Final[frozenset[str]] = frozenset(
     {
         "app.static_spa.FrontNavigation.__call__",
         "app.money_route.MoneyJsonRoute.get_route_handler.<locals>.read_decimals",
+        "app.product_photo.adapters.limited_body_route.LimitedBodyRoute.get_route_handler."
+        "<locals>.limit_body",
     }
 )
 
