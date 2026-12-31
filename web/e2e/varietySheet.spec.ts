@@ -279,3 +279,41 @@ test('the "In the catalog" form draws the accent line on what is focused and pap
     expect(await outlineOf(field)).toBe(line)
   }
 })
+
+// On a computer the form is drawn near the top of the page, far above the icon that opens it.
+test('on a computer the "In the catalog" form opens in view, and Close gives back the place', async ({ page }) => {
+  await signUp(page, 'sheet-computer')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  const opener = page.getByRole('button', { name: 'Edit catalog' })
+  await expect(opener).toBeVisible()
+  await page.waitForLoadState('networkidle')
+
+  // The icon at the top of the window: the form's place is then wholly above it.
+  await opener.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+  const place = await page.evaluate(() => window.scrollY)
+  expect(place).toBeGreaterThan(0)
+  await opener.click()
+
+  const close = page.getByRole('button', { name: 'Close' })
+  await expect(close).toBeInViewport({ ratio: 0.95 })
+  await expect(page.getByRole('button', { name: 'Save the catalog' })).toBeInViewport({ ratio: 0.95 })
+
+  await close.click()
+  await expect(close).toBeHidden()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place)
+  await expect(opener).toBeInViewport()
+
+  // Leaving for another screen with the form open: that screen starts at its top. A short window
+  // makes it long enough to show a page moved to the old place.
+  await opener.click()
+  await expect(close).toBeInViewport({ ratio: 0.95 })
+  await page.setViewportSize({ width: 1024, height: 320 })
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(close).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(0)
+  // Longer than the quiet period a requested move waits for.
+  await page.waitForTimeout(800)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})

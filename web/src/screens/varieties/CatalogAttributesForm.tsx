@@ -9,7 +9,7 @@
  * domain's rules, answered by the server.
  */
 
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { CatalogVariety } from '../../api/catalog'
@@ -25,6 +25,8 @@ import { INDICA_SHARE_INVALID_MESSAGE, fieldOfRefusal, type CatalogField } from 
 import Boton from '../../components/Boton'
 import { SheetActions } from '../../components/Sheet'
 import { useRevealRefusal } from '../../components/useRevealRefusal'
+import { movePageTo } from '../../shell/pageScrollRequest'
+import { currentViewport } from '../../shell/useViewport'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
 import { CATALOG_SAVED } from '../../copy/settings'
@@ -73,6 +75,25 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
   // Only the description's: it is the last field, where the pinned button can cover its refusal.
   const descriptionRefusal = fieldError?.field === 'description' ? fieldError : null
   const refusalRef = useRevealRefusal<HTMLSpanElement>(descriptionRefusal)
+
+  // On a computer the form is drawn near the top of the page, away from the icon that opens it:
+  // it is brought into view, and closing it gives the seller their place back.
+  const panel = useRef<HTMLDivElement>(null)
+  // Read while rendering: once the form is in the document the browser has already shifted the page.
+  const [placeBefore] = useState(() => window.scrollY)
+  // Not a layout effect: the return is asked for after `ScrollSync` has seen the history change,
+  // which drops whatever was asked for before it.
+  useEffect(() => {
+    const form = panel.current
+    if (form === null || currentViewport() !== 'computer') return
+    const { pathname } = window.location
+    form.scrollIntoView?.({ block: 'nearest' })
+    return () => {
+      // Still in the document is React's development re-run of the effect, not a close. On another
+      // screen the scroll is `ScrollSync`'s alone.
+      if (!form.isConnected && window.location.pathname === pathname) movePageTo(placeBefore)
+    }
+  }, [placeBefore])
 
   const dirty =
     typed.shown !== saved.shown ||
@@ -135,7 +156,7 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
   }
 
   return (
-    <div className="gasto-form">
+    <div className="gasto-form" ref={panel}>
       <div className="gasto-form__cabecera">
         <span className="gasto-form__titulo">{VARIETIES_TEXT.enElCatalogo}</span>
         <span className="gasto-form__cerrar">
