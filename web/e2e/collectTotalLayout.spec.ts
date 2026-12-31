@@ -525,9 +525,10 @@ test.describe('Collect with the keyboard open', () => {
         await expect(current).toContainText(words)
 
         await openKeyboard()
+        // A field focused while the window was tall was not scrolled for the short one: each is focused again.
+        await expectFieldsInView(`with ${failure}`)
         const shown = await openBox(current)
         expect(shown.y, 'the message is painted over the title row').toBeLessThan(bottomOf(await openBox(titleRow)))
-        expect((await openBox(received)).y, 'the message does not cover the focused field').toBeGreaterThanOrEqual(bottomOf(shown))
         expect(await openBox(button), 'Collect has not moved').toEqual(resting)
         await closeKeyboard()
       })
