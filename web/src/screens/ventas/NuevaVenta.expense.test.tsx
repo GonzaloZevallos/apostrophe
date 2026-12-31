@@ -13,6 +13,8 @@ import { choosePaid, choosePaymentMethod } from '../../components/selectorTestKi
 import { SheetRouterProvider, sheetDepth } from '../../components/useSheetStack'
 import FlashProvider from '../../flash/FlashProvider'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import { SALES, SALE_NEW } from '../../routes'
 import { flipViewport, stubViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
@@ -143,6 +145,7 @@ test('with a Product chosen the strip reads the total and its Back closes the sh
   await user.click(await tile())
 
   const back = await screen.findByRole('button', { name: 'Sale in progress, 1 product, $ 3.000. Back' })
+  expect(back).toHaveTextContent(resolveKey(englishBundle(), 'onboarding:back'))
   await user.click(back)
 
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add expense' })).not.toBeInTheDocument())

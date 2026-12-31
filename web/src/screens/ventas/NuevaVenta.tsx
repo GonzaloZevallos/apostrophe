@@ -31,6 +31,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { tooManyDecimalsMessage } from '../../api/amountRefusal'
 import { ApiError, NetworkError, UNKNOWN_CODE, get, post } from '../../api/client'
@@ -161,6 +162,7 @@ export default function NuevaVenta() {
 function NuevaVentaForm() {
   const me = useOutletContext<Me>()
   const money = useMoney()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -844,7 +846,7 @@ function NuevaVentaForm() {
             expenseRecorded: SALES_TEXT.expenseRecorded,
             strip: {
               saleInProgress: SALES_TEXT.saleInProgress,
-              back: SALES_TEXT.back,
+              back: t('onboarding:back'),
               name: (amount) => SALES_TEXT.saleInProgressName(SALES_TEXT.products(n), amount),
             },
             products: SALES_TEXT.products,

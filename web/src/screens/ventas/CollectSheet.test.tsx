@@ -634,20 +634,23 @@ test.each<[string, Reply, 'status' | 'alert', string]>([
   ['a network failure', 'rejected', 'status', OFFLINE],
   ['a server error', () => json(500, {}), 'alert', NOT_SAVED],
   ['an already saved sale', usedKey, 'alert', ALREADY_SAVED],
-])('on a phone, %s shows its message right above the pinned actions, with no place kept', async (_name, reply, role, words) => {
+])('on a phone, %s shows its message alone in the place directly above Collect', async (_name, reply, role, words) => {
   stubFetch({ reply })
   const user = userEvent.setup()
   mount({ priced: pricedOf(3000), proposal: 1 })
   await ready()
   await user.click(collect())
   await screen.findByText(words)
-  // The button's parent is the pinned actions row, not the form.
-  const actions = submit().parentElement as HTMLElement
-  expect(actions.parentElement?.tagName).toBe('FORM')
-  const message = actions.previousElementSibling as HTMLElement
-  expect(message).toHaveAttribute('role', role)
-  expect(message).toHaveTextContent(words)
-  expect(document.querySelector(`[data-sizer="${NOT_SAVED}"]`)).toBeNull()
+  // The button's parent is the pinned actions row, and the place is what sits right before the button.
+  expect(submit().parentElement?.parentElement?.tagName).toBe('FORM')
+  const place = submit().previousElementSibling as HTMLElement
+  expect(within(place).getByRole(role)).toHaveTextContent(words)
+  expect([...screen.queryAllByRole('alert'), ...screen.queryAllByText(OFFLINE)]).toHaveLength(1)
+  expect(place.querySelectorAll('[data-sizer]')).toHaveLength(4)
+
+  await pickMethod(user, 'Transfer')
+  expect(screen.queryByText(words)).not.toBeInTheDocument()
+  expect(place).toHaveTextContent(/^$/)
 })
 
 test('the method-archived refusal marks the method, reads the list again and sends nothing more above $0', async () => {
@@ -1341,7 +1344,7 @@ test("the reprice note's space is held for the chosen date from the opening date
   mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) })
   await ready()
   // The sizer has no role, name or text to be found by, only the words it draws.
-  const sizer = () => document.querySelector('[data-sizer]')
+  const sizer = () => document.querySelector('.cobro__repreciado-medida')
   expect(sizer()).toBeNull()
   await setDate(user, PAST)
   await user.click(screen.getByRole('button', { name: ROW_TITLE }))

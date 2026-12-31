@@ -73,7 +73,6 @@ import VarietyThresholdSection from './VarietyThresholdSection'
 import { useRestore } from './useRestore'
 import { COMMON_TEXT } from '../../copy/common'
 import { VARIETIES_TEXT } from '../../copy/varieties'
-import { DISCARD_DETAIL } from '../../copy/onboarding'
 import ContentArea from '../../components/ContentArea'
 
 function Card({ children }: { children: React.ReactNode }) {
@@ -250,7 +249,7 @@ function VarietyPageView({
     <LeaveConfirm
       blocker={blocker}
       question={COMMON_TEXT.discardTheChange}
-      detail={DISCARD_DETAIL}
+      detail={t('onboarding:discardDetail')}
       keepLabel={COMMON_TEXT.noKeepTyping}
       discardLabel={COMMON_TEXT.yesDiscard}
     />
