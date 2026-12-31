@@ -515,6 +515,24 @@ test.describe('Collect with the keyboard open', () => {
       await expectAboveButton()
     })
 
+    for (const failure of ['offline', 'alreadySaved'] as const) {
+      await test.step(`with the keyboard open ${failure} is at the top too`, async () => {
+        const { role, words, answer } = SAVE_FAILURES[failure]
+        await page.unroute(isSales)
+        await page.route(isSales, (route) => (route.request().method() === 'POST' ? answer(route) : route.fallback()))
+        await button.click()
+        const current = place.getByRole(role)
+        await expect(current).toContainText(words)
+
+        await openKeyboard()
+        const shown = await openBox(current)
+        expect(shown.y, 'the message is painted over the title row').toBeLessThan(bottomOf(await openBox(titleRow)))
+        expect((await openBox(received)).y, 'the message does not cover the focused field').toBeGreaterThanOrEqual(bottomOf(shown))
+        expect(await openBox(button), 'Collect has not moved').toEqual(resting)
+        await closeKeyboard()
+      })
+    }
+
     await test.step('Close works under the message', async () => {
       await openKeyboard()
       const closeBox = await openBox(close)
