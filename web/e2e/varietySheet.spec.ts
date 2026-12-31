@@ -5,6 +5,7 @@
  * New product opens it over Varieties. Roles, names, text and URLs only.
  */
 
+import type { Locator } from '@playwright/test'
 import { SALES, SETTINGS_PRICES, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -185,4 +186,134 @@ test('a product created sold by "Unit" is priced in units without opening "Edit 
   await page.getByLabel(/^Bulk price/).fill('900')
   await page.getByLabel(/^Minimum in u/).fill('10')
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+})
+
+test('a refused Product description is in view between the sheet header and the pinned button', async ({ page }) => {
+  await signUp(page, 'sheet-description')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  const opener = page.getByRole('button', { name: 'Edit catalog' })
+  await expect(opener).toBeVisible()
+  // Before the form opens: a later resize could move the sheet on its own.
+  await page.setViewportSize({ width: 390, height: 480 })
+  await opener.click()
+
+  // The dialog is the sheet's scrolling body.
+  const dialog = page.getByRole('dialog', { name: 'In the catalog' })
+  const description = dialog.getByRole('textbox', { name: 'Description' })
+  await description.fill('a'.repeat(501))
+
+  const save = dialog.getByRole('button', { name: 'Save the catalog' })
+  // The pinned row holds the button; the sticky header holds "Close" in its own wrapper.
+  const actions = save.locator('..')
+  const header = dialog.getByRole('button', { name: 'Close' }).locator('../..')
+  const top = (element: Element) => element.getBoundingClientRect().top
+  const bottom = (element: Element) => element.getBoundingClientRect().bottom
+
+  await dialog.evaluate((element) => {
+    element.scrollTop = 0
+  })
+  // Without this the refusal could show up in view with nothing scrolled, and prove nothing.
+  expect(await description.evaluate(bottom)).toBeGreaterThan(await actions.evaluate(top))
+  await save.click()
+
+  const refusal = dialog.getByRole('alert')
+  await expect(refusal).toHaveText('The description is too long')
+  await expect
+    .poll(async () => (await refusal.evaluate(bottom)) - (await actions.evaluate(top)))
+    .toBeLessThanOrEqual(1)
+  await expect
+    .poll(async () => (await refusal.evaluate(top)) - (await header.evaluate(bottom)))
+    .toBeGreaterThanOrEqual(-1)
+})
+
+test('the "In the catalog" form draws the accent line on what is focused and paper beside its pinned rows', async ({ page }) => {
+  await signUp(page, 'sheet-focus')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  await page.getByRole('button', { name: 'Edit catalog' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'In the catalog' })
+  const close = dialog.getByRole('button', { name: 'Close' })
+  const save = dialog.getByRole('button', { name: 'Save the catalog' })
+  const fields = ['Emoji', '% indica', 'Aroma/flavor', 'Description'].map((name) => dialog.getByRole('textbox', { name }))
+
+  const colorOf = (token: string) =>
+    page.evaluate((name) => {
+      const probe = document.body.appendChild(document.createElement('div'))
+      probe.style.color = `var(${name})`
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }, token)
+  const accent = await colorOf('--acento')
+  const line = `solid 2px ${accent}`
+  const outlineOf = (control: Locator) =>
+    control.evaluate((element) => {
+      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element)
+      return `${outlineStyle} ${outlineWidth} ${outlineColor}`
+    })
+
+  // Reached by Tab, as a button draws its line only for the keyboard: from "Close", one Tab per control.
+  await close.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  for (const control of [close, dialog.getByRole('switch', { name: 'Show in the catalog' }), ...fields, save]) {
+    await expect(control).toBeFocused()
+    expect(await outlineOf(control)).toBe(line)
+    await page.keyboard.press('Tab')
+  }
+
+  const paper = await colorOf('--papel')
+  for (const row of [close.locator('../..'), save.locator('..')]) {
+    const shadow = await row.evaluate((element) => getComputedStyle(element).boxShadow)
+    expect(shadow.split(paper)).toHaveLength(3)
+  }
+
+  // The fields' line is not the phone's alone. On a computer the form is in the page, in no dialog.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(dialog).toBeHidden()
+  for (const name of ['Emoji', '% indica', 'Aroma/flavor', 'Description']) {
+    const field = page.getByRole('textbox', { name })
+    await field.focus()
+    expect(await outlineOf(field)).toBe(line)
+  }
+})
+
+// On a computer the form is drawn near the top of the page, far above the icon that opens it.
+test('on a computer the "In the catalog" form opens in view, and Close gives back the place', async ({ page }) => {
+  await signUp(page, 'sheet-computer')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  const opener = page.getByRole('button', { name: 'Edit catalog' })
+  await expect(opener).toBeVisible()
+  await page.waitForLoadState('networkidle')
+
+  // The icon at the top of the window: the form's place is then wholly above it.
+  await opener.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+  const place = await page.evaluate(() => window.scrollY)
+  expect(place).toBeGreaterThan(0)
+  await opener.click()
+
+  const close = page.getByRole('button', { name: 'Close' })
+  await expect(close).toBeInViewport({ ratio: 0.95 })
+  await expect(page.getByRole('button', { name: 'Save the catalog' })).toBeInViewport({ ratio: 0.95 })
+
+  await close.click()
+  await expect(close).toBeHidden()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place)
+  await expect(opener).toBeInViewport()
+
+  // Leaving for another screen with the form open: that screen starts at its top. A short window
+  // makes it long enough to show a page moved to the old place.
+  await opener.click()
+  await expect(close).toBeInViewport({ ratio: 0.95 })
+  await page.setViewportSize({ width: 1024, height: 320 })
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(close).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(0)
+  // Longer than the quiet period a requested move waits for.
+  await page.waitForTimeout(800)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })

@@ -89,13 +89,13 @@ Criterios de éxito:
   - Admite hasta 200 caracteres.
   - Vacío significa que no hay, y la línea se deja afuera.
   - Se permite `*` (ver Marcadores de negrita).
-- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. La acepta `PUT /catalog/products/{product_id}`; todavía ninguna pantalla la ofrece (`product-description.md`).
+- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. Se escribe, se cambia y se borra en el formulario "Edit" de "In the catalog" (`product-description.md`).
 - **Se muestra**: sí o no.
   - Sí por defecto para un Product nuevo.
   - Sí para cada Product que existía cuando salió el Catalog.
 - **Cuáles se pueden editar**: todo Product sin archivar, incluidos los que quedan afuera por falta de precio o de Stock. Los atributos de un Archived product son de solo lectura hasta que se restaura, y archivarlo o restaurarlo los conserva, incluida la marca de si se muestra (varieties.md).
 - **Sin efectos colaterales**: los atributos nunca tocan precios, Stock ni Sales.
-- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog. La excepción es la Product description, que por ahora se guarda solo por la API.
+- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog.
 
 ### Catalog header and footer, por negocio
 
