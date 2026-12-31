@@ -46,7 +46,7 @@ export function watchFullSlide(row: HTMLElement, availableAction: () => HTMLElem
       stop()
       seen = row.scrollLeft
     },
-    scroll() {
+    moved() {
       follow()
       refresh()
     },

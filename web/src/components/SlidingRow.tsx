@@ -277,7 +277,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement, withFullSlide: boolean
 
   function onScroll() {
     markSlid()
-    fullSlide?.scroll()
+    fullSlide?.moved()
     if (row.scrollLeft <= 0) {
       closing = false
       if (!isHeldByFocus(own)) release(row)
