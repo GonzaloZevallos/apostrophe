@@ -6169,6 +6169,11 @@ a.boton--enlace {
     background: var(--papel);
   }
 
+  /* A refusal of a sheet's last field, scrolled to the nearest edge, stops above the pinned row. */
+  .campo__error--above-actions {
+    scroll-margin-bottom: calc(var(--sheet-actions-height) + var(--inset-abajo));
+  }
+
   /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
    * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
    * room, so nothing moves or scrolls. */

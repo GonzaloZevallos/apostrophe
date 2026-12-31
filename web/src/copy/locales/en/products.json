@@ -19,7 +19,8 @@
     }
   },
   "catalog": {
-    "description": "Description"
+    "description": "Description",
+    "descriptionTooLong": "The description is too long"
   },
   "catalogEdit": {
     "backToTheOriginal": "Back to the original",

@@ -9,11 +9,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, matchRoutes, useLocation } from 'react-router'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Catalog, ArchivedAttributes } from '../../api/catalog'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
+import { stubViewport } from '../../test-viewport'
 import FlashProvider from '../../flash/FlashProvider'
 import { router as appRouter } from '../../router'
 import Shell from '../../shell/Shell'
@@ -84,7 +85,7 @@ const ENTRIES = [
 ]
 
 function archivedRow(shown: boolean) {
-  return { product_id: 1, name: '24K Gold', shown, emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla' }
+  return { product_id: 1, name: '24K Gold', shown, emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', description: null }
 }
 
 const CATALOG = {
@@ -92,8 +93,8 @@ const CATALOG = {
   header: '',
   footer: '',
   products: [
-    { product_id: 1, name: '24K Gold', emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', shown: true, state: 'in' },
-    { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, shown: true, state: 'in' },
+    { product_id: 1, name: '24K Gold', emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', description: null, shown: true, state: 'in' },
+    { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, description: null, shown: true, state: 'in' },
   ],
 }
 
@@ -1214,9 +1215,55 @@ describe('In the catalog: the form', () => {
   const section = async () =>
     (await screen.findByRole('heading', { name: 'In the catalog' })).closest('section') as HTMLElement
 
-  test('the section is read-only until "Edit" opens one form holding the four saved values', async () => {
+  // Defined here, not spied on: jsdom has no `scrollIntoView` and an earlier test of this file removes its stand-in.
+  const scrollIntoView = vi.fn()
+
+  beforeEach(() => {
+    scrollIntoView.mockReset()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  const SAVED_DESCRIPTION = 'Cosecha de verano.\nSe entrega seca.'
+
+  const catalogWith = (description: string | null) => ({
+    ...CATALOG,
+    products: [{ ...CATALOG.products[0], description }, CATALOG.products[1]],
+  })
+
+  /** The server as the form sees it: the catalog read answers what the last PUT stored, blank as none. */
+  function storing(initial: string | null): Answers & { sent: () => unknown[] } {
+    let stored = initial
+    const sent: unknown[] = []
+    return {
+      'GET /catalog': () => json(200, catalogWith(stored)),
+      'PUT /catalog/products/1': () => {
+        const body = lastBody() as { description: string }
+        sent.push(body.description)
+        stored = body.description.trim() === '' ? null : body.description
+        return json(200, catalogWith(stored))
+      },
+      sent: () => sent,
+    } as Answers & { sent: () => unknown[] }
+  }
+
+  function lastBody(): unknown {
+    const calls = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT')
+    return JSON.parse(calls.at(-1)?.[1]?.body as string) as unknown
+  }
+
+  const openForm = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(within(await section()).getByRole('button', { name: 'Edit catalog' }))
+  const descriptionBox = () => screen.getByRole('textbox', { name: 'Description' })
+  const save = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: 'Save the catalog' }))
+
+  test('the section is read-only until "Edit" opens one form holding the five saved values', async () => {
     const user = userEvent.setup()
-    renderPage(VARIETY_ONE)
+    renderPage(VARIETY_ONE, { 'GET /catalog': () => json(200, catalogWith(SAVED_DESCRIPTION)) })
 
     const before = await section()
     expect(screen.queryByLabelText('Emoji')).not.toBeInTheDocument()
@@ -1226,11 +1273,13 @@ describe('In the catalog: the form', () => {
     expect(screen.getByLabelText('% indica')).toHaveValue('70')
     expect(screen.getByLabelText('Aroma/flavor')).toHaveValue('Galletita y vainilla')
     expect(screen.getByRole('switch', { name: 'Show in the catalog' })).toBeChecked()
+    expect(descriptionBox()).toHaveValue(SAVED_DESCRIPTION)
+    expect(screen.getAllByRole('textbox').at(-1)).toBe(descriptionBox())
     expect(screen.getByRole('button', { name: 'Save the catalog' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
   })
 
-  test('saving puts the four values, closes the form, toasts and asks the catalog again', async () => {
+  test('saving puts the five values, closes the form, toasts and asks the catalog again', async () => {
     const user = userEvent.setup()
     const { fetchMock } = renderPage(VARIETY_ONE, {
       'PUT /catalog/products/1': () => json(200, CATALOG),
@@ -1247,9 +1296,161 @@ describe('In the catalog: the form', () => {
     expect(screen.queryByLabelText('Emoji')).not.toBeInTheDocument()
     expect(putOf(fetchMock)).toEqual({
       url: '/catalog/products/1',
-      body: { shown: false, emoji: null, indica_share: 70, aroma: 'Cítrico' },
+      body: { shown: false, emoji: null, indica_share: 70, aroma: 'Cítrico', description: '' },
     })
     await waitFor(() => expect(reads(fetchMock, 'GET /catalog')).toBe(2))
+  })
+
+  test('a written description is shown on the page with its line breaks, and emptying it removes the row', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, storing(null))
+    await openForm(user)
+    expect(descriptionBox()).toHaveValue('')
+    await user.type(descriptionBox(), 'Línea uno{Enter}Línea dos')
+    await save(user)
+
+    expect(await screen.findByText('Catalog saved')).toBeInTheDocument()
+    expect(await screen.findByText('Línea uno\nLínea dos', { normalizer: (text) => text })).toBeInTheDocument()
+
+    await openForm(user)
+    await user.clear(descriptionBox())
+    await save(user)
+
+    await waitFor(() => expect(within(screen.getByRole('main')).queryByText('Description')).not.toBeInTheDocument())
+  })
+
+  test.each([
+    ['surrounding blank space, emoji and line breaks', '  🌿 Fresca\n\nMuy rica 👨‍👩‍👧  \n'],
+    ['only blank space', '  \n \n'],
+  ])('the description is sent exactly as the box holds it: %s', async (_name, text) => {
+    const user = userEvent.setup()
+    const server = storing(null)
+    renderPage(VARIETY_ONE, server)
+    await openForm(user)
+    await user.click(descriptionBox())
+    await user.paste(text)
+    await save(user)
+
+    await screen.findByText('Catalog saved')
+    expect(server.sent()).toEqual([text])
+  })
+
+  test('changing only another attribute sends the saved description back unchanged', async () => {
+    const user = userEvent.setup()
+    const server = storing(`  ${SAVED_DESCRIPTION}  `)
+    renderPage(VARIETY_ONE, server)
+    await openForm(user)
+    await user.type(screen.getByLabelText('Aroma/flavor'), '!')
+    await save(user)
+
+    await screen.findByText('Catalog saved')
+    expect(server.sent()).toEqual([`  ${SAVED_DESCRIPTION}  `])
+  })
+
+  test('an unsaved description is asked about before closing', async () => {
+    const user = userEvent.setup()
+    const { fetchMock } = renderPage(VARIETY_ONE)
+    await openForm(user)
+    await user.type(descriptionBox(), 'Nueva')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(await screen.findByText('Discard the change?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'No, keep typing' }))
+    expect(descriptionBox()).toHaveValue('Nueva')
+    expect(writes(fetchMock)).toEqual([])
+  })
+
+  test('a pasted text over the limit is kept whole and the button stays enabled', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE)
+    await openForm(user)
+    await user.click(descriptionBox())
+    await user.paste('a'.repeat(600))
+
+    expect(descriptionBox()).toHaveValue('a'.repeat(600))
+    expect(screen.getByRole('button', { name: 'Save the catalog' })).toBeEnabled()
+  })
+
+  const tooLong = () => json(422, { code: 'catalog.description_too_long' })
+
+  test('a refused description shows under its field, keeps everything typed, and clears on typing there', async () => {
+    const user = userEvent.setup()
+    let refused = true
+    const { fetchMock } = renderPage(VARIETY_ONE, {
+      'PUT /catalog/products/1': () => (refused ? tooLong() : json(200, CATALOG)),
+    })
+    await openForm(user)
+    expect(descriptionBox()).not.toHaveAccessibleDescription()
+    await user.type(screen.getByLabelText('Emoji'), 'x')
+    await user.clear(screen.getByLabelText('% indica'))
+    await user.type(screen.getByLabelText('% indica'), '40')
+    await user.type(screen.getByLabelText('Aroma/flavor'), ' y menta')
+    await user.click(descriptionBox())
+    await user.paste('a'.repeat(501))
+    await save(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The description is too long')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(descriptionBox()).toHaveAccessibleDescription('The description is too long')
+    expect(descriptionBox()).toHaveValue('a'.repeat(501))
+    expect(screen.getByLabelText(/^Emoji/)).toHaveValue('🍪x')
+    expect(screen.getByLabelText(/^% indica/)).toHaveValue('40')
+    expect(screen.getByLabelText(/^Aroma\/flavor/)).toHaveValue('Galletita y vainilla y menta')
+    expect(screen.getByRole('button', { name: 'Save the catalog' })).toBeEnabled()
+
+    await user.type(descriptionBox(), '{Backspace}')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(descriptionBox()).not.toHaveAccessibleDescription()
+
+    refused = false
+    await save(user)
+    expect(await screen.findByText('Catalog saved')).toBeInTheDocument()
+    expect(writes(fetchMock)).toHaveLength(2)
+  })
+
+  test('typing in Description leaves another field\'s refusal where it is', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'PUT /catalog/products/1': () => json(422, { code: 'catalog.aroma_too_long' }) })
+    await openForm(user)
+    await save(user)
+    await screen.findByRole('alert')
+
+    await user.type(descriptionBox(), 'Nueva')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The aroma is too long')
+    expect(descriptionBox()).not.toHaveAccessibleDescription()
+  })
+
+  describe('on the phone', () => {
+    test('each refused save brings the description refusal into view', async () => {
+      stubViewport('phone')
+            const user = userEvent.setup()
+      renderPage(VARIETY_ONE, { 'PUT /catalog/products/1': tooLong })
+      await openForm(user)
+
+      await save(user)
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('alert'))
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' })
+
+      await save(user)
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+      expect(scrollIntoView.mock.contexts[1]).toBe(screen.getByRole('alert'))
+    })
+
+    test.each(['catalog.emoji_invalid', 'catalog.indica_share_invalid', 'catalog.aroma_too_long'])(
+      '%s never scrolls',
+      async (code) => {
+        stubViewport('phone')
+                const user = userEvent.setup()
+        renderPage(VARIETY_ONE, { 'PUT /catalog/products/1': () => json(422, { code }) })
+        await openForm(user)
+        await save(user)
+
+        await screen.findByRole('alert')
+        expect(scrollIntoView).not.toHaveBeenCalled()
+      },
+    )
   })
 
   test('a too-long aroma is refused under its own field and keeps everything typed', async () => {

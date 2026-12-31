@@ -1,7 +1,7 @@
 /**
  * `CatalogAttributesForm`: edits how one variety shows in the catalog (`PUT
- * /catalog/products/{product_id}`: shown or not, emoji, % índica, aroma/sabor), opened over its
- * page. It is the only place these attributes are edited. Like `RenameForm` it knows
+ * /catalog/products/{product_id}`: shown or not, emoji, % índica, aroma/sabor and the Product
+ * description), opened over its page. It is the only place these attributes are edited. Like `RenameForm` it knows
  * nothing of the router: its host supplies the exits and learns whether something was
  * typed. Each refusal shows under its own field (`fieldOfRefusal`) and keeps everything
  * typed. Only the shape of the % índica text is checked here (whole digits, so it can be
@@ -11,6 +11,7 @@
 
 import { type FormEvent, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import type { CatalogVariety } from '../../api/catalog'
 import { ApiError, NetworkError, UNKNOWN_CODE, put } from '../../api/client'
 import { invalidateResource } from '../../api/keys'
@@ -23,6 +24,7 @@ import { GENERIC_REFUSAL_MESSAGE } from '../Variedades'
 import { INDICA_SHARE_INVALID_MESSAGE, fieldOfRefusal, type CatalogField } from './catalogFormErrors'
 import Boton from '../../components/Boton'
 import { SheetActions } from '../../components/Sheet'
+import { useRevealRefusal } from '../../components/useRevealRefusal'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
 import { CATALOG_SAVED } from '../../copy/settings'
@@ -30,7 +32,7 @@ import { CATALOG_SAVED } from '../../copy/settings'
 export const CATALOG_ATTRIBUTES_SAVED: SuccessToast = CATALOG_SAVED
 
 export interface CatalogAttributesFormProps {
-  row: Pick<CatalogVariety, 'product_id' | 'shown' | 'emoji' | 'indica_share' | 'aroma'>
+  row: Pick<CatalogVariety, 'product_id' | 'shown' | 'emoji' | 'indica_share' | 'aroma' | 'description'>
   onDone: (saved: SuccessToast) => void
   onCancel: () => void
   onDirtyChange: (dirty: boolean) => void
@@ -42,6 +44,7 @@ interface Typed {
   emoji: string
   indica: string
   aroma: string
+  description: string
 }
 
 function typedFrom(row: CatalogAttributesFormProps['row']): Typed {
@@ -50,6 +53,7 @@ function typedFrom(row: CatalogAttributesFormProps['row']): Typed {
     emoji: row.emoji ?? '',
     indica: row.indica_share === null ? '' : String(row.indica_share),
     aroma: row.aroma ?? '',
+    description: row.description ?? '',
   }
 }
 
@@ -59,15 +63,23 @@ function nullIfEmpty(text: string): string | null {
 
 export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyChange, onGone }: CatalogAttributesFormProps) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   const saved = typedFrom(row)
   const [typed, setTyped] = useState<Typed>(saved)
   const [fieldError, setFieldError] = useState<{ field: CatalogField; message: string } | null>(null)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [sending, setSending] = useState(false)
+  // Only the description's: it is the last field, where the pinned button can cover its refusal.
+  const descriptionRefusal = fieldError?.field === 'description' ? fieldError : null
+  const refusalRef = useRevealRefusal<HTMLSpanElement>(descriptionRefusal)
 
   const dirty =
-    typed.shown !== saved.shown || typed.emoji !== saved.emoji || typed.indica !== saved.indica || typed.aroma !== saved.aroma
+    typed.shown !== saved.shown ||
+    typed.emoji !== saved.emoji ||
+    typed.indica !== saved.indica ||
+    typed.aroma !== saved.aroma ||
+    typed.description !== saved.description
   useEffect(() => {
     onDirtyChange(dirty)
   }, [dirty, onDirtyChange])
@@ -97,6 +109,8 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
         emoji: nullIfEmpty(typed.emoji)?.trim() ?? null,
         indica_share: indica === '' ? null : Number(indica),
         aroma: nullIfEmpty(typed.aroma),
+        // As typed: the server alone normalizes it, judges its length and reads blank as none.
+        description: typed.description,
       })
       invalidateResource(queryClient, 'catalog')
       onDone(CATALOG_ATTRIBUTES_SAVED)
@@ -173,6 +187,32 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
           />
           {errorUnder('aroma')}
         </label>
+        <div className="campo">
+          <label className="campo__rotulo" htmlFor="catalog-description">
+            {t('products:catalog.description')}
+          </label>
+          <textarea
+            id="catalog-description"
+            className="campo__input"
+            autoComplete="off"
+            aria-describedby={descriptionRefusal !== null ? 'catalog-description-error' : undefined}
+            value={typed.description}
+            onChange={(event) => {
+              setTyped({ ...typed, description: event.target.value })
+              setFieldError((current) => (current?.field === 'description' ? null : current))
+            }}
+          />
+          {descriptionRefusal !== null && (
+            <span
+              ref={refusalRef}
+              id="catalog-description-error"
+              className="campo__error campo__error--above-actions"
+              role="alert"
+            >
+              {descriptionRefusal.message}
+            </span>
+          )}
+        </div>
         <SheetActions>
           {generalError !== null && (
             <span className="campo__error" role="alert">
