@@ -7,15 +7,15 @@
  */
 
 import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { sendPass } from '../../api/onboarding'
 import CatalogMessageForm from '../settings/CatalogMessageForm'
 import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
-import { COMMON_TEXT } from '../../copy/common'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 
 export default function CatalogMessageStep({ onDirtyChange, onProgress }: StepBodyProps) {
+  const { t } = useTranslation()
   const [dirty, setDirty] = useState(false)
   const { run, sending, notice } = useOnboardingWrite(onProgress)
 
@@ -32,7 +32,7 @@ export default function CatalogMessageStep({ onDirtyChange, onProgress }: StepBo
     <>
       <CatalogMessageForm
         actions="inline"
-        submitLabel={COMMON_TEXT.save}
+        submitLabel={t('common:save')}
         onDirtyChange={onDirty}
         onSaved={() => void run(() => sendPass('header_footer', 'done'))}
       />
@@ -42,7 +42,7 @@ export default function CatalogMessageStep({ onDirtyChange, onProgress }: StepBo
           disabled={sending}
           onSubmit={() => void run(() => sendPass('header_footer', 'done'))}
         >
-          {ONBOARDING_TEXT.leaveAsIs}
+          {t('onboarding:leaveAsIs')}
         </StepSubmit>
       )}
       {notice}

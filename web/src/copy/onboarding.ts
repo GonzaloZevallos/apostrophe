@@ -1,9 +1,9 @@
 /**
  * The Onboarding words that are not locale keys yet, and the limits of the area's copy. The step
- * frame, the step table, the product and stock steps and the closing screen read
- * `locales/en/onboarding.json`; `ONBOARDING_TEXT.back` and `DISCARD_DETAIL` stay exported while New
- * sale and Products read them, and `ONBOARDING_TEXT.continue` while the bot, partner and
- * categories steps do.
+ * frame, the step table, the steps and the closing screen read `locales/en/onboarding.json`;
+ * `ONBOARDING_TEXT.back` and `DISCARD_DETAIL` stay exported while New sale and Products read them.
+ * No screen reads `ONBOARDING_TEXT.continue`: `OnboardingStep.test.tsx` still does, and the closing
+ * part removes it.
  */
 
 import { baselineArgs } from './baselineArgs.ts'
@@ -35,8 +35,5 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({})
 /** Every text a person reads in this area that is not a named message above, by key. */
 export const ONBOARDING_TEXT = {
   continue: 'Continue',
-  leaveAsIs: 'Leave as is',
   back: 'Back',
-  publishItFromVarieties: 'Whenever you like, publish it from Products → Publish catalog',
-  createTheLink: 'Create the link',
 } as const

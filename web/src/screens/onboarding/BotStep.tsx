@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { NetworkError } from '../../api/client'
 import { keys } from '../../api/keys'
 import { readPinnedCatalog } from '../../api/pinnedCatalog'
@@ -19,12 +20,9 @@ import { IntegrationsForm } from '../settings/IntegrationsGroup'
 import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
-import { CHECKLIST_DONE } from '../../copy/inicio'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
-
-export const PUBLISH_LINE = ONBOARDING_TEXT.publishItFromVarieties
 
 export default function BotStep({ progress, onDirtyChange, onProgress }: StepBodyProps) {
+  const { t } = useTranslation()
   const query = useQuery({
     queryKey: keys.pinnedCatalog(),
     queryFn: readPinnedCatalog,
@@ -40,7 +38,7 @@ export default function BotStep({ progress, onDirtyChange, onProgress }: StepBod
   }
   return (
     <>
-      {(done || tested) && <span className="onboarding__insignia">{CHECKLIST_DONE}</span>}
+      {(done || tested) && <span className="onboarding__insignia">{t('common:done')}</span>}
       <IntegrationsForm
         initial={query.data}
         showCatalogLink={false}
@@ -51,10 +49,10 @@ export default function BotStep({ progress, onDirtyChange, onProgress }: StepBod
           void send()
         }}
       />
-      {(done || tested) && <p className="pie">{PUBLISH_LINE}</p>}
+      {(done || tested) && <p className="pie">{t('onboarding:publishItFromVarieties')}</p>}
       {(done || tested) && (
         <StepSubmit disabled={sending} onSubmit={() => void send()}>
-          {ONBOARDING_TEXT.continue}
+          {t('onboarding:continue')}
         </StepSubmit>
       )}
       {notice}

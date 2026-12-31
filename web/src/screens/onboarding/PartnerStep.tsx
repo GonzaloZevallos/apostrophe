@@ -6,28 +6,28 @@
  */
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { sendPass } from '../../api/onboarding'
 import InvitePartner from '../settings/InvitePartner'
 import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
-import { CHECKLIST_DONE } from '../../copy/inicio'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 
-const CREATE_LINK = { label: { kind: 'text', text: ONBOARDING_TEXT.createTheLink }, variant: 'primary' } as const
+const CREATE_LINK = { label: { kind: 'key', key: 'onboarding:createTheLink' }, variant: 'primary' } as const
 
 export default function PartnerStep({ progress, onProgress }: StepBodyProps) {
+  const { t } = useTranslation()
   const [created, setCreated] = useState(false)
   const { run, sending, notice } = useOnboardingWrite(onProgress)
   const done = progress.steps.find((item) => item.step === 'partner')?.state === 'done'
 
   return (
     <>
-      {done && <span className="onboarding__insignia">{CHECKLIST_DONE}</span>}
+      {done && <span className="onboarding__insignia">{t('common:done')}</span>}
       <InvitePartner onLinkCreated={() => setCreated(true)} action={CREATE_LINK} />
       {(created || done) && (
         <StepSubmit disabled={sending} onSubmit={() => void run(() => sendPass('partner', 'done'))}>
-          {ONBOARDING_TEXT.continue}
+          {t('onboarding:continue')}
         </StepSubmit>
       )}
       {notice}

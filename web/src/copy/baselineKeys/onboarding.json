@@ -41,5 +41,8 @@
   "onboarding.ts:ONBOARDING_TEXT.varietyMany": { "key": "onboarding:varieties_other", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryOne": { "key": "onboarding:entries_one", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryMany": { "key": "onboarding:entries_other", "fill": {"count": ""}, "trim": true },
+  "onboarding.ts:ONBOARDING_TEXT.leaveAsIs": { "key": "onboarding:leaveAsIs" },
+  "onboarding.ts:ONBOARDING_TEXT.publishItFromVarieties": { "key": "onboarding:publishItFromVarieties" },
+  "onboarding.ts:ONBOARDING_TEXT.createTheLink": { "key": "onboarding:createTheLink" },
   "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
 }
