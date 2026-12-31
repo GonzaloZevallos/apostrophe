@@ -17,7 +17,7 @@ El teléfono es el caso principal. La computadora tiene la misma capacidad, sin 
 
 ## Estado
 
-Existe el componente, `FloatingResult` (`web/src/components/FloatingResult.tsx`), con su lógica de ubicación. **Todavía ninguna pantalla lo monta**, así que nada de lo que ve o hace una persona cambió, y los avisos y toasts de siempre siguen igual. Un archivo propio en `web/scripts/docs/front-exclude/` lo registra como no montado, y la parte de GH-2320 que lo monte borra ese archivo (D-62e6dc23).
+Existe el componente, `FloatingResult` (`web/src/components/FloatingResult.tsx`), con su lógica de ubicación. **Todavía ninguna pantalla lo monta**, así que nada de lo que ve o hace una persona cambió, y los avisos y toasts de siempre siguen igual. Cuatro archivos en `web/scripts/docs/front-exclude/` registran como no montados el componente, su hook, el planificador y el lector (`components-FloatingResult-tsx.json`, `shell-useFloatingPlacement-ts.json`, `shell-floatingPlan-ts.json` y `shell-floatingTarget-ts.json`), y la parte de GH-2320 que lo monte borra los cuatro (D-62e6dc23).
 
 ## Un resultado por vez
 
@@ -64,6 +64,8 @@ Los botones protegidos son Publish, Publish catalog, Send me a test, Copy y Shar
 
 El componente no las cumple por sí solo: las cumple y las prueba la parte que lo monta.
 
+- La pantalla le da a cada resultado un `id` propio de cada toque: es lo único que distingue un resultado de otro.
+- La pantalla pasa `screenOffline` mientras se ve su propio aviso de falla de red.
 - Un éxito se va a los 3 segundos.
 - Un resultado de atención, sin conexión o de nada para ofrecer queda hasta el próximo toque o hasta salir de la pantalla.
 - Solo los resultados de un toque usan este aviso. Las líneas permanentes siguen en el flujo de la página.

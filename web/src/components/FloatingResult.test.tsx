@@ -5,7 +5,7 @@
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { StrictMode } from 'react'
+import { StrictMode, useSyncExternalStore } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import ScrollSync from '../shell/ScrollSync'
@@ -79,33 +79,41 @@ async function settle() {
   await elapse()
 }
 
+/** What the screen passes, changed under a router that stays on the same history entry. */
+function screenProps(result: FloatingResultValue | null) {
+  let props = { result, screenOffline: false }
+  const listeners = new Set<() => void>()
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => void listeners.delete(listener)
+  }
+  return {
+    Screen: () => <FloatingResult {...useSyncExternalStore(subscribe, () => props)} />,
+    set(next: typeof props) {
+      props = next
+      listeners.forEach((listener) => listener())
+    },
+  }
+}
+
 function mount(initial: FloatingResultValue | null) {
-  let props = { result: initial, screenOffline: false }
-  let rerender: () => void = () => undefined
-  const element = () => (
-    <StrictMode>
-      <RouterProvider
-        router={createMemoryRouter([
-          {
-            path: '*',
-            element: (
-              <>
-                <ScrollSync scroller={fake.scroller} />
-                <FloatingResult {...props} />
-              </>
-            ),
-          },
-        ])}
-      />
-    </StrictMode>
+  const { Screen, set } = screenProps(initial)
+  const element = (
+    <>
+      <ScrollSync scroller={fake.scroller} />
+      <Screen />
+    </>
   )
-  const view = render(element())
-  rerender = () => view.rerender(element())
+  const router = createMemoryRouter([{ path: '*', element }])
+  const view = render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  )
   return {
     unmount: view.unmount,
     async show(result: FloatingResultValue | null, screenOffline = false) {
-      props = { result, screenOffline }
-      await act(async () => rerender())
+      await act(async () => set({ result, screenOffline }))
     },
   }
 }

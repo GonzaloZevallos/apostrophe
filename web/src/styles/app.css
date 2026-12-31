@@ -788,6 +788,18 @@ textarea.campo__input {
   pointer-events: none;
 }
 
+/* The result of a tap (`FloatingResult`): its edge, distance and greatest height are written by its
+ * hook. A long text wraps in full; only one too tall for the space scrolls, and takes taps to do so. */
+.resultado-flotante {
+  overflow-wrap: anywhere;
+}
+
+.resultado-flotante[data-capped] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
 /* The offline notice in the page's flow (`offlineBannerSlot.tsx`): on a computer the first child
  * of the Shell's content column, column-wide; `.disposicion` already applies the insets there. */
 .aviso-sin-conexion {
