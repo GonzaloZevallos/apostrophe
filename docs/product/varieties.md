@@ -478,11 +478,12 @@ La parte 1 de GH-846 agrega el modelo puro de una fila de la vista Catalog del c
       - con la Unit desconocida, o con un mínimo que no se puede leer, "Bulk price: $X": nunca muestra el mínimo ni "g" (decisión de diseño B del dueño en GH-1582);
       - la Unit es la del Product (`variety.unit` de `GET /api/products/{id}`), en la página activa, en la archivada y en el historial completo de precios, que nunca lee Stock; nada supone `gram`;
   - **In the catalog**: los Catalog attributes del Product, de solo lectura (mostrado u oculto, emoji, % indica, aroma/sabor y, solo cuando hay una guardada, la Product description), con un link "Edit", y nada más (sin "See all"). Es el único lugar donde se editan (`catalog.md`):
-    - "Edit" abre un solo formulario con "Show in the catalog", Emoji, % indica y Aroma/flavor, que termina en "Save the catalog";
-    - cada rechazo (por ejemplo un Aroma de más de 200 caracteres) se muestra bajo su propio campo y conserva todo lo tipeado;
+    - "Edit" abre un solo formulario con "Show in the catalog", Emoji, % indica, Aroma/flavor y, último, Description, un campo de varias líneas, que termina en "Save the catalog";
+    - cada rechazo (por ejemplo un Aroma de más de 200 caracteres, o una Product description de más de 500, con "The description is too long") se muestra bajo su propio campo y conserva todo lo tipeado; el de la Product description queda además a la vista en el celular, arriba del botón fijo (`product-description.md`);
+    - en una computadora, donde el formulario se dibuja cerca del principio de la página, al abrirlo se trae a la vista, y al cerrarlo o guardar la página vuelve a donde estaba;
     - salir con algo tipeado y sin guardar pregunta antes de descartar;
     - un guardado muestra el toast "Catalog saved";
-    - la **Product description** es la última fila, con la etiqueta "Description" arriba del texto y a todo el ancho de la sección: el texto entero tal como está guardado, con sus saltos de línea, sin "see more", con los links y los `**` como texto plano. Sin una guardada no hay fila, etiqueta ni "—". Se muestra también en un Product oculto, agotado o sin precio, y todavía no se puede cargar ni editar (`product-description.md`);
+    - la **Product description** es la última fila, con la etiqueta "Description" arriba del texto y a todo el ancho de la sección: el texto entero tal como está guardado, con sus saltos de línea, sin "see more", con los links y los `**` como texto plano. Sin una guardada no hay fila, etiqueta ni "—". Se muestra también en un Product oculto, agotado o sin precio, y se escribe, se cambia y se borra con "Edit" (`product-description.md`);
   - **Stock and entries**: los últimos 3 movimientos del Product (sus Stock entries y los
     Stock withdrawals que lo tocan, primero la fecha más nueva, después lo registrado más recientemente) y
     "See all", que abre `/varieties/{low}/entries`: la misma lista que "All

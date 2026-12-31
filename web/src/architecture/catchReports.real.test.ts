@@ -51,10 +51,6 @@ const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
 }
 
 const PENDING_GETTING_IN_AND_ONBOARDING = {
-  '/src/screens/Entrar.tsx': 1,
-  '/src/screens/Invitacion.tsx': 2,
-  '/src/screens/Reset.tsx': 2,
-  '/src/screens/CambiarContrasena.tsx': 1,
   '/src/screens/onboarding/useOnboardingWrite.tsx': 1,
   '/src/screens/onboarding/useVarietyWithPrice.ts': 3,
   '/src/screens/onboarding/OnboardingRoutes.tsx': 1,

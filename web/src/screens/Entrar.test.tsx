@@ -10,9 +10,10 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { SheetRouterProvider } from '../components/useSheetStack'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadBundle } from '../../scripts/i18n/loadBundle'
 import { resolveKey } from '../i18n/resolve'
+import { queryClient as appQueryClient } from '../queryClient'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import Entrar from './Entrar'
 
@@ -297,4 +298,39 @@ test('a sheet entry that was not opened here (reload, shared address) draws no s
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByLabelText(EMAIL)).toHaveFocus()
   expect(screen.getByRole('button', { name: FORGOT })).not.toHaveFocus()
+})
+
+describe('an error the sign-in screen catches', () => {
+  // No frames, so the report would not be ignored as foreign: the absent `me` is the only reason
+  // nothing is sent (see `errorReports/report.test.ts`).
+  let stackTraceLimit: number
+  beforeAll(() => {
+    stackTraceLimit = Error.stackTraceLimit
+    Error.stackTraceLimit = 0
+  })
+  afterAll(() => {
+    Error.stackTraceLimit = stackTraceLimit
+  })
+
+  // No Session: the sender knows there is one by `me` in the app's own cache.
+  beforeEach(() => {
+    appQueryClient.clear()
+  })
+  afterEach(() => {
+    appQueryClient.clear()
+  })
+
+  test('without a Session, an unexpected failure shows the generic message and sends no report', async () => {
+    vi.mocked(fetch).mockImplementation((url) => {
+      if (url === '/error-reports') return Promise.resolve(new Response(null, { status: 204 }))
+      // Resolving nothing makes `api/client.ts` throw a real `TypeError`.
+      return Promise.resolve(undefined as unknown as Response)
+    })
+    renderEntrar(new QueryClient())
+    await fillIn()
+    await userEvent.click(screen.getByRole('button', { name: SIGN_IN }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(word('common:genericError'))
+    expect(fetch).not.toHaveBeenCalledWith('/error-reports', expect.anything())
+  })
 })

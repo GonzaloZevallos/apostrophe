@@ -27,6 +27,7 @@ import { ApiError, NetworkError, UNKNOWN_CODE } from '../api/client'
 import { kindOf, resolveOverride, type RefusalCode } from '../api/refusals'
 import Boton from '../components/Boton'
 import SinConexion from '../components/SinConexion'
+import { reportUnexpected } from '../errorReports/report'
 import { changePassword } from '../session'
 
 type CurrentError = 'auth:currentPasswordWrong'
@@ -67,6 +68,7 @@ export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasen
       await changePassword(currentPassword, newPassword)
       onSaved()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && caught.code === CURRENT_PASSWORD_WRONG_CODE) {

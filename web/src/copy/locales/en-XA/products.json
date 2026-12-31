@@ -19,7 +19,8 @@
     }
   },
   "catalog": {
-    "description": "⟦Ðèšçřìṗťìöň·~·~⟧"
+    "description": "⟦Ðèšçřìṗťìöň·~·~⟧",
+    "descriptionTooLong": "⟦Ťĥè đèšçřìṗťìöň ìš ťöö łöňĝ·~·~·~·~·~⟧"
   },
   "photo": {
     "title": "⟦Ṗĥöťö·~⟧",
