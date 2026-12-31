@@ -234,7 +234,7 @@ _Avoid_: post, broadcast
 _In the app_: Pinned message
 
 **Test send**:
-El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. _In the app_: Test it.
+El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. La API además manda el Catalog de hoy al chat propio guardado con los Bot settings guardados (`POST /pinned-catalog/test/saved`): no escribe nada, no cuenta para ese requisito y todavía ninguna pantalla lo ofrece. _In the app_: Test it.
 _Avoid_: preview, draft
 _In the app_: Test it
 
@@ -814,5 +814,5 @@ Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, 
 _Avoid_: Aroma, Note, detail, "description" a secas
 
 **Sliding row**:
-La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect", y su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
 _Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable

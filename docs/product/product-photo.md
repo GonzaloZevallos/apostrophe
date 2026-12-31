@@ -33,6 +33,7 @@ Criterios de éxito:
 7. **Las reglas se cumplen siempre.** Un Business nunca tiene más de 65 fotos, la foto de un **Archived product** no se puede cambiar y un cambio rechazado deja todo como estaba.
 8. **Cualquier imagen sirve tal como está.** Se acepta toda imagen fija que el navegador del dispositivo pueda abrir, sin achicarla antes ni ver un límite de tamaño. La foto sale entera, derecha y dentro de los límites, y un archivo que no sirve termina siempre en un mensaje simple, nunca en un error sin atrapar ni en una espera sin fin.
 9. **Lo que se guarda vuelve.** Una foto válida y su miniatura, agregadas o reemplazadas, se pueden leer apenas se guardan, en su versión nueva.
+10. **La app sabe cuál es la foto actual.** Toda respuesta de la API sobre un Product dice si tiene foto y qué versión es la actual, y nunca dice que no hay foto porque falló la lectura. Saberlo no hace más lenta la lista de Products a medida que crece.
 
 Los tiempos se juzgan en un celular real, no con tests automáticos.
 
@@ -41,6 +42,7 @@ Los tiempos se juzgan en un celular real, no con tests automáticos.
 - Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`). Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
 - Por HTTP ya se puede guardar o reemplazar la foto con su miniatura, servirlas y quitarlas ([Las rutas](#las-rutas)). Ninguna pantalla llama todavía a esas rutas, así que con el uso normal de la app la tabla `product_photo` sigue vacía.
 - La ruta que guarda no prepara la imagen: solo acepta un JPEG y una miniatura cuadrada que ya estén dentro de los límites. Que sirva cualquier imagen del dispositivo (criterio 8) depende de las pantallas que faltan.
+- Las respuestas de la API sobre un Product ya llevan `photo_version`, la versión de su foto actual ([La versión en las respuestas de la API](#la-versión-en-las-respuestas-de-la-api)). Como ninguna pantalla guarda fotos todavía, con el uso normal de la app vale `null`, y todavía ninguna pantalla lo lee.
 - Eliminar un Product ya se lleva su foto, si tiene una.
 - En el front, la pieza que achica en el dispositivo la imagen elegida (`web/src/photo/reducePhoto.ts`) ya existe, pero ninguna pantalla la usa todavía.
 - La tabla admite como máximo una foto por Product dentro de su Business, con su miniatura. El Business export y la Business removal ya la incluyen, y funcionan igual cuando está vacía ([Almacenamiento y copias](#almacenamiento-y-copias)).
@@ -147,6 +149,21 @@ Los rechazos al quitar, todos 404 y en este orden:
 - La lectura se corta en el tramo que pasa el límite, y no se pide nada más del cuerpo.
 - Un pedido sin Session que pasa el límite puede recibir el 413. Sin Session nunca se guarda nada.
 
+### La versión en las respuestas de la API
+
+Toda respuesta de la API que describe un Product lleva `photo_version`, que siempre está presente: la versión de su foto actual, o `null` solo cuando no tiene foto. Sirve para que una pantalla nunca muestre como actual una foto reemplazada o quitada.
+
+| Respuesta | `photo_version` |
+|---|---|
+| Lista, lista de archivados y un solo Product | La versión actual de cada uno, o `null` |
+| Crear | `null`, porque un Product nuevo no tiene foto |
+| Editar, archivar y restaurar | La versión actual, que la acción no cambia, o `null` |
+
+- Reemplazar la foto cambia la versión, aunque la imagen sea idéntica. Quitarla la deja en `null`.
+- El Business sale de la **Session**. Ninguna respuesta lleva la versión de una foto de otro Business ni deja saber que existe.
+- Si la lectura de la versión falla, falla la respuesta entera y queda el **Error record** de siempre. Nunca se convierte en `null`, porque eso diría que la foto ya no está.
+- La lista suma una sola consulta, sin importar cuántos Products tenga, y ninguna si está vacía. Ninguna de estas respuestas lee los bytes de la foto ni de la miniatura.
+
 ## En la página de un Product
 
 La sección "Photo" va debajo del bloque de estado y de las acciones, después de Today's prices y antes de Prices (decisión del dueño del 2026-12-28 sobre dejarla debajo del estado y las acciones). No se agrega nada arriba: la cabecera, el bloque de estado y las acciones se siguen viendo en el celular sin desplazarse.
@@ -244,7 +261,7 @@ No se registra ningún dato de uso.
 - **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
 - **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
 - **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
-- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, guardadas, reemplazadas o quitadas desde otro Business: 0; fotos guardadas sin Session: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección y, al guardar, si la imagen mandada es válida.
+- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, guardadas, reemplazadas o quitadas desde otro Business: 0; fotos guardadas sin Session: 0; respuestas de la API con la versión de una foto de otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección y, al guardar, si la imagen mandada es válida.
 - **Fotos servidas enteras (criterio 5)**: tests en las rutas: 100 % de los bytes de la foto y de la miniatura iguales a los guardados, también los de un Archived product.
 - **Fotos anteriores (criterio 6)**: tests en los dos drivers: 0 fotos reemplazadas, quitadas o de un Product eliminado que se puedan leer. En las rutas, el primer pedido a la dirección anterior de cualquiera de las dos imágenes ya responde 404, también justo después de reemplazarla por HTTP.
 - **Borrado de verdad (criterio 6)**: tests de que `secure_delete` está activado en los motores `pysqlite`, en archivo y en memoria, y de que en un archivo `pysqlite` quedan 0 marcas de la foto anterior y de su miniatura después de reemplazar o quitar, y 0 de la foto después de eliminar el Product.
@@ -256,4 +273,6 @@ No se registra ningún dato de uso.
 - **Cualquier imagen sirve (criterio 8)**: tests con imágenes grandes, chicas, muy altas, rotadas, transparentes y pesadas: 0 resultados fuera de un límite, medidos en bytes, y 0 errores sin atrapar o búsquedas sin fin con un archivo que no sirve.
 - **Aspecto de la foto achicada (criterio 8)**: a ojo, con imágenes reales y en un celular real, cuando exista el formulario: derecha, con fondo blanco donde era transparente y limpia al verla en un chat.
 - **Guardar y volver a leer (criterio 9)**: tests en la ruta: el 100 % de las fotos y miniaturas válidas se leen en la versión que devolvió el guardado, y una imagen idéntica recibe una versión nueva.
+- **Versión actual (criterio 10)**: tests de las siete respuestas de la API sobre un Product: 100 % con la versión actual, y 0 `null` en un Product con foto o por una lectura que falló.
+- **Costo de la versión (criterio 10)**: tests que cuentan consultas: exactamente una sobre `product_photo` por lista con Products, el mismo total con uno que con tres, ninguna al crear, y 0 lecturas de los bytes de una foto o de su miniatura.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.

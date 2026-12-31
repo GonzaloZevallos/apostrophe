@@ -54,6 +54,7 @@ async function expectAtTop(page: Page): Promise<void> {
 /** A click that does not scroll the page to the control first (a real click would). */
 function tap(control: Locator): Promise<void> {
   return control.evaluate((element) => {
+    // A DOM click on purpose: it scrolls nothing, so a phone's "Collect" behind its row's slide is not brought into view.
     if (element instanceof HTMLElement) element.click()
   })
 }

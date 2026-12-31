@@ -15,6 +15,7 @@ import type { Locator, Page, Route } from '@playwright/test'
 import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { SALE_NEW } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import {
   collectDialog,
   expectNewSaleOpen,
@@ -99,16 +100,6 @@ async function scrollToTop(button: Locator): Promise<void> {
   await button.evaluate((element) => {
     for (let node = element.parentElement; node !== null; node = node.parentElement) node.scrollTop = 0
   })
-}
-
-/**
- * A field that takes the focus is scrolled to the centre once the visual viewport settles
- * (`shell/keepFocusVisible.ts`): when the keyboard resizes it, or after a moment without a resize.
- * That scroll is the seller's, not the total's, so a resize is told here and it happens before the
- * measurement rather than at some point during it.
- */
-async function settleFocusScroll(page: Page): Promise<void> {
-  await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
 }
 
 async function measure(page: Page, computer: boolean) {

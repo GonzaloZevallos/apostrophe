@@ -17,7 +17,7 @@ afterEach(() => {
 
 const PRICE = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const LONG_NAME = 'Rosa trepadora de flor grande color salmón con perfume intenso'.slice(0, 60)
-const product = (name: string, unit: Variety['unit']): Variety => ({ id: 1, name, archived: false, unit, current_price: PRICE })
+const product = (name: string, unit: Variety['unit']): Variety => ({ id: 1, name, archived: false, unit, current_price: PRICE, photo_version: null })
 
 test('after a blur on 2,5 the line detail shows the same sentence once, and the row keeps its own', async () => {
   const h = mountHost({ productsOn: () => [product('Rosa', 'unit')] })
