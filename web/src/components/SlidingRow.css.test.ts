@@ -37,6 +37,10 @@ const ARIA_DISABLED = `${ACTION}[aria-disabled='true']`
 const CONTENT_FOCUS = `${ROW} ${CONTENT} :focus-visible`
 const ACTION_FOCUS = `${ACTION}:focus-visible`
 const ARIA_DISABLED_FOCUS = `${ARIA_DISABLED}:focus-visible`
+/** The content's own link or button while the row is slid. */
+const SLID = `${ROW}[data-list-row][data-slid] ${CONTENT} >`
+const SLID_LINK = `${SLID} a`
+const SLID_BUTTON = `${SLID} button`
 
 type Expected = readonly [condition: string, selector: string, declaration: string]
 
@@ -117,6 +121,12 @@ const TABLE: readonly Expected[] = [
   ['', ACTION_FOCUS, 'outline: 2px solid var(--boton-texto)'],
   ['', ACTION_FOCUS, 'outline-offset: -4px'],
   ['', ARIA_DISABLED_FOCUS, 'outline-color: var(--acento)'],
+  ['', SLID_LINK, 'background-color: transparent'],
+  ['', SLID_LINK, 'box-shadow: none'],
+  ['', SLID_LINK, 'transform: none'],
+  ['', SLID_BUTTON, 'background-color: transparent'],
+  ['', SLID_BUTTON, 'box-shadow: none'],
+  ['', SLID_BUTTON, 'transform: none'],
 ]
 
 /** The selectors the stylesheet may use for anything but the row itself. */
@@ -238,15 +248,16 @@ function problems(source: string): string[] {
     }
   }
 
-  // Closed list: the row itself is judged by the resting-point ban above; an action may declare only
-  // what TABLE lists, so no other size, weight, colour or way of cutting the word gets in.
+  // Closed list: the row itself is judged by the resting-point ban above; an action and the slid
+  // content may declare only what TABLE lists, so no other size, weight, colour, outline or way of
+  // cutting the word gets in.
   for (const { condition, selector, declarations } of rules) {
     if (stylesTheRow(selector)) continue
     if (!LISTED.has(selector)) {
       found.push(`${where(condition, selector)}: is not a listed selector`)
       continue
     }
-    if (!selector.startsWith(ACTION)) continue
+    if (!selector.startsWith(ACTION) && !selector.startsWith(SLID)) continue
     for (const declaration of declarations) {
       const listed = TABLE.some(([at, on, what]) => at === condition && on === selector && what === says(declaration))
       if (!listed) found.push(`${where(condition, selector)}: may not declare ${says(declaration)}`)
@@ -403,6 +414,16 @@ describe('SlidingRow CSS', () => {
       'another fill on the action',
       () => withRule(`${ACTION} { background-color: var(--superficie) }`),
       `${ACTION}: may not declare background-color: var(--superficie)`,
+    ],
+    [
+      'an outline on the slid link',
+      () => withRule(`${SLID_LINK} { outline: none }`),
+      `${SLID_LINK}: may not declare outline: none`,
+    ],
+    [
+      'an outline on the slid button',
+      () => withRule(`${SLID_BUTTON} { outline: none }`),
+      `${SLID_BUTTON}: may not declare outline: none`,
     ],
     [
       'a listed declaration inside a media query',

@@ -52,6 +52,16 @@
   scroll-snap-align: end;
 }
 
+/* A slid row (`data-slid`, set by SlidingRow.tsx) paints no fill on its content, pressed or focused:
+ * in motion it would touch the text and stop short of the action. (0,4,1) beats the pressed group
+ * and the phone's focused row in app.css. */
+.sliding-row[data-list-row][data-slid] .sliding-row__content > a,
+.sliding-row[data-list-row][data-slid] .sliding-row__content > button {
+  background-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
 /* The revealed action (owner's Design 1: A). Every action selector starts with the row and its
  * actions group, so it beats .boton and .boton-icono whatever the import order. 80px, 20px, 13px,
  * weight 600 and the 3px ring have no token and are literal on purpose. */
