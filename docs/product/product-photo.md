@@ -183,9 +183,10 @@ Por ahora la sección solo muestra la foto (GH-2329, parte 1), igual en la pági
 | Sin foto (`photo_version` en `null`) | No hay sección, ni un lugar reservado para ella |
 | La foto está cargando | El título "Photo" y el área, sin ningún texto de carga |
 | La foto cargó | La foto entera, sin recortes, centrada sobre un fondo liso |
-| La foto no cargó | "The photo did not load." en el área; el resto de la página no cambia |
+| La foto no cargó | El **Attention icon** y "The photo did not load." en el área, en lugar de la imagen; el resto de la página no cambia |
 
-- **El área** ocupa todo el ancho de la tarjeta y mide 240 px de alto (decisión del dueño), igual mientras carga, cargada y fallida, así que lo que está debajo no salta. En la computadora es la misma, sin pulido dedicado (**Phone first**).
+- **El área** ocupa todo el ancho de la tarjeta, dentro de su margen interno, y mide 240 px de alto (decisión del dueño), igual mientras carga, cargada y fallida, así que lo que está debajo no salta. En la computadora es la misma, sin pulido dedicado (**Phone first**).
+- **La foto** se ajusta al área conservando sus proporciones, hasta tocar dos de sus bordes; una más chica que el área se ve agrandada.
 - **Los precios y el Stock** nunca esperan a la foto, y la foto nunca los tapa ni los reemplaza. Se ven siempre en la página, pero no quedan fijos al desplazarse.
 - **El nombre accesible** de la imagen es "Photo of {product}".
 - **Una falla es de una sola versión de la foto de un solo Product**: no pasa a una versión nueva ni a otro Product. Hasta que exista "Try again", la foto se vuelve a pedir recargando la página.
@@ -286,7 +287,7 @@ No se registra ningún dato de uso.
 - **Texto correcto (criterio 2)**: tests que comparan el texto compartido con el bloque actual del Catalog, también con un cambio de precio o de Stock después de abrir la página: 100 % igual, con 0 precios viejos y 0 VIP prices.
 - **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
 - **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0. En la ruta que guarda, un test manda un JPEG con metadatos, ubicación incluida, y las dos imágenes vuelven sin ellos.
-- **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto. En la página de un Product, los tests cubren la foto cargada y fallida en uno activo y en uno archivado, la foto lenta y el Product sin foto.
+- **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto. En la página de un Product, los tests cubren la foto cargada, lenta y fallida, y el Product sin foto, en uno activo y en uno archivado.
 - **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
 - **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
 - **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, guardadas, reemplazadas o quitadas desde otro Business: 0; fotos guardadas sin Session: 0; respuestas de la API con la versión de una foto de otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección y, al guardar, si la imagen mandada es válida.
@@ -303,5 +304,5 @@ No se registra ningún dato de uso.
 - **Guardar y volver a leer (criterio 9)**: tests en la ruta: el 100 % de las fotos y miniaturas válidas se leen en la versión que devolvió el guardado, y una imagen idéntica recibe una versión nueva.
 - **Versión actual (criterio 10)**: tests de las siete respuestas de la API sobre un Product: 100 % con la versión actual, y 0 `null` en un Product con foto o por una lectura que falló.
 - **Costo de la versión (criterio 10)**: tests que cuentan consultas: exactamente una sobre `product_photo` por lista con Products, el mismo total con uno que con tres, ninguna al crear, y 0 lecturas de los bytes de una foto o de su miniatura.
-- **La foto en su página (criterio 11)**: tests de la página de un Product con una foto que ponen los propios tests: la sección está entre Today's prices y Prices en el 100 % de los casos con foto, activos y archivados, y en 0 sin foto; 0 fallas que pasan de un Product a otro. El tamaño del área, la foto sin recortes y que nada se superponga a 320 px o con el texto al 130 % se miran en la página dibujada.
+- **La foto en su página (criterio 11)**: tests de la página de un Product con una foto que ponen los propios tests (`VarietyPage.photo.test.tsx`): la sección está entre Today's prices y Prices en el 100 % de los casos con foto, activos y archivados, y en 0 sin foto; 0 fallas que pasan de un Product a otro o a una versión nueva. En un navegador real (`web/e2e/productPage.spec.ts`), con una foto muy ancha, una muy alta y una que falla: el área mide 240 px de alto y el ancho del contenido de la tarjeta antes y después de la respuesta, Prices no se mueve, y a 320 px, también con el texto al 130 %, la página no se desplaza de costado y el aviso de falla queda dentro del área. El aspecto de la foto se mira a ojo en la página dibujada.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.
