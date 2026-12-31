@@ -181,6 +181,15 @@ test('the Catalog message fits a narrow computer pane and marks a keyboard-focus
     .getByRole('main')
     .filter({ has: page.getByRole('button', { name: 'Save the message' }) })
   expect.soft(await pane.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+  // The card clips what overflows it, which the pane's width cannot show: each control is whole.
+  for (const control of [
+    page.getByRole('radiogroup', { name: 'Catalog language' }),
+    page.getByRole('textbox', { name: 'Header' }),
+    page.getByRole('textbox', { name: 'Footer' }),
+    page.getByRole('button', { name: 'Save the message' }),
+  ]) {
+    await expect.soft(control).toBeInViewport({ ratio: 0.99 })
+  }
 
   await expect(async () => {
     await page.keyboard.press('Tab')
