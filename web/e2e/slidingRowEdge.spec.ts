@@ -107,7 +107,6 @@ async function stageStretch(row: Locator): Promise<void> {
   await row.evaluate((element, stretch) => {
     element.style.scrollSnapType = 'none'
     const spacer = document.createElement('div')
-    spacer.dataset.stretch = ''
     spacer.style.flex = 'none'
     spacer.style.width = `${String(stretch)}px`
     element.append(spacer)
@@ -115,11 +114,11 @@ async function stageStretch(row: Locator): Promise<void> {
   }, STRETCH_PX)
 }
 
-/** Scrolls the row back, removes what `stageStretch` added and gives it its snapping again. */
+/** Scrolls the row back, removes the child `stageStretch` appended and gives it its snapping again. */
 async function unstageStretch(row: Locator): Promise<void> {
   await row.evaluate((element, stretch) => {
     element.scrollBy({ left: -stretch, behavior: 'instant' })
-    element.querySelector('[data-stretch]')?.remove()
+    element.lastElementChild?.remove()
     element.style.scrollSnapType = ''
   }, STRETCH_PX)
 }
