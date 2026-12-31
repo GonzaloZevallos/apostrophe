@@ -13,8 +13,9 @@
  * before it becomes `keys.paymentPreview`'s key, so a seller still typing a
  * figure does not fire one request per keystroke. The key is a form-only one
  * (`keys.ts`) frozen with `gcTime: 0` so an old preview never lingers in the
- * cache once the form closes. The last answer tanstack query holds for the
- * *current* key is always the one shown.
+ * cache once the form closes. The answer shown is the last one tanstack query holds for the
+ * *current* key, unless a refetch of that key was refused as above the Balance: then it is
+ * hidden, and the amount field says why.
  *
  * `payment.*` codes are matched by a local, literal string union here, not
  * through `refusals.ts`'s contract-backed `RefusalCode`.
