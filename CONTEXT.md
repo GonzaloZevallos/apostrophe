@@ -234,7 +234,7 @@ _Avoid_: post, broadcast
 _In the app_: Pinned message
 
 **Test send**:
-El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. _In the app_: Test it.
+El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. La API además manda el Catalog de hoy al chat propio guardado con los Bot settings guardados (`POST /pinned-catalog/test/saved`): no escribe nada, no cuenta para ese requisito y todavía ninguna pantalla lo ofrece. _In the app_: Test it.
 _Avoid_: preview, draft
 _In the app_: Test it
 
@@ -810,9 +810,13 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras; cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta, y la Spanish layout no la muestra. La guarda, la cambia y la borra `PUT /catalog/products/{product_id}` (sin el campo se conserva, `null` o en blanco se borra, y una más larga se rechaza con `catalog.description_too_long` sin guardar nada), y todavía ninguna pantalla la ofrece; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
-_Avoid_: Aroma, Note, detail, "description" a secas
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras en la documentación y en el código. Cuando hay una guardada, se lee entera y tal como está guardada en la última fila de "In the catalog" de la página de su Product, activo o archivado, y cierra su bloque en el Catalog, sin etiqueta; la Spanish layout no la muestra. La guarda, la cambia y la borra `PUT /catalog/products/{product_id}` (sin el campo se conserva, `null` o en blanco se borra, y una más larga se rechaza con `catalog.description_too_long` sin guardar nada), y todavía ninguna pantalla la ofrece; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: Description.
+_Avoid_: Aroma, Note, detail, "description" a secas (en la documentación y el código)
 
 **Sliding row**:
-La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect", y su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
 _Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable
+
+**Floating result**:
+El aviso que muestra el resultado de un toque (éxito, atención o sin conexión) por encima de la página, uno solo por vez, sin ocupar lugar, sin dejar tapado un botón protegido y sin moverse ni mover la página bajo la mano de quien vende. Nunca lleva una línea permanente, y todavía ninguna pantalla lo monta; en el código es `FloatingResult` y su regla completa vive en `docs/product/floating-result.md`. _In the app_: no tiene palabra propia.
+_Avoid_: toast, snackbar, banner, popup, alert, Tappable notice, Offline notice

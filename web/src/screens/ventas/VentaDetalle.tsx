@@ -43,7 +43,9 @@
  * Account; so does a deleted one. There, a deletion steps back to the card (`stepBack`) instead of
  * going to Sales, and a page that did not send it draws the gone screen. While a deletion of the
  * Sale is pending, a gone answer of the read is held back: the
- * Sale stays as it was until the deletion answers.
+ * Sale stays as it was until the deletion answers. A deletion sent from here whose answer arrives
+ * once this page is closed raises "Sale deleted" wherever the seller is, and a redirect to Sales
+ * then keeps that notice up.
  */
 
 import { CUSTOMER, SALES } from '../../routes'
@@ -73,6 +75,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
+import { followedRedirectState } from '../../flash/flashReducer'
 import { useFlash } from '../../flash/useFlash'
 import { deletionOf, type FailedStep, isGoneAnswer, useVoidSale } from '../../sales/useVoidSale'
 import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
@@ -185,6 +188,8 @@ function VentaDetalleScreen() {
     setDeletionNotice(null)
   }
   const voidOpener = useRef<HTMLElement | null>(null)
+  // Stable, and it reads nothing of this page: the deletion calls it after the page is gone.
+  const tellDeleted = useCallback(() => showNow({ kind: 'saleDeletion', result: 'deleted' }), [showNow])
   // The history entry already stepped back from: one step per entry.
   const steppedBackFrom = useRef<string | null>(null)
   /** The one way an Account page leaves after a deletion or a gone Sale: back to the card. */
@@ -207,17 +212,19 @@ function VentaDetalleScreen() {
       },
       onOffline: (step) => notify(step, 'offline'),
       onFailed: (step) => notify(step, 'failed'),
-      onDeleted: ({ reason, announce, outcome }) => {
+      onDeleted: ({ reason, announce, outcome, noticeFollows }) => {
         if (outcome === 'leaving') return stepBack('deleted')
         if (outcome === 'gone') {
-          if (announce) showNow({ kind: 'saleDeletion', result: 'deleted' })
+          if (announce) tellDeleted()
           return
         }
+        const notice = announce ? toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) : undefined
         void navigate(SALES, {
           replace: true,
-          state: announce ? toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) : undefined,
+          state: noticeFollows ? followedRedirectState(location.state) : notice,
         })
       },
+      onDeletedLate: tellDeleted,
     },
   )
 

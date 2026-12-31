@@ -26,6 +26,7 @@ import { HOME } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import Listo from './Listo'
 import OnboardingStep from './OnboardingStep'
+import StockStep from './StockStep'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
@@ -33,7 +34,16 @@ const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner'
 
 /** Every value is its own marker: `de:<key>`. */
 const markers = (words: object) => Object.fromEntries(Object.keys(words).map((name) => [name, `de:${name}`]))
-const MARKERS = { common: markers(common), inicio: markers(inicio), onboarding: markers(onboarding) }
+const MARKERS = {
+  common: markers(common),
+  inicio: markers(inicio),
+  onboarding: {
+    ...markers(onboarding),
+    // Sentences that wrap another word keep their placeholder, so the word nested in them shows.
+    forLaterIn: 'de:forLaterIn For later — in {{name}}',
+    doneWith: 'de:doneWith {{items}}',
+  },
+}
 
 function progress(states: StepState[]): OnboardingProgress {
   return {
@@ -92,14 +102,18 @@ test('"Listo" names each step through its nameKey and re-renders it in place on 
   inRouter(<Listo />, progress(['done', 'pending', 'pending', 'pending', 'pending', 'pending']))
   const name = screen.getByText('Product with price')
   const later = screen.getByText('For later — in Products')
+  const done = screen.getByText('Done · 1 product')
 
   await switchToGerman()
 
   expect(screen.getByText('de:varietyWithPrice')).toBe(name)
   expect(screen.queryByText('Product with price')).not.toBeInTheDocument()
   expect(screen.getByText('de:telegramBot')).toBeInTheDocument()
-  // The "for later" line wraps a key label (`later` of the stock step) in English words.
+  // Both lines switch: the sentence and the word it wraps (the stock step's `later` label; the
+  // counted products), each in the same node.
   expect(later).toHaveTextContent('For later — in de:varieties')
+  expect(later.textContent).toBe('de:forLaterIn For later — in de:varieties')
+  expect(done.textContent).toBe('de:doneWith de:varieties_one')
   expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
 })
 
@@ -121,5 +135,20 @@ test('a step frame re-renders its key title and `why` in place on a switch', asy
   expect(screen.queryByText('Expense categories')).not.toBeInTheDocument()
   expect(screen.getByText('de:theyOrganiseWhatYouSpend')).toBe(why)
   expect(screen.queryByText(english)).not.toBeInTheDocument()
+  expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
+})
+
+test('the stock step, once done, re-renders its own words and the common one in place on a switch', async () => {
+  const answer = progress(['done', 'done', 'pending', 'pending', 'pending', 'pending'])
+  inRouter(<StockStep me={ME} progress={answer} onDirtyChange={() => {}} onProgress={() => {}} />, answer)
+  const why = screen.getByText('Have another to add now? Each one takes its name, its price and its initial stock.')
+  const onward = screen.getByRole('button', { name: 'Continue' })
+  const another = screen.getByRole('button', { name: 'Add another product' })
+
+  await switchToGerman()
+
+  expect(screen.getByText('de:anotherToAddNow')).toBe(why)
+  expect(screen.getByRole('button', { name: 'de:continue' })).toBe(onward)
+  expect(screen.getByRole('button', { name: 'de:addAnotherVariety' })).toBe(another)
   expect(missingKeys().filter((miss) => miss.language === 'de')).toEqual([])
 })

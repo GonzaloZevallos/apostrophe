@@ -53,7 +53,7 @@ const PAGE: Omit<Page, 'entry'> = { saleId: '10', saleNumber: SALE.number, readE
 
 function renderVoid({ client = new QueryClient(), strict = true, fromAccount = false } = {}) {
   const router = createMemoryRouter([{ path: '*', element: null }], { initialEntries: [SALES] })
-  const callbacks = { onGone: vi.fn(), onOffline: vi.fn(), onFailed: vi.fn(), onDeleted: vi.fn() }
+  const callbacks = { onGone: vi.fn(), onOffline: vi.fn(), onFailed: vi.fn(), onDeleted: vi.fn(), onDeletedLate: vi.fn() }
   const wrapper = ({ children }: { children: ReactNode }) => {
     const tree = (
       <QueryClientProvider client={client}>
@@ -690,7 +690,7 @@ describe('the deletion', () => {
       expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'leaving' }]])
     })
 
-    test('a reopened page with its read in flight waits, and once that read ends gone is told once', async () => {
+    test('a reopened page with its read in flight waits, and once that read ends gone is told once, the notice already raised', async () => {
       const end = holdRead()
       const first = account()
       await first.tap('confirmVoid')
@@ -708,8 +708,9 @@ describe('the deletion', () => {
       reopened.show({ readError: goneRead })
 
       expect(reopened.result.current.outcome).toBe('gone')
-      expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'gone' }]])
-      expect(first.called()).toEqual([])
+      expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, outcome: 'gone' }]])
+      // The sender had closed, so its teller told it.
+      expect(first.called()).toEqual(['onDeletedLate'])
     })
 
     test('a page mounted after the success is gone, with nothing to announce', async () => {
@@ -757,7 +758,8 @@ describe('the deletion', () => {
       await finish(screen, end, deleted)
 
       expect(screen.result.current.outcome).toBe('gone')
-      expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true, outcome: 'gone' }]])
+      expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, outcome: 'gone' }]])
+      expect(screen.callbacks.onDeletedLate).toHaveBeenCalledTimes(1)
     })
 
     test('sent while the router is ahead of the page, it sends one DELETE and never tells the page to leave', async () => {
@@ -819,6 +821,213 @@ describe('the deletion', () => {
 
       expect(screen.called()).toEqual(['onGone'])
       expect(screen.refetch).not.toHaveBeenCalled()
+    })
+
+    /** Home, an Analysis and a payment preview on screen with their figures. */
+    const watchFrozen = async (screen: Screen) => Promise.all(frozenReads.map(([, key]) => watch(screen.client, key)))
+    const leave = (screen: Screen) => act(() => screen.router.navigate(HOME))
+
+    test.each(drops.slice(1))('left by %s, a later success tells once and reads the frozen figures again', async (leaving, run) => {
+      const end = holdRead()
+      const screen = account()
+      const reads = await watchFrozen(screen)
+      await screen.tap('confirmVoid')
+      await run(screen)
+      // Another entry closes the record only once the page renders it.
+      if (leaving !== 'unmount') screen.show({ entry: screen.router.state.location.key })
+
+      await finish(screen, end, deleted)
+
+      expect(screen.callbacks.onDeletedLate).toHaveBeenCalledTimes(1)
+      reads.forEach((read) => expect(read).toHaveBeenCalledTimes(1))
+    })
+
+    test.each<[string, boolean]>([
+      ['before the page renders the new entry', true],
+      ['after it', false],
+    ])('sent with the router ahead and answered %s, it sends one DELETE and tells once', async (_name, before) => {
+      const end = holdRead()
+      const screen = account()
+      await nextEntry(screen)
+      await screen.tap('confirmVoid')
+      const commit = () => screen.show({ entry: screen.router.state.location.key })
+
+      if (!before) commit()
+      await finish(screen, end, deleted)
+      if (before) {
+        expect(screen.callbacks.onDeletedLate).not.toHaveBeenCalled()
+        commit()
+      }
+
+      expect(sent()).toHaveLength(1)
+      expect(screen.callbacks.onDeletedLate).toHaveBeenCalledTimes(1)
+      expect(screen.callbacks.onDeleted.mock.calls.map(([call]) => call.announce)).not.toContain(true)
+    })
+
+    test('a late success is told once, however often the page renders and moves', async () => {
+      const end = holdRead()
+      const screen = account()
+      await screen.tap('confirmVoid')
+      await leave(screen)
+      screen.show({ entry: screen.router.state.location.key })
+      await finish(screen, end, deleted)
+
+      await nextEntry(screen)
+      screen.show({ entry: screen.router.state.location.key })
+      act(() => screen.unmount())
+
+      expect(screen.callbacks.onDeletedLate).toHaveBeenCalledTimes(1)
+    })
+
+    test('a late gone answer refreshes what is on screen and says nothing', async () => {
+      const end = holdRead()
+      const screen = account()
+      const reads = await watchFrozen(screen)
+      const list = await watch(screen.client, keys.sales('2026-12-01', '2026-12-31'))
+      const customer = await watch(screen.client, keys.customer('1'))
+      const sale = await watch(screen.client, keys.sale('10'))
+      await screen.tap('confirmVoid')
+      screen.unmount()
+
+      await finish(screen, end, notFound)
+
+      expect(screen.called()).toEqual([])
+      expect([...reads, list, customer].map((read) => read.mock.calls.length > 0)).toEqual([true, true, true, true, true])
+      expect(sale).not.toHaveBeenCalled()
+    })
+
+    test('a late gone answer replaces a first load still running, once', async () => {
+      const end = holdRead()
+      const screen = account()
+      const query = firstLoad(screen.client, keys.panel(), frozen)
+      await screen.tap('confirmVoid')
+      screen.unmount()
+
+      await finish(screen, end, notFound)
+      await query.release('before', 'after')
+
+      expect(screen.client.getQueryData(keys.panel())).toBe('after')
+      expect(query.read).toHaveBeenCalledTimes(2)
+    })
+
+    test.each<[string, Ending]>([
+      ['offline', networkDown],
+      ['in a failure', serverError],
+    ])('a late answer %s reads nothing again and says nothing', async (_name, ending) => {
+      const end = holdRead()
+      const screen = account()
+      const reads = await watchFrozen(screen)
+      const list = await watch(screen.client, keys.sales('2026-12-01', '2026-12-31'))
+      await screen.tap('confirmVoid')
+      screen.unmount()
+
+      await finish(screen, end, ending)
+
+      expect(screen.called()).toEqual([])
+      for (const read of [...reads, list]) expect(read).not.toHaveBeenCalled()
+    })
+
+    test.each<[string, Ending]>([
+      ['deleted', deleted],
+      ['gone', notFound],
+    ])('an answer of %s heard on the page reads no frozen figure again, also once the page leaves', async (_name, ending) => {
+      const end = holdRead()
+      const screen = account()
+      const reads = await watchFrozen(screen)
+      await screen.tap('confirmVoid')
+      await finish(screen, end, ending)
+
+      await leave(screen)
+      screen.show({ entry: screen.router.state.location.key })
+
+      expect(screen.callbacks.onDeletedLate).not.toHaveBeenCalled()
+      for (const read of reads) expect(read).not.toHaveBeenCalled()
+    })
+
+    test('a deletion that fails on the page is not told late by a later move', async () => {
+      const end = holdRead()
+      const screen = account()
+      await screen.tap('confirmVoid')
+      await finish(screen, end, serverError)
+
+      await leave(screen)
+      screen.show({ entry: screen.router.state.location.key })
+
+      expect(screen.called()).toEqual(['onFailed'])
+    })
+
+    test.each([
+      ['stays, and hears the answer itself', false],
+      ['leaves, and the teller it sent with tells', true],
+    ])('given a new teller after the send, the page %s', async (_name, leaves) => {
+      const end = holdRead()
+      const screen = account()
+      const teller = screen.callbacks.onDeletedLate
+      await screen.tap('confirmVoid')
+      const newer = vi.fn()
+      screen.callbacks.onDeletedLate = newer
+      // A new callback closes nothing by itself.
+      screen.show({})
+      if (leaves) screen.unmount()
+
+      await finish(screen, end, deleted)
+
+      expect(newer).not.toHaveBeenCalled()
+      expect(teller).toHaveBeenCalledTimes(leaves ? 1 : 0)
+      expect(screen.callbacks.onDeleted).toHaveBeenCalledTimes(leaves ? 0 : 1)
+    })
+  })
+
+  describe('a page not opened from the Account, after a late notice', () => {
+    test('is told the notice follows it, and announces nothing', async () => {
+      const end = holdRead()
+      const sender = renderVoid({ fromAccount: true })
+      await sender.tap('confirmVoid')
+      sender.unmount()
+      const reopened = renderVoid({ client: sender.client })
+
+      await finish(reopened, end, deleted)
+
+      expect(sender.callbacks.onDeletedLate).toHaveBeenCalledTimes(1)
+      expect(reopened.callbacks.onDeletedLate).not.toHaveBeenCalled()
+      expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, noticeFollows: true }]])
+    })
+
+    test('reached after the success, is told so too', async () => {
+      const end = holdRead()
+      const sender = renderVoid({ fromAccount: true })
+      await sender.tap('confirmVoid')
+      sender.unmount()
+      await finish(sender, end, deleted)
+
+      const later = renderVoid({ client: sender.client })
+
+      expect(later.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, noticeFollows: true }]])
+    })
+
+    test('an Account page reached after it announces nothing and has no such field', async () => {
+      const end = holdRead()
+      const sender = renderVoid({ fromAccount: true })
+      await sender.tap('confirmVoid')
+      sender.unmount()
+      await finish(sender, end, deleted)
+
+      const later = renderVoid({ client: sender.client, fromAccount: true })
+
+      expect(later.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: false, outcome: 'gone' }]])
+    })
+
+    test('a sender not opened from the Account tells nothing late and reads no frozen figure again', async () => {
+      const end = holdRead()
+      const sender = renderVoid()
+      const reads = await Promise.all(frozenReads.map(([, key]) => watch(sender.client, key)))
+      await sender.tap('confirmVoid')
+      sender.unmount()
+
+      await finish(sender, end, deleted)
+
+      expect(sender.called()).toEqual([])
+      for (const read of reads) expect(read).not.toHaveBeenCalled()
     })
   })
 })

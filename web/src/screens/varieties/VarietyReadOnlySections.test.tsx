@@ -53,7 +53,7 @@ test('the same threshold on a live variety keeps "Avisando", its switch and Edit
   expect(screen.getByRole('button', { name: 'Edit warning' })).toBeInTheDocument()
 })
 
-const ATTRIBUTES = { shown: false, emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla' }
+const ATTRIBUTES = { shown: false, emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', description: null }
 
 test('a read-only catalog section shows the four stored attributes in words, with no Editar', () => {
   inApp(<VarietyCatalogSection row={ATTRIBUTES} readOnly />)
@@ -67,7 +67,7 @@ test('a read-only catalog section shows the four stored attributes in words, wit
 })
 
 test('a read-only catalog section leaves out an attribute that was never set', () => {
-  inApp(<VarietyCatalogSection row={{ shown: true, emoji: null, indica_share: null, aroma: 'Cítrico' }} readOnly />)
+  inApp(<VarietyCatalogSection row={{ shown: true, emoji: null, indica_share: null, aroma: 'Cítrico', description: null }} readOnly />)
 
   expect(screen.getByText('Shown')).toBeInTheDocument()
   expect(screen.getByText('Cítrico')).toBeInTheDocument()
@@ -77,8 +77,33 @@ test('a read-only catalog section leaves out an attribute that was never set', (
 })
 
 test('the live catalog section keeps its dashes and Editar', () => {
-  inApp(<VarietyCatalogSection row={{ shown: true, emoji: null, indica_share: null, aroma: null }} />)
+  inApp(<VarietyCatalogSection row={{ shown: true, emoji: null, indica_share: null, aroma: null, description: null }} />)
 
   expect(screen.getAllByText('—')).toHaveLength(3)
   expect(screen.getByRole('button', { name: 'Edit catalog' })).toBeInTheDocument()
 })
+
+const DESCRIPTION = 'Sweet and earthy.\n\nGrown indoors: **ask** at https://example.com/notes'
+const UNSET = { shown: true, emoji: null, indica_share: null, aroma: null }
+
+for (const [page, readOnly] of [['live', false], ['read-only', true]] as const) {
+  test(`the ${page} catalog section ends with the whole description, line breaks and all`, () => {
+    inApp(<VarietyCatalogSection row={{ ...ATTRIBUTES, description: DESCRIPTION }} readOnly={readOnly} />)
+
+    expect(screen.getAllByRole('term').at(-1)).toHaveTextContent('Description')
+    expect(screen.getAllByRole('definition').at(-1)?.textContent).toBe(DESCRIPTION)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  test.each([
+    ['null', { ...UNSET, description: null }],
+    ['an empty string', { ...UNSET, description: '' }],
+    ['missing', UNSET],
+  ])(`the ${page} catalog section draws no Description row when it is %s`, (_case, row) => {
+    inApp(<VarietyCatalogSection row={row} readOnly={readOnly} />)
+
+    expect(screen.queryByText('Description')).toBeNull()
+    expect(screen.getAllByRole('term')).toHaveLength(readOnly ? 1 : 4)
+    expect(screen.queryAllByText('—')).toHaveLength(readOnly ? 0 : 3)
+  })
+}

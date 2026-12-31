@@ -10,6 +10,7 @@ import type { Locator, Page } from '@playwright/test'
 import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { SALE_NEW } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import { effectiveRatio, ink } from './helpers/ink.js'
 import {
   collectDialog,
@@ -59,7 +60,7 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
  */
 async function measure(page: Page, computer: boolean) {
   const button = collectSubmit(page)
-  await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
+  await settleFocusScroll(page)
   await button.evaluate((element) => {
     for (let node = element.parentElement; node !== null; node = node.parentElement) node.scrollTop = 0
   })
@@ -182,6 +183,7 @@ async function cutWarnings(warnings: Locator): Promise<string[]> {
 
 /** Whether `row`, scrolled to as far as it goes, is whole above `button` with nothing painted over its ends. */
 async function isReachableAbove(row: Locator, button: Locator): Promise<boolean> {
+  await settleFocusScroll(row.page())
   await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   const limit = (await boxOf(button)).y
   return row.evaluate((element, top) => {
@@ -212,7 +214,7 @@ async function showsAround(page: Page, pinned: Locator): Promise<boolean> {
 /** Focuses `field` and has the scroll that gives it (`shell/keepFocusVisible.ts`) happen now, so it moves nothing later. */
 async function focusAndSettle(page: Page, field: Locator): Promise<void> {
   await field.focus()
-  await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
+  await settleFocusScroll(page)
 }
 
 /** Focuses `field` and scrolls the Sheet until the field's middle is the middle of the pinned row. */

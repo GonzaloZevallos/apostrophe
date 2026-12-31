@@ -76,7 +76,6 @@ src_copy_logoSettings_ts-->src_copy_limits_ts
 src_copy_onboarding_ts-->src_copy_baselineArgs_ts
 src_copy_onboarding_ts-->src_copy_limits_ts
 src_copy_onboarding_ts-->src_copy_onboarding_ts
-src_copy_onboarding_ts-->src_copy_stock_ts
 src_copy_payments_ts-->src_copy_baselineArgs_ts
 src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts

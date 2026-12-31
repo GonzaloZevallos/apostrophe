@@ -393,8 +393,8 @@ describe("the page's product id against the catalog's product_id", () => {
     const catalog = {
       ...CATALOG,
       products: [
-        { product_id: 1, name: '24K Gold', emoji: null, indica_share: null, aroma: null, shown: true, state: 'in' },
-        { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, shown: false, state: 'hidden' },
+        { product_id: 1, name: '24K Gold', emoji: null, indica_share: null, aroma: null, description: null, shown: true, state: 'in' },
+        { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, description: null, shown: false, state: 'hidden' },
       ],
     } satisfies Catalog
     renderPage(TWO, answersFor({ 'GET /catalog': () => json(200, catalog) }))
@@ -404,8 +404,8 @@ describe("the page's product id against the catalog's product_id", () => {
 
   test("an archived page reads the archived attributes whose product_id is its own", async () => {
     const attributes = [
-      { product_id: 1, name: '24K Gold', shown: true, emoji: null, indica_share: null, aroma: null },
-      { product_id: 2, name: 'Otra', shown: false, emoji: null, indica_share: null, aroma: null },
+      { product_id: 1, name: '24K Gold', shown: true, emoji: null, indica_share: null, aroma: null, description: null },
+      { product_id: 2, name: 'Otra', shown: false, emoji: null, indica_share: null, aroma: null, description: null },
     ] satisfies ArchivedAttributes[]
     renderPage(
       TWO,

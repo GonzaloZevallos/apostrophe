@@ -130,6 +130,11 @@ test('isFirst and isLast are decided by the position in the steps, one step each
   expect(ORDER.filter(isLast)).toEqual(['categories'])
 })
 
+// Three Onboarding steps still read `continue`; the part that deletes its export removes this test.
+test('the words whose export stays read the same in the bundle', () => {
+  expect(resolveKey(englishBundle(), 'onboarding:continue')).toBe(ONBOARDING_TEXT.continue)
+})
+
 test('step 1 has no "Back": "Close" is its only way out', async () => {
   renderFrame('variety')
 
