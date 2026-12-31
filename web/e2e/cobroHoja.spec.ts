@@ -14,6 +14,7 @@ import { newSaleEntry } from './helpers/chrome.js'
 import { OWING, idAt, seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectPath } from './helpers/url.js'
+import { expectRowClosed, slideAndCollect } from './helpers/slideRow.js'
 
 type Origin = 'customers' | 'home' | 'card'
 
@@ -59,7 +60,10 @@ async function makeDebtor(page: Page): Promise<void> {
   })
 }
 
-/** Goes to the origin and taps the control that opens Record payment. */
+/** Whether the control that opens Record payment from `origin` is behind a slide: a phone's Customers row. */
+const slides = (page: Page, origin: Origin): boolean => origin === 'customers' && (page.viewportSize()?.width ?? 0) < 900
+
+/** Goes to the origin and taps the control that opens Record payment, sliding its row first where it is behind one. */
 async function openFrom(page: Page, origin: Origin): Promise<void> {
   if (origin === 'card') {
     await page.goto(CUSTOMERS)
@@ -68,7 +72,8 @@ async function openFrom(page: Page, origin: Origin): Promise<void> {
   } else {
     await page.goto(ORIGIN_PATH[origin])
   }
-  await page.getByRole('link', { name: OPENER[origin] }).first().click()
+  if (slides(page, origin)) await slideAndCollect(page, 'Carla Cobrar')
+  else await page.getByRole('link', { name: OPENER[origin] }).first().click()
   await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
 }
 
@@ -111,6 +116,7 @@ for (const viewport of VIEWPORTS) {
         await expectPath(page, ORIGIN_PATH[origin])
         await expect(page.getByRole('dialog')).toHaveCount(0)
         await expect(page.getByRole('link', { name: OPENER[origin] }).first()).toBeVisible()
+        if (slides(page, origin)) await expectRowClosed(page, 'Carla Cobrar')
       })
 
       test(`opened from ${origin}: a save returns to that screen with the balance lower`, async ({ page }) => {
@@ -282,17 +288,20 @@ for (const viewport of VIEWPORTS) {
           await goToOrigin(page, origin)
           const opener = openerOn(page, origin)
           await expect(opener).toBeVisible()
+          // On a phone, Customers keeps "Collect" behind a slide: the row is what stands on screen, and what a return focuses.
+          const toRow = slides(page, origin)
+          const placed = toRow ? customerRow(page) : opener
           // The origins keep the control near the top; scroll so it sits 100 px below it, or as far as the page goes.
-          await opener.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 100))
-          await expect(opener).toBeInViewport()
+          await placed.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 100))
+          await expect(placed).toBeInViewport()
           // Only a save from the card leaves the place behind: it shows the Payment's row (GH-2080).
           const reveals = origin === 'card' && how !== 'close'
           const before = await scrollY(page)
           expect(before).toBeGreaterThan(50)
-          // On a phone, Customers returns to the row; its box is measured while it has no focus.
-          const toRow = origin === 'customers' && viewport.name === 'phone'
+          // The row's box is measured while it has no focus.
           const unfocused = toRow && how === 'close' ? await customerRow(page).boundingBox() : null
-          await opener.click()
+          if (toRow) await slideAndCollect(page, 'Carla Cobrar')
+          else await opener.click()
           await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
           const saved = reveals ? savedPaymentRow(page) : null
 
@@ -339,6 +348,32 @@ for (const viewport of VIEWPORTS) {
     }
   })
 }
+
+// "Close" from the keyboard leaves the keyboard's own focus ring to show: the row must answer with
+// its fill and no outline, at both phone widths (payment-return.md).
+test.describe('Record payment closed from the keyboard, on a phone', () => {
+  for (const width of [320, 390]) {
+    test(`at ${width} px the row it came from shows its fill with no outline, and every row is closed`, async ({ page }) => {
+      test.setTimeout(300_000)
+      await page.setViewportSize({ width, height: 844 })
+      await makeDebtor(page)
+      await owingCustomers(page, 1)
+      await page.goto(CUSTOMERS)
+      await expect(customerRow(page)).toBeVisible()
+      const unfocused = await customerRow(page).boundingBox()
+      if (unfocused === null) throw new Error('the row has no box')
+
+      await slideAndCollect(page, 'Carla Cobrar')
+      await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
+      await page.getByRole('button', { name: 'Close' }).press('Enter')
+
+      await expectPath(page, CUSTOMERS)
+      await expect(customerRow(page)).toBeFocused()
+      await expectFocusedRowLook(page, unfocused)
+      for (const name of ['Carla Cobrar', 'Zeta 01']) await expectRowClosed(page, name)
+    })
+  }
+})
 
 // A long breakdown makes the phone's sheet taller than its max height: its body scrolls, so Save is
 // still reachable and a payment that settles nine sales goes through.
