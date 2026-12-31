@@ -32,6 +32,10 @@ const ACTION = `${ROW} ${ACTIONS} > ${ROW}__action`
 const LABEL = `${ACTION} .boton__contenido`
 const ICON = `${ACTION} svg`
 const PRESSED = `${ACTION}:active:not(:disabled):not([aria-disabled='true'])`
+const LAST = `${ACTION}:last-child`
+const LAST_PRESSED = `${LAST}:active:not(:disabled):not([aria-disabled='true'])`
+const LAST_DISABLED = `${LAST}:disabled`
+const LAST_ARIA_DISABLED = `${LAST}[aria-disabled='true']`
 const DISABLED = `${ACTION}:disabled`
 const ARIA_DISABLED = `${ACTION}[aria-disabled='true']`
 const CONTENT_FOCUS = `${ROW} ${CONTENT} :focus-visible`
@@ -96,6 +100,7 @@ const TABLE: readonly Expected[] = [
   ['', ACTION, 'background-color: var(--boton)'],
   ['', ACTION, 'color: var(--boton-texto)'],
   ['', ACTION, 'touch-action: manipulation'],
+  ['', LAST, 'box-shadow: 100vw 0 0 100vw var(--boton)'],
   ['', LABEL, 'display: flex'],
   ['', LABEL, 'flex-direction: column'],
   ['', LABEL, 'align-items: center'],
@@ -110,12 +115,15 @@ const TABLE: readonly Expected[] = [
   ['', PRESSED, 'box-shadow: inset 0 0 0 3px var(--papel)'],
   ['', PRESSED, 'transform: none'],
   ['', PRESSED, 'transition: none'],
+  ['', LAST_PRESSED, 'box-shadow: inset 0 0 0 3px var(--papel), 100vw 0 0 100vw var(--boton)'],
   ['', DISABLED, 'background-color: var(--acento-suave)'],
   ['', DISABLED, 'color: var(--acento)'],
   ['', DISABLED, 'opacity: 1'],
   ['', ARIA_DISABLED, 'background-color: var(--acento-suave)'],
   ['', ARIA_DISABLED, 'color: var(--acento)'],
   ['', ARIA_DISABLED, 'opacity: 1'],
+  ['', LAST_DISABLED, 'box-shadow: 100vw 0 0 100vw var(--acento-suave)'],
+  ['', LAST_ARIA_DISABLED, 'box-shadow: 100vw 0 0 100vw var(--acento-suave)'],
   ['', CONTENT_FOCUS, 'outline: 2px solid var(--acento)'],
   ['', CONTENT_FOCUS, 'outline-offset: -2px'],
   ['', ACTION_FOCUS, 'outline: 2px solid var(--boton-texto)'],

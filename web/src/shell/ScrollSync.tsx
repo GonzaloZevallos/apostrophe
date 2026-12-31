@@ -21,6 +21,9 @@
  *     the same wait holds until the settled card shows the row, and the row is revealed in the
  *     clear band (`revealPlan.ts`), unless the page has left the top by then. When the wait ends
  *     on that card (reveal, input or ceiling) the offset remembered is where the page is.
+ *   - The other: what `pageScrollRequest.ts` asks for, served by `pageScrollServer.ts`: a call
+ *     back when the page is settled and one move, smooth unless less motion is asked for. A
+ *     change of entry or a pending wait wins over it.
  * The scroller (the window by default) is injected so a test drives frames by hand.
  */
 
@@ -29,6 +32,7 @@ import { useLocation, useNavigationType } from 'react-router'
 import { LOADING_MARKER } from '../components/Loading'
 import { takeJustRecorded } from '../justRecorded'
 import { CUSTOMER, pathTo } from '../routes'
+import { connectPageScroll, type PageScrollServer } from './pageScrollServer'
 import { revealOffset } from './revealPlan'
 import { revealTarget } from './revealTarget'
 import { decideScroll, type PlaceInHistory } from './scrollPlan'
@@ -37,6 +41,35 @@ import { useViewport } from './useViewport'
 
 /** The seller's own inputs: any of them ends a pending wait. */
 const INPUT_EVENTS = ['touchstart', 'wheel', 'keydown'] as const
+const LIFT_EVENTS = ['touchend', 'touchcancel'] as const
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+
+/** Tells `listener` how many fingers are on the screen: always the browser's own list, never a
+ * running total. */
+function onTouches(listener: (active: number) => void): () => void {
+  // A node removed mid-touch hears its lift, the window no longer does: each target is heard too.
+  const targets = new Set<EventTarget>()
+  const forget = (target: EventTarget) => {
+    for (const type of LIFT_EVENTS) target.removeEventListener(type, hear)
+    targets.delete(target)
+  }
+  function hear(event: Event): void {
+    const { type, target, touches, targetTouches } = event as TouchEvent
+    if (target !== null) {
+      if (type === 'touchstart') {
+        for (const lift of LIFT_EVENTS) target.addEventListener(lift, hear, { passive: true })
+        targets.add(target)
+      } else if (targetTouches.length === 0) forget(target)
+    }
+    listener(touches.length)
+  }
+  const heard = ['touchstart', ...LIFT_EVENTS]
+  for (const type of heard) window.addEventListener(type, hear, { capture: true, passive: true })
+  return () => {
+    for (const type of heard) window.removeEventListener(type, hear, { capture: true })
+    targets.forEach(forget)
+  }
+}
 
 /** The window as a scroller: the only place the page is actually scrolled. */
 const windowScroller: Scroller = {
@@ -44,6 +77,9 @@ const windowScroller: Scroller = {
   maxY: () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
   height: () => document.documentElement.scrollHeight,
   setY: (top) => window.scrollTo({ top, left: 0, behavior: 'instant' }),
+  smoothTo: (top) => window.scrollTo({ top, left: 0, behavior: 'smooth' }),
+  reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches,
+  onTouches,
   reveal: (row, band) => {
     const top = revealOffset({ row, band, y: windowScroller.y(), maxY: windowScroller.maxY() })
     if (top !== 'stay') windowScroller.setY(top)
@@ -161,6 +197,15 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
     })
   }, [scroller])
 
+  // Before the entry effect: the server is there for the first entry change, and on unmount it is
+  // disconnected before `stopWaiting` runs.
+  const server = useRef<PageScrollServer | null>(null)
+  useLayoutEffect(() => {
+    const connection = connectPageScroll(scroller, () => sync.current?.pending ?? false)
+    server.current = connection
+    return connection.disconnect
+  }, [scroller])
+
   useLayoutEffect(() => {
     const place: PlaceInHistory = { pathname: location.pathname, state: location.state }
     const entry = location.key
@@ -170,13 +215,17 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
       if (now === null) return
       now.cancelWait?.()
       now.cancelWait = null
+      if (!now.pending) return
       now.pending = false
+      server.current?.lookAgain()
     }
     if (current === null) {
       sync.current = { entry, place, offsets: new Map(), pending: false, cancelWait: null }
       return stopWaiting
     }
     if (current.entry === entry) return stopWaiting
+    // Before any offset is read: a requested move never crosses a change of entry.
+    server.current?.entryChanged()
 
     // Taken on the first change of screen after the save, whatever it leads to.
     const recorded = current.place.pathname === place.pathname ? null : takeJustRecorded()
@@ -199,6 +248,7 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
         current.cancelWait = null
         current.pending = false
         remember(current.offsets, entry, scroller.y())
+        server.current?.lookAgain()
       })
       return stopWaiting
     }
@@ -231,6 +281,7 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
       current.cancelWait = null
       current.pending = false
       if (how === 'input') remember(current.offsets, entry, scroller.y())
+      server.current?.lookAgain()
     })
     return stopWaiting
   }, [location, action, scroller])

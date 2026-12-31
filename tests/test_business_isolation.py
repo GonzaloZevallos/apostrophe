@@ -1142,6 +1142,29 @@ def test_another_business_cannot_look_up_with_the_saved_token_of_a_business(
     assert MARKER not in other.text
 
 
+def test_another_business_cannot_send_a_test_with_the_saved_settings_of_a_business(
+    business_a: TestClient,
+    business_b: TestClient,
+    seeded: dict[str, int],
+    telegram: FakeTelegram,
+) -> None:
+    """The saved-test send takes the token and the chat of the caller's own business
+    only: B, with none, reaches Telegram with nothing of A's."""
+    telegram.calls.clear()
+
+    other = business_b.post("/pinned-catalog/test/saved", json={})
+
+    assert other.status_code == 422, other.text
+    assert other.json()["code"] == "pinned_catalog.token_required"
+    assert telegram.calls == []
+    assert MARKER not in other.text
+    own = business_a.post("/pinned-catalog/test/saved", json={})
+    assert own.status_code == 204, own.text
+    assert [call[:3] for call in telegram.calls] == [
+        ("send", f"{MARKER}:bot-token", f"{MARKER} own chat")
+    ]
+
+
 def test_the_list_check_catches_a_write_that_a_bare_404_check_would_miss(
     business_a: TestClient,
     business_b: TestClient,

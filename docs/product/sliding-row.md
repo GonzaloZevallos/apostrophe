@@ -64,6 +64,7 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 - Cerrada, la fila muestra solo su contenido y nada de las acciones asoma por el borde derecho.
 - Al deslizarla hacia la izquierda aparecen todas sus acciones, en el orden dado.
 - El movimiento es el scroll propio del navegador, que se detiene en la fila cerrada o en la fila abierta. No hay código que siga el dedo.
+- Un celular como el iPhone deja estirar la fila un poco más allá de su final mientras el dedo tira. Al soltarla, vuelve al mismo lugar de siempre. Qué se ve en ese espacio de más lo dice "El aspecto de una acción".
 - Deslizar no abre el link de la fila ni dispara una acción.
 - Una franja transparente en el borde izquierdo, del ancho del margen de la página, queda fuera del deslizamiento para el gesto de volver del celular. No ocupa lugar en la fila.
 - El movimiento es suave solo si la persona no pidió reducir el movimiento.
@@ -91,6 +92,15 @@ Decisión del dueño (Design 1: A):
 - La palabra nunca se corta ni se acorta: pasa a otra línea dentro del bloque, aunque sea una sola palabra larga, y la fila crece si hace falta. Tiene esa misma altura cerrada y abierta, así que deslizar no mueve nada en vertical.
 - Presionada, muestra un anillo interior de color `--papel` y no se achica, para que no se abra un hueco alrededor del bloque.
 - No disponible, usa los mismos valores que cualquier botón no disponible de la app.
+
+**El color de la última acción llega siempre al borde de la pantalla**, también cuando la fila se estira más allá de su final (GH-2497):
+
+- El espacio de más toma el color propio de la última acción, disponible, no disponible o presionada, como un solo bloque sin costura. Nunca se ve ahí el fondo de la página.
+- Presionada, el anillo interior se queda dentro del botón y el espacio de más conserva el color del bloque. Ese anillo no cuenta como una costura.
+- El ícono y la palabra conservan su tamaño y su lugar en el botón, y se mueven con la fila.
+- Ese color no le suma ancho a la fila, no cambia el lugar donde se detiene, no tapa ninguna acción anterior y no asoma en una fila cerrada.
+
+Límite aceptado: con los colores forzados del sistema, el espacio de más no lleva el color de la acción.
 
 Este aspecto está definido solo en `SlidingRow.css`, con tokens de diseño, y es la segunda excepción a la regla de que una clase pasada a un botón no le da un aspecto propio.
 
@@ -164,6 +174,8 @@ El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/sli
 - con el aspecto de presionada, a mitad de camino y abierta: no hay relleno, sombra, achique ni aspecto de presionado en el avatar. El estado `:active` se fuerza, porque Chromium lo suelta cuando empieza el scroll; así que esta prueba demuestra los estilos, no lo que hace iOS, que se mira en un celular;
 - el ancho que se puede recorrer y el lugar donde se detiene la fila abierta no cambian.
 
+`web/e2e/slidingRowEdge.spec.ts` comprueba en un navegador, a 320, 390 y 430 px y en claro y oscuro, que el color de la última acción, disponible, no disponible y presionada, llegue al borde de la pantalla con la fila estirada más allá de su final, y que la acción presionada conserve su anillo interior. También comprueba que el ancho de scroll y el lugar donde se detiene la fila no cambien, y que una fila cerrada no muestre nada de la acción. El navegador de los tests no estira una fila, así que el estiramiento se simula corriendo el contenido y las acciones dentro del test: no prueba el estiramiento real de un iPhone.
+
 ### Para quien vende, en cualquier pantalla que la monte
 
 Estos criterios se comprueban en un navegador, y los del toque y el lector de pantalla en un celular. Customers es la primera pantalla donde se pueden comprobar; el conjunto completo de pruebas de toque es de una parte posterior.
@@ -177,7 +189,8 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido (en Customers, su relleno, con la fila cerrada) se ven enteros, dentro de la fila.
 8. Una acción activada con el teclado se ejecuta exactamente una vez, y la fila sigue abierta mientras el foco está en sus acciones, así que la persona no pierde su lugar. Valen los límites aceptados de "Uso sin el gesto".
 9. Para quien desliza y toca, nada cambia por el uso sin el gesto.
-10. Mientras la fila se desliza, está abierta o está volviendo, su contenido muestra 0 rellenos y no queda ningún hueco entre el fondo del contenido y la acción.
+10. Con la fila estirada más allá de su final, entre la última acción y el borde de la pantalla no se ve ningún hueco ni costura, y la fila se detiene en el mismo lugar que antes.
+11. Mientras la fila se desliza, está abierta o está volviendo, su contenido muestra 0 rellenos y no queda ningún hueco entre el fondo del contenido y la acción.
 
 ### En Customers, en el celular (GH-2455)
 

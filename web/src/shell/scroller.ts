@@ -13,6 +13,8 @@ export const SETTLE_FRAMES = 2
 export const CEILING_MS = 5000
 /** How many offsets are remembered; the oldest go first. */
 export const MAX_REMEMBERED = 100
+/** How long the page goes without a `scroll` event, with no finger on it, to be settled. */
+export const SETTLED_MS = 150
 
 export interface Scroller {
   y(): number
@@ -25,6 +27,13 @@ export interface Scroller {
   /** Brings `row` into `band`, both in viewport coordinates, or leaves the page where it is.
    * Only `ScrollSync` implements it on the real window. */
   reveal(row: Span, band: Span): void
+  /** Moves the page to `top` over some frames; `setY` stops it. Only `ScrollSync` implements it on
+   * the real window. */
+  smoothTo(top: number): void
+  /** The seller asked the device for less motion. */
+  reducedMotion(): boolean
+  /** Told how many fingers are on the screen each time that number may have changed. */
+  onTouches(listener: (active: number) => void): () => void
   onScroll(listener: () => void): () => void
   /** The seller's own input (touch, wheel, key): it ends a wait. */
   onInput(listener: () => void): () => void

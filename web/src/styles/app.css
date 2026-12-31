@@ -5245,6 +5245,16 @@ a.boton--enlace {
   font-size: 16px;
 }
 
+/* The Product description: the whole section width, its line breaks kept and a long link wrapped. */
+.seccion-variedad__dato--entero {
+  grid-column: 1 / -1;
+}
+
+.seccion-variedad__dato--entero dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .interruptor {
   display: flex;
   align-items: center;

@@ -10,6 +10,7 @@ import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { SALES_TEXT } from '../src/copy/sales.js'
 import { SALE_NEW } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import { collectDialog, collectSubmit, expectNewSaleOpen, fillSaleLine, openCollect, setSaleDate } from './helpers/sale.js'
 import { businessToday } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -112,7 +113,11 @@ for (const viewport of VIEWPORTS) {
         if (viewport.capture !== null) {
           // On the computer the place kept for a failed save can leave Collect below the fold with the date row
           // open, which `docs/product/collect-button.md` accepts: the seller scrolls once. A phone never scrolls.
-          if (viewport.capture === 'computer') await button.scrollIntoViewIfNeeded()
+          if (viewport.capture === 'computer') {
+            // The Date just typed still owes its own scroll, which would undo this one if it came later.
+            await settleFocusScroll(page)
+            await button.scrollIntoViewIfNeeded()
+          }
           await expect(button).toBeInViewport({ ratio: 1 })
           await capture(page, testInfo, `collect-getting-total-${viewport.capture}-${theme.capture}`)
         }
