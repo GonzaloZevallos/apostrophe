@@ -4,7 +4,7 @@
 
 Es el mismo job de "manejar mi negocio desde el celular" que el de cualquier otra capacidad. Reemplaza la única columna pagado/pendiente de la planilla. Saldar una deuda pisaba esa columna, así que no quedaba fecha de pago ni pago parcial.
 
-**Cuando** manejo mi negocio desde el celular entre pedidos o en medio del chat con un cliente, varias veces por día, **quiero** que la app esté armada según lo que hago de verdad y con qué frecuencia, **para poder** volver con el cliente en lugar de buscar entre menús. (El job de **Navigation**, navigation.md: acá lo sirve "Collect" en cada fila de deudor de Customers y de Home, que abre Record payment con el cliente elegido: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un deslizamiento y un toque ([sliding-row.md](sliding-row.md)).)
+**Cuando** manejo mi negocio desde el celular entre pedidos o en medio del chat con un cliente, varias veces por día, **quiero** que la app esté armada según lo que hago de verdad y con qué frecuencia, **para poder** volver con el cliente en lugar de buscar entre menús. (El job de **Navigation**, navigation.md: acá lo sirve "Collect" en cada fila de deudor de Customers y de Home, que abre Record payment con el cliente elegido: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un solo deslizamiento entero, o con uno corto y un toque ([sliding-row.md](sliding-row.md)).)
 
 **Cuando** un cliente me paga mientras charlo con él en el celular, **quiero** abrir Record payment desde su ficha o desde su fila de deudor, registrar el pago y volver enseguida a ese cliente, **para** ver que su Balance baja sin perder mi lugar. (Seguimiento de GH-46: en el celular Record payment es una **Sheet** sobre la pantalla desde la que se abrió, nunca una página propia, y esa pantalla conserva su posición de scroll.)
 
@@ -40,7 +40,7 @@ El dinero que un **Customer** entrega, y lo que cada Customer debe por eso: su *
 
 Criterios de éxito:
 
-1. **Rápido desde el celular**: un Payment se registra en menos de un minuto, con la fecha ya puesta en hoy. Record payment, con el Customer elegido, se abre desde cualquier **Tab root** con "Collect" en Customers o en Home: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un deslizamiento y un toque, más el toque de la pestaña desde otra Tab root. Pagar todo lo que se debe lleva un toque ("All"). Elegir el medio cuesta un paso: abrir el campo y tocar la opción.
+1. **Rápido desde el celular**: un Payment se registra en menos de un minuto, con la fecha ya puesta en hoy. Record payment, con el Customer elegido, se abre desde cualquier **Tab root** con "Collect" en Customers o en Home: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un solo deslizamiento entero, o con uno corto y un toque, más el toque de la pestaña desde otra Tab root. Pagar todo lo que se debe lleva un toque ("All"). Elegir el medio cuesta un paso: abrir el campo y tocar la opción.
 2. **Los Payments parciales andan solos, primero la deuda más vieja**: el vendedor nunca elige una Sale. Cada Payment posterior salda primero la Sale impaga más vieja del Customer, después la siguiente. Antes de guardar, el vendedor ve qué Sales salda y cuánto queda debiendo. Después de guardar, ve cuánto queda debiendo.
 3. **El Balance siempre es correcto**:
    - El Balance es igual a lo que se compró y no se pagó, menos los Payments, al peso.
@@ -388,7 +388,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 
 ## Métricas
 
-- **Tiempo de registro (criterio 1)**: un Payment se registra a través del front desde un viewport de celular en menos de 60 s. Record payment se abre con el Customer elegido en 2 toques como máximo desde Home y en la computadora, y con un deslizamiento y un toque desde Customers en el celular (`web/e2e/tapBudget.spec.ts` cuenta el deslizamiento aparte; `web/e2e/clientesCobrar.spec.ts` usa un deslizamiento táctil real en "Owed to you" y en "All"; los tests de pantalla de `Clientes` y `TeDeben` cubren los cuatro estados de la lista). "All" completa todo el Balance en un toque. El medio suma como máximo un paso (abrir el campo, tocar la opción).
+- **Tiempo de registro (criterio 1)**: un Payment se registra a través del front desde un viewport de celular en menos de 60 s. Record payment se abre con el Customer elegido en 2 toques como máximo desde Home y en la computadora, y con un solo deslizamiento entero, o con uno corto y un toque, desde Customers en el celular (`web/e2e/tapBudget.spec.ts` cuenta el deslizamiento aparte; `web/e2e/clientesCobrar.spec.ts` usa un deslizamiento táctil corto real y un toque en "Owed to you" y en "All"; `web/e2e/slidingRowFull.spec.ts` comprueba el deslizamiento entero; los tests de pantalla de `Clientes` y `TeDeben` cubren los cuatro estados de la lista). "All" completa todo el Balance en un toque. El medio suma como máximo un paso (abrir el campo, tocar la opción).
 - **Matriz de Settlement (criterios 2, 3)**: 100% aprobada. Cubre:
   - la deuda más vieja primero;
   - un Payment parcial;

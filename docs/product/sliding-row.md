@@ -91,7 +91,7 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 
 ### El deslizamiento entero (GH-2499)
 
-Una opción de la pieza, `fullSlide`, para que deslizar la fila casi hasta el fondo alcance para ejecutar su única acción, sin tocarla después. **La prenden las filas de deudor de Customers en el celular**, donde ejecutar "Collect" abre Record payment y no registra nada. Ninguna otra pantalla la prende.
+Una opción de la pieza, `fullSlide`, para que deslizar la fila casi hasta el fondo alcance para ejecutar su única acción, sin tocarla después. **La prenden las filas de deudor de Customers en el celular**, donde ejecutar "Collect" abre Record payment y no registra nada. Ninguna otra pantalla la prende. Una acción que borra o cambia algo sin un formulario propio nunca la usa. La opción reemplaza una sola decisión de #1834: que un deslizamiento entero no hiciera nada más que uno corto. El resto de #1834 sigue igual.
 
 Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su comportamiento son los del resto de este documento. Con la opción, deslizar solo una parte y tocar la acción sigue funcionando igual.
 
