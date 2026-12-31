@@ -6,6 +6,7 @@
 - Cuando dejé una fila abierta en el celular y sigo con otra cosa (toco otra fila, muevo la lista o cambio de idea), quiero que la fila abierta se cierre sin que ese toque abra ni dispare nada en una fila, para seguir recorriendo la lista sin terminar en una pantalla que no pedí.
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 - Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
+- Cuando recorro Customers en el celular y presiono una fila, quiero que se vea un relleno suave y redondeado alrededor de toda la fila, con aire alrededor de las cifras, para saber sobre qué Customer tengo el dedo y seguir leyendo lo que debe. (Parte 3 de GH-2497. Afina el job de saber quién debe y cuánto; no es un trabajo nuevo.)
 
 # Sliding row
 
@@ -42,6 +43,19 @@ Costos aceptados:
 - una fila cerrada no avisa que se puede deslizar.
 
 Home no cambia: su bloque "Owed to you" conserva "Collect" a la vista.
+
+#### La fila presionada (parte 3 de GH-2497)
+
+Vale para toda fila de la lista de Customers en el celular, se deslice (la de un deudor) o no, cuando está cerrada y el dedo la presiona sin moverla.
+
+- Muestra el relleno gris de siempre para lo presionado (`--superficie`) y se achica apenas, como antes.
+- El relleno tiene la misma forma que el de la fila con foco: esquinas redondeadas (`--radio-campo`) y `--espacio-sm` (8 px) más allá de cada lado de la fila, medidos antes de que se achique.
+- Aun achicada, el borde pintado queda separado de las cifras y de lo demás que la fila muestre en sus bordes: nunca lo toca ni lo corta.
+- Una fila presionada que además tiene el foco muestra solo el relleno de presionada.
+- La forma no cambia el tamaño de la fila ni agranda el ancho que se puede deslizar.
+- La fila cerrada en reposo, la fila cerrada con foco, el relleno del avatar en reposo, los contornos y todo lo que se ve desde 900 px se ven como antes.
+
+La forma se define en `web/src/styles/app.css`, no en la pieza; el gris y el achique salen del bloque compartido de lo presionado. Su especificidad es de (0,4,0) como máximo, para que la regla de la pieza se la quite a una fila en movimiento. Qué pasa con el relleno una vez que la fila se mueve lo dice "El aspecto del contenido mientras la fila se mueve", abajo.
 
 ## La pieza
 
@@ -200,6 +214,7 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
 5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
 6. **Sin infractores**: el Mobile check pasa con 0 entradas nuevas en las listas de infractores.
+7. **Fila presionada (parte 3 de GH-2497)**: con un toque real quieto sobre la fila de un deudor y sobre la de quien no debe nada, en claro y en oscuro, a 320, 390 y 430 px, las dos muestran el relleno gris, las esquinas redondeadas y la extensión a cada lado en 6 de 6 combinaciones, y el borde pintado toca o corta las cifras en 0, aun con la fila achicada. Lo comprueba `web/e2e/customerRowPress.spec.ts`, que termina cada toque cancelándolo, así que no abre nada. El estado presionado lo fuerza la prueba mientras el dedo está apoyado, porque el navegador de pruebas no lo activa con un toque sostenido: comprueba los estilos de la fila presionada, no que el toque la presione. También se mira a ojo en la app en marcha, y lo que muestra un iPhone real lo comprueba el dueño.
 
 No hay medición de uso en la app.
 
@@ -209,3 +224,4 @@ No hay medición de uso en la app.
 - Deslizar las filas de Home o de otras listas, o deslizar en la computadora.
 - Una señal, un aviso o una explicación de que la fila se desliza.
 - Recordar qué fila estaba abierta.
+- La forma del relleno de presionada en las filas de otras listas.

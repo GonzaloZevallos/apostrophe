@@ -32,7 +32,7 @@ interface Box {
 }
 
 /** The element's box once it is the same in two consecutive frames. Scrolls nothing. */
-function settledBox(target: Locator): Promise<Box> {
+export function settledBox(target: Locator): Promise<Box> {
   return target.evaluate(
     (element) =>
       new Promise<Box>((resolve) => {
@@ -56,7 +56,7 @@ export async function bringRowIntoView(rowLink: Locator): Promise<void> {
 }
 
 /** Runs `gesture` with touch on, turned on here only if the page had none, and then off again. */
-async function withTouch(page: Page, gesture: (client: CDPSession) => Promise<void>): Promise<void> {
+export async function withTouch(page: Page, gesture: (client: CDPSession) => Promise<void>): Promise<void> {
   const client = await page.context().newCDPSession(page)
   const turnedOn = (await page.evaluate(() => navigator.maxTouchPoints)) === 0
   try {
