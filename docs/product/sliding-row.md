@@ -95,7 +95,8 @@ Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su co
 **Cuándo se ejecuta**
 
 - El punto está al 60 % del ancho de la fila, medido desde la fila cerrada, también cuando el deslizamiento empieza con la fila abierta.
-- Cuenta solo dónde está la fila cuando la deja el último dedo, nunca la velocidad ni el movimiento posterior. Con dos dedos sobre la fila, levantar uno no ejecuta nada.
+- Un toque puede ejecutar la acción solo si ese mismo toque deslizó la fila más hacia la izquierda en algún momento. Un toque va desde que se apoya el primer dedo en la fila hasta que la dejan todos. El movimiento propio de la fila al cerrarse no cuenta como deslizarla.
+- En ese toque, cuenta solo dónde está la fila cuando la deja el último dedo, nunca la velocidad ni el movimiento posterior. Con dos dedos sobre la fila, levantar uno no ejecuta nada.
 - Soltada más allá del punto, la acción se ejecuta una sola vez, exactamente como con un toque, y la fila termina cerrada.
 - Soltada antes del punto, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre.
 
@@ -106,11 +107,12 @@ Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su co
 - La señal se prende al 60 % y se apaga recién cuando la fila vuelve por debajo del 55 %, así que no titila con el dedo apoyado en el punto. Al apagarse, el ícono y la palabra vuelven al borde.
 - Lo que se ve y lo que hace soltar coinciden siempre: entre el 55 % y el 60 %, soltar ejecuta la acción si la señal está prendida y no hace nada si está apagada.
 - El cambio es una animación corta, o ninguna si la persona pidió reducir el movimiento.
-- La señal existe solo mientras hay un dedo sobre la fila.
+- La señal existe solo mientras hay un dedo sobre la fila, y solo en un toque que la deslizó hacia la izquierda.
 
 **Qué nunca ejecuta nada**
 
 - Una fila soltada a la mitad de su ancho o menos, medido desde la fila cerrada.
+- Un toque que no deslizó la fila hacia la izquierda, aunque la fila esté más allá del punto. Pasa cuando la fila todavía está volviendo después de ejecutar su acción y se la toca, se la arrastra hacia la derecha o se empieza a mover la lista desde ella: no se ve la señal, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre. Si en cambio ese toque la desliza otra vez hacia la izquierda, valen las reglas de arriba.
 - Un toque que el celular cancela. Después de uno, la señal no vuelve hasta que todos los dedos dejaron la fila y empieza un toque nuevo.
 - Un scroll vertical, el gesto de volver, la rueda del mouse, un trackpad o el foco.
 - Una acción no disponible: tampoco muestra la señal, y la fila se ve y se mueve como sin la opción. Vale cómo está la acción en el momento de soltar.
@@ -218,7 +220,7 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite, cuándo empieza y cuándo termina el estado de "El aspecto del contenido mientras la fila se mueve" y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
-De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55 %, el último de dos dedos, un toque cancelado, el movimiento sin ningún dedo sobre la fila, una acción no disponible, la fila sin la opción, una fila de ancho cero, la ejecución con su cierre y hasta dónde abre el foco. Con toque real, el comportamiento se comprobó a mano en Chromium al construir la opción, y el resultado está en el PR. Como ninguna pantalla la prende, todavía no hay una prueba de navegador que la recorra.
+De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55 %, el último de dos dedos, un toque cancelado, el movimiento sin ningún dedo sobre la fila, un toque sobre la fila que está volviendo, con y sin un nuevo deslizamiento hacia la izquierda, una acción no disponible, la fila sin la opción, una fila de ancho cero, la ejecución con su cierre y hasta dónde abre el foco. Con toque real, el comportamiento se comprobó a mano en Chromium al construir la opción, y el resultado está en el PR. Como ninguna pantalla la prende, todavía no hay una prueba de navegador que la recorra.
 
 El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/slidingRowLook.spec.ts`, sobre una fila de deudor de Customers, en claro y en oscuro y a 320, 390 y 430 px:
 
@@ -247,7 +249,7 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 ### El deslizamiento entero, en una fila con la opción (GH-2499)
 
 1. **Un solo movimiento**: desde la fila cerrada o abierta, un deslizamiento soltado más allá del punto ejecuta la acción exactamente 1 vez, como un toque, y la fila termina cerrada.
-2. **Sin accidentes**: la acción se ejecuta 0 veces al soltar antes del punto y en cada caso de "Qué nunca ejecuta nada". Lo que se ve antes de soltar coincide siempre con lo que pasa al soltar.
+2. **Sin accidentes**: la acción se ejecuta 0 veces al soltar antes del punto y en cada caso de "Qué nunca ejecuta nada", incluido un toque sobre la fila que todavía está volviendo. Lo que se ve antes de soltar coincide siempre con lo que pasa al soltar.
 3. **Sin la opción, nada cambia**: la fila se ve y se comporta como siempre, también con teclado y con lector de pantalla.
 
 ### En Customers, en el celular (GH-2455)
