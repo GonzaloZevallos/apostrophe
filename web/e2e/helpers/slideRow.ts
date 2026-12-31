@@ -70,17 +70,18 @@ export async function withTouch(page: Page, gesture: (client: CDPSession) => Pro
   }
 }
 
-/** Moves the finger that is down from `from` to the abscissa `toX`, in steps. */
-async function moveTouch(client: CDPSession, from: Point, toX: number): Promise<void> {
+/** Moves the finger that is down from `from` to `to`, in steps. */
+async function moveTouch(client: CDPSession, from: Point, to: Point): Promise<void> {
   for (let step = 1; step <= SWIPE_STEPS; step += 1) {
-    const x = from.x + ((toX - from.x) * step) / SWIPE_STEPS
-    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from.y }] })
+    const x = from.x + ((to.x - from.x) * step) / SWIPE_STEPS
+    const y = from.y + ((to.y - from.y) * step) / SWIPE_STEPS
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
   }
 }
 
 async function swipe(client: CDPSession, from: Point, to: Point): Promise<void> {
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-  await moveTouch(client, from, to.x)
+  await moveTouch(client, from, to)
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
@@ -178,27 +179,36 @@ export async function slideAndCollect(page: Page, name: string, beforeTap?: () =
 
 /** A real finger on a row, down from its first move until it lifts. */
 export interface HeldTouch {
-  /** Takes the finger to `distance` px left of where it goes down, putting it down first. */
-  slideTo: (distance: number) => Promise<void>
+  /** Takes the finger to `distance` px left of where it goes down (a negative one is to its right)
+   * and `up` px above it, putting it down first. */
+  slideTo: (distance: number, up?: number) => Promise<void>
   lift: () => Promise<void>
   /** The phone takes the touch away: a `touchcancel`, after which there is nothing to lift. */
   cancel: () => Promise<void>
 }
 
-/** Runs `gesture` with a finger that it holds on the on-screen row, lifted at the end at the latest. */
-export async function holdRowTouch(page: Page, row: Locator, gesture: (finger: HeldTouch) => Promise<void>): Promise<void> {
+/** Runs `gesture` with a finger that it holds on the on-screen row, lifted at the end at the latest.
+ * It goes down at the row's mid-height, `startAt` px from the row's left edge: by default near its
+ * right edge. */
+export async function holdRowTouch(
+  page: Page,
+  row: Locator,
+  gesture: (finger: HeldTouch) => Promise<void>,
+  startAt?: number,
+): Promise<void> {
   await withTouch(page, async (client) => {
     const box = await settledBox(row)
-    const from = { x: box.x + box.width - BACK_STRIP_PX, y: box.y + box.height / 2 }
-    /** How far the finger is from `from`, or `null` while it is up. */
-    let held: number | null = null
-    const slideTo = async (distance: number): Promise<void> => {
+    const from = { x: box.x + (startAt ?? box.width - BACK_STRIP_PX), y: box.y + box.height / 2 }
+    /** Where the finger is, or `null` while it is up. */
+    let held: Point | null = null
+    const slideTo = async (distance: number, up = 0): Promise<void> => {
       if (held === null) {
         await expectFingerOnRow(row, from, 'the held finger lands on the row')
         await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
       }
-      await moveTouch(client, { x: from.x - (held ?? 0), y: from.y }, from.x - distance)
-      held = distance
+      const to = { x: from.x - distance, y: from.y - up }
+      await moveTouch(client, held ?? from, to)
+      held = to
     }
     const lift = async (): Promise<void> => {
       if (held === null) return
