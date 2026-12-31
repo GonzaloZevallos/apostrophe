@@ -20,6 +20,7 @@ TOKEN = "123456789:top-secret-bot-token"
 OWN_CHAT = "987654321"
 CHANNEL = "@mi_canal_privado"
 HEADER = "Encabezado secreto"
+SENT = [(TOKEN, OWN_CHAT)]
 Arrange = Callable[[TestClient, Engine, FakeTelegram], None]
 
 
@@ -146,17 +147,21 @@ def _record_sends(telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch) -> li
 
 
 @pytest.mark.parametrize(
-    ("arrange", "code"),
+    ("arrange", "code", "sends"),
     [
-        (_without("token_ciphertext"), "token_required"),
-        (_without("own_chat"), "own_chat_required"),
-        (_over_the_limit, "too_long"),
-        (_telegram_fails(TelegramRefused(SendRefusal.TOKEN_INVALID)), "token_invalid"),
-        (_telegram_fails(TelegramRefused(SendRefusal.CHAT_NOT_STARTED)), "own_chat_not_started"),
-        (_telegram_fails(TelegramRefused(SendRefusal.CHAT_NOT_FOUND)), "own_chat_not_found"),
-        (_telegram_fails(TelegramRefused(SendRefusal.NO_RIGHTS)), "test_failed"),
-        (_telegram_fails(TelegramRefused(SendRefusal.OTHER)), "test_failed"),
-        (_telegram_fails(TelegramUnreachable()), "telegram_unreachable"),
+        (_without("token_ciphertext"), "token_required", []),
+        (_without("own_chat"), "own_chat_required", []),
+        (_over_the_limit, "too_long", []),
+        (_telegram_fails(TelegramRefused(SendRefusal.TOKEN_INVALID)), "token_invalid", SENT),
+        (
+            _telegram_fails(TelegramRefused(SendRefusal.CHAT_NOT_STARTED)),
+            "own_chat_not_started",
+            SENT,
+        ),
+        (_telegram_fails(TelegramRefused(SendRefusal.CHAT_NOT_FOUND)), "own_chat_not_found", SENT),
+        (_telegram_fails(TelegramRefused(SendRefusal.NO_RIGHTS)), "test_failed", SENT),
+        (_telegram_fails(TelegramRefused(SendRefusal.OTHER)), "test_failed", SENT),
+        (_telegram_fails(TelegramUnreachable()), "telegram_unreachable", SENT),
     ],
     ids=[
         "token_required",
@@ -178,6 +183,7 @@ def test_each_refusal_answers_its_code_and_writes_and_sends_nothing(
     monkeypatch: pytest.MonkeyPatch,
     arrange: Arrange,
     code: str,
+    sends: list[tuple[str, str]],
 ) -> None:
     _with_an_outdated_pin(client, telegram)
     arrange(client, engine, telegram)
@@ -189,8 +195,7 @@ def test_each_refusal_answers_its_code_and_writes_and_sends_nothing(
 
     assert response.status_code == 422, response.text
     assert response.json()["code"] == f"pinned_catalog.{code}"
-    refused_unsent = code in ("token_required", "own_chat_required", "too_long")
-    assert tried == ([] if refused_unsent else [(TOKEN, OWN_CHAT)])
+    assert tried == sends
     assert telegram.calls == []
     assert _row(engine) == before
     _assert_nothing_secret(response.text, caplog.text)
