@@ -21,6 +21,11 @@
   "catalog": {
     "description": "Description"
   },
+  "photo": {
+    "title": "Photo",
+    "name": "Photo of {{product}}",
+    "loadFailed": "The photo did not load."
+  },
   "catalogEdit": {
     "backToTheOriginal": "Back to the original",
     "discardTheMessage": "Discard the message?"

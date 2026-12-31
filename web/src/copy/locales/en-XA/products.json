@@ -21,6 +21,11 @@
   "catalog": {
     "description": "⟦Ðèšçřìṗťìöň·~·~⟧"
   },
+  "photo": {
+    "title": "⟦Ṗĥöťö·~⟧",
+    "name": "⟦Ṗĥöťö öḟ {{product}}·~·~⟧",
+    "loadFailed": "⟦Ťĥè ṗĥöťö đìđ ňöť łöåđ.·~·~·~·~·⟧"
+  },
   "catalogEdit": {
     "backToTheOriginal": "⟦ßåçķ ťö ťĥè öřìĝìňåł·~·~·~·⟧",
     "discardTheMessage": "⟦Ðìšçåřđ ťĥè ṁèššåĝè?·~·~·~·⟧"

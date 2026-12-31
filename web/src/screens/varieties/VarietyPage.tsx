@@ -64,6 +64,7 @@ import { readForm, useOpenForm } from './varietyForms'
 import VarietyRemoval from './VarietyRemoval'
 import VarietyPricesSection from './VarietyPricesSection'
 import TodayPricesCard from './TodayPricesCard'
+import PhotoSection from './PhotoSection'
 import { todayPriceRows } from './todayPriceRows'
 import VarietyStockSection from './VarietyStockSection'
 import { useBackParent } from '../../shell/useBackParent'
@@ -94,12 +95,13 @@ function useNoGuard(): LeaveGuard {
 }
 
 export default function VarietyPage({ varietyId }: { varietyId: number }) {
-  return <VarietyPageView varietyId={varietyId} useGuard={useLeaveGuard} publishRecord />
+  // Keyed by the Product: no state of one Product's page reaches another's.
+  return <VarietyPageView key={varietyId} varietyId={varietyId} useGuard={useLeaveGuard} publishRecord />
 }
 
 /** The page drawn behind the price modal (`VarietiesLayout`), with no leave guard of its own. */
 export function VarietyPageBehind({ varietyId }: { varietyId: number }) {
-  return <VarietyPageView varietyId={varietyId} useGuard={useNoGuard} publishRecord={false} />
+  return <VarietyPageView key={varietyId} varietyId={varietyId} useGuard={useNoGuard} publishRecord={false} />
 }
 
 function VarietyPageView({
@@ -360,6 +362,9 @@ function VarietyPageView({
         )}
 
         <TodayPricesCard rows={todayPriceRows(variety.current_price, variety.unit, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
+
+        {/* Not `!== null`: an answer without the field has no photo either. */}
+        {typeof variety.photo_version === 'string' && <PhotoSection productId={varietyId} productName={variety.name} version={variety.photo_version} />}
 
         <VarietyPricesSection
           varietyId={varietyId}

@@ -5314,6 +5314,42 @@ a.boton--enlace {
   color: var(--acento);
 }
 
+/* The photo's area (`PhotoArea`): as wide as the card's content and 240 px tall (the owner's size)
+ * while it loads, once loaded and failed, so nothing below it moves. The photo is shown whole,
+ * never cropped, and `color: transparent` keeps its alt text unpainted while it loads. */
+.photo-area {
+  flex: none;
+  block-size: 240px;
+  background: var(--papel);
+  border-radius: var(--radio-campo);
+}
+
+.photo-area__image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  color: transparent;
+}
+
+.photo-area__failed {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-xs);
+  block-size: 100%;
+  margin: 0;
+  padding: var(--espacio-md);
+  text-align: center;
+  font-size: 14px;
+  color: var(--tinta2);
+}
+
+.photo-area__failed svg {
+  flex: none;
+}
+
 /* The controls of a variety's page: the sections' buttons and the switch, and the removal
  * group's, tap without a double-tap zoom and select no text. Each keeps its 44 x 44 target. */
 .seccion-variedad .boton,
