@@ -146,6 +146,7 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
   archived: false,
   current_price: null,
   unit: GRAM_UNIT,
+  photo_version: null,
 }))
 
 /**
@@ -179,7 +180,7 @@ const TWELVE_TYPES = Array.from({ length: 12 }, (_unused, index) => ({
 }))
 
 /** The one archived Variety `GET /api/products?archived=true` answers on the stock entry sheet. */
-export const ANCIENT_VARIETY = { id: 9999, name: 'Variedad antigua', archived: true, current_price: null, unit: GRAM_UNIT }
+export const ANCIENT_VARIETY = { id: 9999, name: 'Variedad antigua', archived: true, current_price: null, unit: GRAM_UNIT, photo_version: null }
 
 /** Entry 1 pointed at a Variety that is archived: no listed Variety has this id. */
 const ARCHIVED_ENTRY = {
@@ -411,7 +412,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: 'Units take whole numbers only.',
     reads: [
       { path: /^\/api\/withdrawal-reasons$/, status: 200, body: TWELVE_REASONS },
-      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit' }] },
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit', photo_version: null }] },
     ],
   },
   {
@@ -510,7 +511,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     ],
     visible: 'Grams allow up to 2 decimals.',
     reads: [
-      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' }] },
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram', photo_version: null }] },
     ],
   },
   {

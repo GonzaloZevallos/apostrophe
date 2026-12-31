@@ -545,6 +545,11 @@ describe('the registry step rule', () => {
 const CONVERTED_ROWS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
   Entrar: [['fill.label', 'Email address'], ['fill.label', 'Password'], ['click', 'Sign in']],
   EntrarOscuro: [['fill.label', 'Email address'], ['fill.label', 'Password'], ['click', 'Sign in']],
+  OnboardingListo: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoCompu: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoOscuro: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoCompuOscuro: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoTexto130: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
 }
 
 /** The `[field, text]` pairs of one step that are texts of the page. */
