@@ -8,8 +8,8 @@
 ![React 19](https://img.shields.io/badge/react-19-blue.svg)
 [![Built by agentic-system](https://img.shields.io/badge/built%20by-agentic--system-1f6f4a.svg)](https://github.com/GonzaloZevallos/agentic-system)
 
-Un back office para negocios chicos, pensado primero para el celular: ventas, stock, quién
-te debe qué, gastos y resultados. La mayor parte del código no la escribo yo. La escribe mi
+Un CRM de ventas para negocios chicos, pensado primero para el celular: clientes, ventas,
+quién te debe qué, stock, gastos y resultados. La mayor parte del código no la escribo yo. La escribe mi
 sistema multi-agente, [agentic-system](https://github.com/GonzaloZevallos/agentic-system):
 toma un issue de GitHub y lo convierte en un pull request revisado y con tests.
 
@@ -34,16 +34,17 @@ en inglés y todavía no se ve así. El español como segundo idioma es el
 ## Por qué existe
 
 Arrancó con el negocio chico de un amigo. Vende productos por unidad y por peso a unas
-decenas de clientes fijos, que le piden por Telegram o WhatsApp. Llevaba todo en una
-planilla, y se rompía justo donde se pierde plata:
+decenas de clientes fijos, que le piden por Telegram o WhatsApp. El dueño necesitaba cuatro
+cosas que son fáciles de hacer mal y que, cuando salen mal, cuestan plata:
 
-- Saldar una deuda la pisaba. No quedaba fecha de pago ni había pagos parciales.
-- El cliente era texto libre, así que una persona terminaba siendo dos deudores.
-- Un pedido con dos productos eran dos filas.
-- La ganancia se caía a cero la semana que reponía mercadería.
+- Pagos que guarden su fecha, también los parciales.
+- Un solo registro por cliente, para que una persona nunca termine siendo dos deudores.
+- Una sola venta por pedido, tenga los productos que tenga.
+- Una ganancia que no se caiga la semana que repone mercadería.
 
-apostrophe reemplaza esa planilla. Con una sola instalación andan varios negocios, y sus datos
-nunca se mezclan. Lo armo para el dueño del negocio, con el celular en la mano, entre pedido y
+De ahí creció hasta ser un CRM de ventas: la historia y el saldo de cada cliente, las ventas,
+el stock, los gastos y los resultados, todo en un lugar. Con una sola instalación andan varios
+negocios, y sus datos nunca se mezclan. Lo armo para el dueño del negocio, con el celular en la mano, entre pedido y
 pedido. En la compu también anda, pero cuando hay que elegir, gana el celular.
 
 ## Qué hace
@@ -72,8 +73,7 @@ Lo que ya está:
   ver datos de otro negocio, ni siquiera que existe. Los tests lo controlan en cada ruta.
 - **No asume nada del negocio.** Unidades, símbolo de moneda, decimales y medios de pago
   son configuración con valores neutros. No hay un rubro metido a mano en el código.
-- **Primeros pasos e importación.** Una configuración inicial guiada y corta, y una
-  importación única desde la planilla vieja.
+- **Primeros pasos.** Una configuración inicial guiada y corta.
 - **Claro y oscuro**, según lo que tengas en el celular.
 
 Lo que viene (issues abiertos): el rediseño de arriba ([#494](https://github.com/GonzaloZevallos/apostrophe/issues/494)),
