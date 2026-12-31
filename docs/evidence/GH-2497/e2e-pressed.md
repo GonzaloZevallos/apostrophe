@@ -26,7 +26,8 @@ It rebuilds the front (`vite build`) before each run.
 The finger is real (DevTools protocol, held still, ended with `touchCancel`), but `:active` is
 forced with `CSS.forcePseudoState` while it is down, because no Chromium tried sets it for a held
 injected touch. So this run proves the styles of a pressed row, not that a finger starts the
-press, and nothing here shows what iOS does. Whether that is enough is for a person to decide.
+press, and nothing here shows what iOS does. The owner accepted the forced state, and checks what a
+real iPhone shows after the change lands.
 
 The spec does check how the real touch ends: the row's link must hear `touchcancel` and nothing
 else. With `touchCancel` changed to `touchEnd` for one run, `light at 390 px` failed with
@@ -36,8 +37,9 @@ else. With `touchCancel` changed to `touchEnd` for one run, `light at 390 px` fa
 ## Browser builds tried for a press from the held touch
 
 Playwright 1.63.0, on Linux. The full Chromium builds need a short `TMPDIR`: with a long one they
-abort at startup with "Socket path too long". `$SHORT` is such a directory. Every run sent one
-`touchStart`, then read `matches(':active')` every 100 ms; `0` is not pressed.
+abort at startup with "Socket path too long". `$SHORT` is such a directory. Each run held one
+touch (a `touchStart`, or the long `synthesizeTapGesture`) and read `matches(':active')` about every
+100 ms; `0` is not pressed.
 
 | Build | How | Readings |
 |---|---|---|

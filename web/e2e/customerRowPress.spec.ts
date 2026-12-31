@@ -109,8 +109,8 @@ async function forcedActive(client: CDPSession, link: Locator, during: () => Pro
 }
 
 /** Holds one real finger still on the link's centre, reads the row pressed, and cancels the touch.
- * `:active` is forced: no Chromium build tried sets it for a held DevTools touch, only briefly for
- * a finished tap (`docs/evidence/GH-2497/e2e-pressed.md`). */
+ * `:active` is forced: no Chromium build tried sets it for a held DevTools touch
+ * (`docs/evidence/GH-2497/e2e-pressed.md`). */
 async function readHeld(page: Page, link: Locator): Promise<Reading> {
   const box = await settledBox(link)
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
