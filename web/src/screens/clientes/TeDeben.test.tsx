@@ -55,6 +55,8 @@ test('on a phone each debtor row slides to its one "Collect from {name}" link, w
     const card = screen.getByRole('link', { name: new RegExp(`${name}.*owes you since`) })
     const row = collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)
     expect(row).toContainElement(card)
+    // The full slide is on: its marker is in the row. It has no role or text to find it by.
+    expect(row!.querySelector('.sliding-row__marker')).not.toBeNull()
     // The sliding row holds the link inside its content, so the marker is not the link's own parent.
     expect(card.parentElement).not.toBe(row)
     expect(card.querySelector('svg')).toBeNull()
