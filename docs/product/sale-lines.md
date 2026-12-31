@@ -97,7 +97,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - La Unit de la fila es la del Product en la respuesta de products, o null si ya no viene.
 - La fila monta el `QuantityField` (quantity-field.md, "Fila de línea de New sale"): la cantidad se tipea en la propia fila a partir de `line.quantityText`, y cada cambio llega al borrador con `writeQuantity(productId, text, checked)`.
 - Una línea rechazada nunca es `decreaseOnly`: con un texto vacío o 0, el + da 1; con un texto que no se puede leer en la Unit, − y + quedan desactivados; con la Unit en null, el campo queda fijo.
-- Una línea sin precio en la fecha de la Sale es `decreaseOnly`: se baja con − hasta 1, la cifra no se tipea y el lugar del + queda vacío.
+- Una línea sin precio en la fecha de la Sale es `decreaseOnly`: se baja con − de a 1 mientras el resultado quede por encima de 0 (1,50 pasa a 0,50), la cifra no se tipea y el lugar del + queda vacío.
 - Ejemplo: después de un + que deja "2" y un cambio de fecha que saca el Product de la respuesta, la Unit pasa a null, el campo queda fijo con los dos pasos desactivados y sigue mostrando "2".
 
 ### Base para el `QuantityField` en la fila (GH-1527 parte 1)
@@ -166,7 +166,7 @@ Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantit
   - Si el Product ya no está, debajo y sin tocar nada va una línea `FieldRefusal` con el Attention icon y el texto de `lineProductGone`. Una cantidad rechazada no dibuja esa línea: su oración la dibuja el `QuantityField` al salir del campo (quantity-field.md, "Rechazos y marcas").
   - La línea va dentro del `li` de la fila, en su propio bloque. La fila es una columna (`nv-productos__fila--linea`), y el nombre, el precio y el campo van en su propia línea flex (`nv-productos__linea`), con 44 px de alto tocable. La línea de rechazo nunca comparte renglón con el nombre, ocupa todo el ancho y se parte en varios renglones si hace falta.
   - Un Product que la respuesta de products ya no trae, por ejemplo después de un cambio de fecha, se lee "This product is no longer available. Remove the line.".
-  - La fila muestra dos Attention icons, uno en "No price" y otro en la línea de rechazo. Que queden los dos lo decide el dueño.
+  - La fila muestra dos Attention icons, uno en "No price" y otro en la oración de rechazo, cuando esa oración está a la vista: la de la fila para un Product que ya no está, o la del campo para una cantidad rechazada ya chequeada. Que queden los dos lo decide el dueño.
 - **Mientras llega la respuesta de una fecha**: con las lecturas refrescando (`status` distinto de `ready`), una línea cuyo Product ya no está muestra la marca Loading, sin el texto del rechazo, porque el read puede cambiar con la respuesta. El texto aparece cuando las lecturas vuelven a estar listas.
 - **Línea con precio sin respuesta**: una línea que está en `priced` y que el cálculo de precio dejó sin respuesta sigue tirando un error en `pricedRows`. Nunca se muestra como "No price".
 - **Controles**: son los del `QuantityField` (ver "Pasos"). Una línea sin precio en 1 no tiene paso en la fila: el − está desactivado y el lugar del + vacío, así que la salida es el detalle de línea. El toque que abre el detalle de la línea queda como está, y no se agrega ningún control.

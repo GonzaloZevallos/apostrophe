@@ -69,7 +69,7 @@ Desde la parte 3 de GH-1649 (decisión 1 del humano): con un Product conocido y 
 
 - Primero se decide si la línea está rechazada, es decir, si está en la lectura de líneas rechazadas, y por qué causa: texto rechazado (la Unit se conoce) o Product que ya no se ofrece (Unit null). Una línea rechazada nunca es solo-bajar: sigue siendo tipeable, con los pasos que permite `stepQuantity`.
 - `decreaseOnly` vale `!refused && pricing.kind === 'priced' && linePricing === null`. Se deriva en cada render y nunca se guarda en el borrador.
-- Una línea solo-bajar (sin precio en la fecha de la Sale) se puede bajar con − hasta 1. En 1, − queda desactivado; el lugar del + queda vacío y la cifra no se tipea. Cuando la fecha vuelve a un día con precio, la línea vuelve a ser editable en su cantidad actual, sin rechazo y cotizada.
+- Una línea solo-bajar (sin precio en la fecha de la Sale) se puede bajar con − de a 1 mientras el resultado quede por encima de 0 (1,50 pasa a 0,50). En 1 o menos, − queda desactivado; el lugar del + queda vacío y la cifra no se tipea. Cuando la fecha vuelve a un día con precio, la línea vuelve a ser editable en su cantidad actual, sin rechazo y cotizada.
 
 ### Rechazos y marcas
 
