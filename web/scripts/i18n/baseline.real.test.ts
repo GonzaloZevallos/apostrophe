@@ -58,7 +58,8 @@ describe('the real copy files', () => {
     const expectedRows = mapped.reduce((total, source) => total + committed.filter((entry) => entry.source === source).length, 0)
 
     expect(files).toHaveLength(listed.length)
-    expect(mappedRows(files, committed).rows).toHaveLength(expectedRows)
+    const { rows, data } = mappedRows(files, committed)
+    expect(rows.length + data.length).toBe(expectedRows)
     const excepted = exceptedRows(exceptions, committed, files, modules, loadBundle('en'))
     expect(mappingProblems(files, committed, loadBundle('en'), excepted)).toEqual([])
   })
