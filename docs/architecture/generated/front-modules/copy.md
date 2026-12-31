@@ -36,7 +36,6 @@ subgraph src["src"]
     src_copy_limits_ts["limits.ts"]
     src_copy_logoRefusals_ts["logoRefusals.ts"]
     src_copy_logoSettings_ts["logoSettings.ts"]
-    src_copy_onboarding_ts["onboarding.ts"]
     src_copy_payments_ts["payments.ts"]
     src_copy_photoRefusals_ts["photoRefusals.ts"]
     src_copy_pinnedCatalog_ts["pinnedCatalog.ts"]
@@ -73,9 +72,6 @@ src_copy_inicio_ts-->src_copy_common_ts
 src_copy_inicio_ts-->src_copy_limits_ts
 src_copy_logoRefusals_ts-->src_copy_limits_ts
 src_copy_logoSettings_ts-->src_copy_limits_ts
-src_copy_onboarding_ts-->src_copy_baselineArgs_ts
-src_copy_onboarding_ts-->src_copy_limits_ts
-src_copy_onboarding_ts-->src_copy_onboarding_ts
 src_copy_payments_ts-->src_copy_baselineArgs_ts
 src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts
