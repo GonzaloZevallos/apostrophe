@@ -7,6 +7,7 @@
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 - Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
 - Cuando recorro Customers en el celular y presiono una fila, quiero que se vea un relleno suave y redondeado alrededor de toda la fila, con aire alrededor de las cifras, para saber sobre qué Customer tengo el dedo y seguir leyendo lo que debe. (Parte 3 de GH-2497. Afina el job de saber quién debe y cuánto; no es un trabajo nuevo.)
+- Cuando recorro en el celular a los que me deben, entre pedidos o en medio de un chat, y ya sé a quién le voy a cobrar, quiero que un solo deslizamiento hasta el fondo ejecute la acción de esa fila, para empezar a cobrar en un solo movimiento sin tener que apuntarle después a un botón. (GH-2499. Afina el job de GH-2455; no es un trabajo nuevo. La pieza ya lo permite como opción, y todavía ninguna pantalla la prende.)
 
 # Sliding row
 
@@ -65,6 +66,7 @@ Recibe:
 
 - `children`: el contenido de la fila, que lleva su propio link.
 - `actions`: una o más acciones ya armadas, en orden; la última queda en el extremo derecho.
+- `fullSlide`: opcional y apagada por defecto. Prende "El deslizamiento entero" (abajo) y solo se acepta cuando hay exactamente una acción.
 
 Exporta:
 
@@ -79,10 +81,43 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 - Al deslizarla hacia la izquierda aparecen todas sus acciones, en el orden dado.
 - El movimiento es el scroll propio del navegador, que se detiene en la fila cerrada o en la fila abierta. No hay código que siga el dedo.
 - Un celular como el iPhone deja estirar la fila un poco más allá de su final mientras el dedo tira. Al soltarla, vuelve al mismo lugar de siempre. Qué se ve en ese espacio de más lo dice "El aspecto de una acción".
-- Deslizar no abre el link de la fila ni dispara una acción.
+- Deslizar no abre el link de la fila ni dispara una acción. La única excepción es una fila con la opción de "El deslizamiento entero", soltada más allá del punto.
 - Una franja transparente en el borde izquierdo, del ancho del margen de la página, queda fuera del deslizamiento para el gesto de volver del celular. No ocupa lugar en la fila.
 - El movimiento es suave solo si la persona no pidió reducir el movimiento.
 - Las acciones siguen disponibles para las tecnologías de asistencia con la fila cerrada.
+
+### El deslizamiento entero (parte 1 de GH-2499)
+
+Una opción de la pieza, `fullSlide`, para que deslizar la fila casi hasta el fondo alcance para ejecutar su única acción, sin tocarla después. **Todavía ninguna pantalla la prende**: en toda la app, deslizar una fila sigue sin ejecutar nada.
+
+Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su comportamiento son los del resto de este documento. Con la opción, deslizar solo una parte y tocar la acción sigue funcionando igual.
+
+**Cuándo se ejecuta**
+
+- El punto está al 60 % del ancho de la fila, medido desde la fila cerrada, también cuando el deslizamiento empieza con la fila abierta.
+- Cuenta solo dónde está la fila cuando la deja el último dedo, nunca la velocidad ni el movimiento posterior. Con dos dedos sobre la fila, levantar uno no ejecuta nada.
+- Soltada más allá del punto, la acción se ejecuta una sola vez, exactamente como con un toque, y la fila termina cerrada.
+- Soltada antes del punto, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre.
+
+**Qué se ve antes de soltar**
+
+- El color de la acción llena todo el espacio que deja la fila, antes y después del punto. El color no cambia al llegar al punto.
+- Hasta el punto, el ícono y la palabra se quedan en el borde de la pantalla. Más allá del punto, pasan juntos a quedar pegados al contenido, sin taparlo nunca. Esa es la señal de que soltar ejecuta la acción.
+- La señal se prende al 60 % y se apaga recién cuando la fila vuelve por debajo del 55 %, así que no titila con el dedo apoyado en el punto. Al apagarse, el ícono y la palabra vuelven al borde.
+- Lo que se ve y lo que hace soltar coinciden siempre: entre el 55 % y el 60 %, soltar ejecuta la acción si la señal está prendida y no hace nada si está apagada.
+- El cambio es una animación corta, o ninguna si la persona pidió reducir el movimiento.
+- La señal existe solo mientras hay un dedo sobre la fila.
+
+**Qué nunca ejecuta nada**
+
+- Una fila soltada a la mitad de su ancho o menos, medido desde la fila cerrada.
+- Un toque que el celular cancela. Después de uno, la señal no vuelve hasta que todos los dedos dejaron la fila y empieza un toque nuevo.
+- Un scroll vertical, el gesto de volver, la rueda del mouse, un trackpad o el foco.
+- Una acción no disponible: tampoco muestra la señal, y la fila se ve y se mueve como sin la opción. Vale cómo está la acción en el momento de soltar.
+
+El uso con teclado y con lector de pantalla no cambia: una acción que recibe el foco abre la fila solo hasta el ancho de la propia acción.
+
+La señal se marca en la fila con el atributo `data-full-slide`, que `SlidingRow.tsx` escribe directamente en el DOM, como `data-slid`.
 
 ### El aspecto del contenido mientras la fila se mueve
 
@@ -111,8 +146,8 @@ Decisión del dueño (Design 1: A):
 
 - El espacio de más toma el color propio de la última acción, disponible, no disponible o presionada, como un solo bloque sin costura. Nunca se ve ahí el fondo de la página.
 - Presionada, el anillo interior se queda dentro del botón y el espacio de más conserva el color del bloque. Ese anillo no cuenta como una costura.
-- El ícono y la palabra conservan su tamaño y su lugar en el botón, y se mueven con la fila.
-- Ese color no le suma ancho a la fila, no cambia el lugar donde se detiene, no tapa ninguna acción anterior y no asoma en una fila cerrada.
+- El ícono y la palabra conservan su tamaño y su lugar en el botón, y se mueven con la fila. Con "El deslizamiento entero" prendido, el botón entero sigue en cambio las reglas de esa sección.
+- Ese color no le suma ancho a la fila, no cambia el lugar donde se detiene, no tapa ninguna acción anterior y no asoma en una fila cerrada. Con "El deslizamiento entero" prendido y la acción disponible, el espacio pintado sí es tan ancho como la fila y se puede recorrer, pero la fila abierta se detiene igual en el ancho de la acción.
 
 Límite aceptado: con los colores forzados del sistema, el espacio de más no lleva el color de la acción.
 
@@ -152,6 +187,7 @@ La fila abierta se cierra cuando:
 - se mueve la página, el panel o la Sheet que la contiene, salvo mientras la sostiene el foco ("Uso sin el gesto"); el movimiento de otra fila no cuenta;
 - se la desliza de vuelta;
 - se toca una de sus acciones;
+- un deslizamiento entero ejecuta su acción, en una fila con esa opción;
 - el foco sale de sus acciones.
 
 ### Qué hace un toque con una fila abierta
@@ -173,7 +209,7 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 - Un toque que se convierte en scroll, o que el celular cancela, no cierra nada por sí mismo ni anula ningún toque. La fila se cierra solo si de verdad se mueve lo que la contiene.
 - Un toque que no produce un click, como en las zonas sin controles en Safari de iOS, igual cierra la fila, y lo que se toque o se active con el teclado después funciona como siempre.
-- Un click que no viene de un toque (`event.detail === 0`), como el del teclado, nunca se anula y nunca cierra la fila por sí mismo: sobre una acción de la fila abierta, la ejecuta y la fila sigue abierta.
+- Un click que no viene de un toque (`event.detail === 0`), como el del teclado, nunca se anula y nunca cierra la fila por sí mismo: sobre una acción de la fila abierta, la ejecuta y la fila sigue abierta. El deslizamiento entero ejecuta la acción con un click así, y por eso cierra la fila en un paso aparte.
 - Un click en un diálogo que la fila dibuja fuera de ella (un portal) no cuenta como un click dentro de la fila.
 - Si el navegador ya devolvió la fila abierta a su posición cerrada y el foco no la sostiene, el toque siguiente en otra fila funciona como siempre.
 - Si la fila abierta desaparece de la pantalla, deja de contar como abierta, aunque tuviera el foco. Un toque que en ese momento ya había empezado en otra fila marcada sigue sin abrir ni disparar nada, y el toque siguiente funciona como siempre.
@@ -182,11 +218,13 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite, cuándo empieza y cuándo termina el estado de "El aspecto del contenido mientras la fila se mueve" y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
+De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55 %, el último de dos dedos, un toque cancelado, el movimiento sin ningún dedo sobre la fila, una acción no disponible, la fila sin la opción, una fila de ancho cero, la ejecución con su cierre y hasta dónde abre el foco. Con toque real, el comportamiento se comprobó a mano en Chromium al construir la opción, y el resultado está en el PR. Como ninguna pantalla la prende, todavía no hay una prueba de navegador que la recorra.
+
 El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/slidingRowLook.spec.ts`, sobre una fila de deudor de Customers, en claro y en oscuro y a 320, 390 y 430 px:
 
 - con foco real y un toque real continuo: a mitad de camino, abierta y de vuelta en el inicio con el dedo apoyado no hay relleno; al levantar el dedo, con la fila cerrada, vuelve el relleno del foco;
 - con el aspecto de presionada, a mitad de camino y abierta: no hay relleno, sombra, achique ni aspecto de presionado en el avatar. El estado `:active` se fuerza, porque Chromium lo suelta cuando empieza el scroll; así que esta prueba demuestra los estilos, no lo que hace iOS, que se mira en un celular;
-- el ancho que se puede recorrer y el lugar donde se detiene la fila abierta no cambian.
+- el ancho que se puede recorrer y el lugar donde se detiene la fila abierta, que es el ancho de la acción y se mide después de levantar el dedo, no cambian.
 
 `web/e2e/slidingRowEdge.spec.ts` comprueba en un navegador, a 320, 390 y 430 px y en claro y oscuro, que el color de la última acción, disponible, no disponible y presionada, llegue al borde de la pantalla con la fila estirada más allá de su final, y que la acción presionada conserve su anillo interior. También comprueba que el ancho de scroll y el lugar donde se detiene la fila no cambien, y que una fila cerrada no muestre nada de la acción. El navegador de los tests no estira una fila, así que el estiramiento se simula corriendo el contenido y las acciones dentro del test: no prueba el estiramiento real de un iPhone.
 
@@ -195,7 +233,7 @@ El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/sli
 Estos criterios se comprueban en un navegador, y los del toque y el lector de pantalla en un celular. Customers es la primera pantalla donde se pueden comprobar; el conjunto completo de pruebas de toque es de una parte posterior.
 
 1. Cerrada, muestra solo su contenido, y un deslizamiento hacia la izquierda muestra todas las acciones, en orden.
-2. Deslizar nunca abre el link ni dispara una acción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
+2. Deslizar nunca abre el link ni dispara una acción, salvo un deslizamiento entero en una fila con esa opción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
 3. Una acción a la vista es fácil de leer y de tocar, mide al menos 44 x 44 px y se ve distinta cuando está presionada o no disponible.
 4. Nunca queda más de una fila abierta en la página.
 5. Con una fila abierta, tocar cualquier fila que se desliza o marcada solo la cierra, salvo las acciones de la propia fila abierta.
@@ -205,6 +243,12 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 9. Para quien desliza y toca, nada cambia por el uso sin el gesto.
 10. Con la fila estirada más allá de su final, entre la última acción y el borde de la pantalla no se ve ningún hueco ni costura, y la fila se detiene en el mismo lugar que antes.
 11. Mientras la fila se desliza, está abierta o está volviendo, su contenido muestra 0 rellenos y no queda ningún hueco entre el fondo del contenido y la acción.
+
+### El deslizamiento entero, en una fila con la opción (GH-2499)
+
+1. **Un solo movimiento**: desde la fila cerrada o abierta, un deslizamiento soltado más allá del punto ejecuta la acción exactamente 1 vez, como un toque, y la fila termina cerrada.
+2. **Sin accidentes**: la acción se ejecuta 0 veces al soltar antes del punto y en cada caso de "Qué nunca ejecuta nada". Lo que se ve antes de soltar coincide siempre con lo que pasa al soltar.
+3. **Sin la opción, nada cambia**: la fila se ve y se comporta como siempre, también con teclado y con lector de pantalla.
 
 ### En Customers, en el celular (GH-2455)
 
@@ -222,6 +266,7 @@ No hay medición de uso en la app.
 
 - Una acción "Remind" en la fila de deudor (#1374).
 - Deslizar las filas de Home o de otras listas, o deslizar en la computadora.
-- Una señal, un aviso o una explicación de que la fila se desliza.
+- Una señal, un aviso o una explicación de que la fila se desliza, o de que deslizarla entera ejecuta su acción.
+- El deslizamiento entero en una fila con más de una acción.
 - Recordar qué fila estaba abierta.
 - La forma del relleno de presionada en las filas de otras listas.
