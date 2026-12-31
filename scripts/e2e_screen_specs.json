@@ -186,6 +186,7 @@
     "web/e2e/cobroHoja.spec.ts",
     "web/e2e/cobroModal.spec.ts",
     "web/e2e/crashScreen.spec.ts",
+    "web/e2e/customerRowPress.spec.ts",
     "web/e2e/customerSheet.spec.ts",
     "web/e2e/customers.spec.ts",
     "web/e2e/flow.spec.ts",
@@ -202,6 +203,7 @@
     "web/e2e/sharedControls.spec.ts",
     "web/e2e/sheetHeader.spec.ts",
     "web/e2e/slidingRowEdge.spec.ts",
+    "web/e2e/slidingRowLook.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
   ],

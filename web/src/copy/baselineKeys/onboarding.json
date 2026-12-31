@@ -25,6 +25,12 @@
   "onboarding.ts:ONBOARDING_TEXT.discardWhatYouTyped": { "key": "onboarding:discardWhatYouTyped" },
   "onboarding.ts:ONBOARDING_TEXT.missing": { "key": "onboarding:missing", "params": ["name"] },
   "onboarding.ts:ONBOARDING_TEXT.goOnToTheSetup": { "key": "onboarding:goOnToTheSetup" },
+  "onboarding.ts:ONBOARDING_TEXT.anotherToAddNow": { "key": "onboarding:anotherToAddNow" },
+  "onboarding.ts:ONBOARDING_TEXT.withTodaysPriceAndStock": { "key": "onboarding:withTodaysPriceAndStock" },
+  "onboarding.ts:ONBOARDING_TEXT.firstAddAVariety": { "key": "onboarding:firstAddAVariety" },
+  "onboarding.ts:ONBOARDING_TEXT.addAVariety": { "key": "onboarding:addAVariety" },
+  "onboarding.ts:ONBOARDING_TEXT.varietyNamed": { "key": "onboarding:varietyNamed", "params": ["product"] },
+  "onboarding.ts:ONBOARDING_TEXT.saveTheVariety": { "key": "onboarding:saveTheVariety" },
   "onboarding.ts:ONBOARDING_TEXT.stepsCount": { "key": "onboarding:stepsCount", "params": ["step", "steps"] },
   "onboarding.ts:ONBOARDING_TEXT.thisIsWhatGotSetUp": { "key": "onboarding:thisIsWhatGotSetUp" },
   "onboarding.ts:ONBOARDING_TEXT.addMyFirstSale": { "key": "onboarding:addMyFirstSale" },
@@ -35,5 +41,8 @@
   "onboarding.ts:ONBOARDING_TEXT.varietyMany": { "key": "onboarding:varieties_other", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryOne": { "key": "onboarding:entries_one", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryMany": { "key": "onboarding:entries_other", "fill": {"count": ""}, "trim": true },
-  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
+  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" },
+  "onboarding.ts:DISCARD_DETAIL": { "key": "onboarding:discardDetail" },
+  "onboarding.ts:ONBOARDING_TEXT.back": { "key": "onboarding:back" },
+  "sales.ts:SALES_TEXT.back": { "key": "onboarding:back" }
 }

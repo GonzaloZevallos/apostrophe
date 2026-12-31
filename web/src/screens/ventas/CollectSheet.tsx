@@ -60,10 +60,10 @@
  * and the lines stay. Any other cause shows `SALES_TEXT.saleNotSaved`
  * above Collect, never the API's `detail`; the one exception is a `NetworkError` (no answer from the
  * server), which shows the existing Offline notice (`SinConexion`, with the Attention icon) in that same
- * place. Only one of the three is ever drawn, and Collect, a method change or a success clears it. On a
- * computer `SaveFailureSlot` draws them, directly above the button, in a place kept for the tallest, so the
- * button does not move; on a phone they are in the flow above the pinned actions. A failed
- * methods list never blocks a $0 sale: Collect
+ * place. Only one of the three is ever drawn, and Collect, a method change or a success clears it.
+ * `SaveFailureSlot` draws them, directly above the button, in a place kept for the tallest, so the button
+ * does not move; on a phone with the keyboard open, `app.css` draws that place at the top of the sheet.
+ * A failed methods list never blocks a $0 sale: Collect
  * is disabled only while the list is being read, the browser is online and the total is above $0.
  * The save never pauses offline (`networkMode: 'always'`), so it always ends.
  *
@@ -94,7 +94,6 @@ import Loading from '../../components/Loading'
 import MoneyInput from '../../components/MoneyInput'
 import SaveFailureSlot, { type SaveFailure } from '../../components/SaveFailureSlot'
 import Selector from '../../components/Selector'
-import SinConexion from '../../components/SinConexion'
 import Sheet, { SheetActions } from '../../components/Sheet'
 import { reportUnexpected } from '../../errorReports/report'
 import { useTranslation } from 'react-i18next'
@@ -167,7 +166,6 @@ export default function CollectSheet({
   const titleId = useId()
   const refusalId = useId()
   const listLineId = useId()
-  const notSavedId = useId()
   const methodOptions = usePaymentMethodOptions()
   const receivedId = useId()
   const receivedHelpId = useId()
@@ -390,7 +388,7 @@ export default function CollectSheet({
       node: <FieldRefusal id={refusalId}>{t('common:paymentMethodUnavailable')}</FieldRefusal>,
     })
   }
-  // The messages a computer keeps a place for. A key that is not a value of `failure` would never show.
+  // The messages the place above Collect is kept for. A key that is not a value of `failure` would never show.
   const saveFailures: (SaveFailure & { key: NonNullable<typeof failure> })[] = [
     { key: 'offline', kind: 'offline' },
     { key: 'notSaved', kind: 'refusal', words: SALES_TEXT.saleNotSaved },
@@ -517,13 +515,8 @@ export default function CollectSheet({
             </>
           )}
         </div>
-        {!computer && failure === 'offline' && <SinConexion />}
-        {!computer && failure === 'notSaved' && <FieldRefusal id={notSavedId}>{SALES_TEXT.saleNotSaved}</FieldRefusal>}
-        {!computer && failure === 'alreadySaved' && (
-          <FieldRefusal id={notSavedId}>{SALES_TEXT.saleKeyAlreadyUsed}</FieldRefusal>
-        )}
         <SheetActions>
-          {computer && <SaveFailureSlot messages={saveFailures} current={failure} />}
+          <SaveFailureSlot messages={saveFailures} current={failure} />
           <Boton
             textOnly="submit"
             type="submit"

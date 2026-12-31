@@ -22,6 +22,11 @@
     "description": "⟦Ðèšçřìṗťìöň·~·~⟧",
     "descriptionTooLong": "⟦Ťĥè đèšçřìṗťìöň ìš ťöö łöňĝ·~·~·~·~·~⟧"
   },
+  "photo": {
+    "title": "⟦Ṗĥöťö·~⟧",
+    "name": "⟦Ṗĥöťö öḟ {{product}}·~·~⟧",
+    "loadFailed": "⟦Ťĥè ṗĥöťö đìđ ňöť łöåđ.·~·~·~·~·⟧"
+  },
   "catalogEdit": {
     "backToTheOriginal": "⟦ßåçķ ťö ťĥè öřìĝìňåł·~·~·~·⟧",
     "discardTheMessage": "⟦Ðìšçåřđ ťĥè ṁèššåĝè?·~·~·~·⟧"

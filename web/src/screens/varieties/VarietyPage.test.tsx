@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Catalog, ArchivedAttributes } from '../../api/catalog'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { stubViewport } from '../../test-viewport'
 import FlashProvider from '../../flash/FlashProvider'
@@ -92,6 +94,7 @@ const CATALOG = {
   text: 'texto',
   header: '',
   footer: '',
+  catalog_language: 'english' as const,
   products: [
     { product_id: 1, name: '24K Gold', emoji: '🍪', indica_share: 70, aroma: 'Galletita y vainilla', description: null, shown: true, state: 'in' },
     { product_id: 2, name: 'Otra', emoji: null, indica_share: null, aroma: null, description: null, shown: true, state: 'in' },
@@ -913,6 +916,8 @@ describe('renaming from the page', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(await screen.findByText('Discard the change?')).toBeInTheDocument()
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard the change?' })
+    expect(within(confirm).getByText(resolveKey(englishBundle(), 'onboarding:discardDetail'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'No, keep typing' }))
     expect(screen.getByLabelText('Name')).toHaveValue('24K Gold 2')
     expect(router.state.location.state).toEqual({ form: 'rename' })

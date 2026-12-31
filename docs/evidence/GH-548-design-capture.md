@@ -174,3 +174,16 @@ El título no se recorta (`scrollWidth` igual a `clientWidth`) y el único enlac
 No se corrió el proyecto móvil de e2e por completo: queda a CI al aterrizar.
 
 Revisión final: `compare.sh --only Productos,ProductosOscuro` se corrió de nuevo sobre `f66149b2` (ambas filas «ok») y se vieron las dos comparaciones: la fila de título del teléfono muestra «Products», el botón redondo con «+» y el avatar en una línea, en claro y en oscuro, sin enlace «New product» en el cuerpo de la lista.
+
+## GH-2474: las filas de Mensaje y Negocio con `design_viewport`
+
+Ocho filas comparan la pantalla construida a 320, 1024 o 1440 px con un dibujo de 390 px (`ConfiguracionMensaje`) o de 1280 px (`ConfiguracionMensajeCompu`, `ConfiguracionNegocioCompu`). Medido cargando cada dibujo en el viewport construido de la fila, sin el override, con `readMetrics` y Geist servida en local. Ninguna fila tiene `section`, así que no hay recorte, y ningún dibujo tiene una regla `@media`.
+
+| screen | scrollWidth | innerWidth | clip x | clip right | frame width | @media |
+|---|---|---|---|---|---|---|
+| ConfiguracionMensaje320 (y Oscuro) | 390 | 320 | - | - | 390 | no |
+| ConfiguracionMensaje1024 (y Oscuro) | 1280 | 1024 | - | - | 1280 | no |
+| ConfiguracionMensaje1440 (y Oscuro) | 1440 | 1440 | - | - | 1280 | no |
+| ConfiguracionNegocio1024 (y Oscuro) | 1280 | 1024 | - | - | 1280 | no |
+
+A 320 y a 1024 px el dibujo es más ancho que el viewport. A 1440 px entra, pero el marco sigue en 1280 px y la hoja queda con 160 px en blanco. Por eso las filas de 320 px llevan `design_viewport: [390, 844]` y las demás `[1280, 920]`, solo del lado del diseño.

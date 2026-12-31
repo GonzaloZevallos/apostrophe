@@ -9,7 +9,6 @@ import type * as Self from './sales.ts'
 import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
 import { COMMON_TEXT } from './common.ts'
 import { CUSTOMERS_TEXT } from './customers.ts'
-import { ONBOARDING_TEXT } from './onboarding.ts'
 import { STOCK_TEXT } from './stock.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
@@ -321,7 +320,6 @@ export const SALES_TEXT = {
   expense: 'Expense',
   saleInProgress: 'Sale in progress',
   products: (n: number) => [n, n === 1 ? STOCK_TEXT.varietyOne : STOCK_TEXT.varietyMany].join(' '),
-  back: ONBOARDING_TEXT.back,
   expenseRecorded: 'Expense recorded',
   /** The strip's accessible name; the first argument is the count line from `SALES_TEXT.products(n)`; `amount` is the Total row's
    * figure, or `null` while the prices are being recalculated (the amount clause is dropped). */

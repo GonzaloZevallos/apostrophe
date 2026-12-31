@@ -6,9 +6,12 @@
  *
  * Each state is one step that reaches the state and then measures it with `measure`.
  *
- * On a computer a failed save's message has its place above Collect, so the button also stays put while
- * a sale saves, fails, is retried and has its message cleared; each `POST /sales` is held with
- * `page.route`.
+ * A failed save's message has its place above Collect, so the button, and on a phone what is above it,
+ * also stay put while a sale saves, fails, is retried and has its message cleared; each `POST /sales`
+ * is held with `page.route`.
+ *
+ * A phone with the keyboard open draws that place at the top of the sheet instead. The keyboard is
+ * made as Android makes it: a field takes the focus and then the window gets shorter.
  */
 
 import type { Locator, Page, Route } from '@playwright/test'
@@ -39,6 +42,7 @@ const FAILED_COMPUTER = 'The products could not load. Reload this screen to try 
 
 const daysBefore = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
 const dayAndMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`
+const isSales = (url: URL) => url.pathname === '/sales'
 const isProductsOn = (date: string) => (url: URL) => url.pathname === '/api/products' && url.searchParams.get('on') === date
 
 interface Box {
@@ -138,8 +142,11 @@ const SAVE_FAILURES = {
 
 const total = (offsets: readonly number[]): number => offsets.reduce((sum, offset) => sum + offset, 0)
 
-/** A computer's save that fails, is retried and is cleared: the button keeps `expected` throughout. */
-async function saveAndFail(page: Page, expected: Box, expectedScroll: readonly number[]): Promise<void> {
+/**
+ * A save that fails, is retried and is cleared: on a computer the button keeps `expected`'s box
+ * throughout, and on a phone every position `measure` reads equals `expected`.
+ */
+async function saveAndFail(page: Page, computer: boolean, expected: Awaited<ReturnType<typeof measure>>): Promise<void> {
   const { button } = partsOf(page)
   // What sits right before the button: the place kept for the messages.
   const place = button.locator('xpath=preceding-sibling::*[1]')
@@ -147,27 +154,32 @@ async function saveAndFail(page: Page, expected: Box, expectedScroll: readonly n
   const rowGap = await button.locator('..').evaluate((form) => Number.parseFloat(getComputedStyle(form).rowGap))
   const held: Route[] = []
   await page.route(
-    (url) => url.pathname === '/sales',
+    isSales,
     async (route) => {
       if (route.request().method() === 'POST') held.push(route)
       else await route.fallback()
     },
   )
 
-  // The button may start below the fold. The seller scrolls to it before tapping, so the test does that
-  // once, here, and allows for that one scroll only: from now on neither the box nor the scroll may
-  // change, so a scroll the app makes when a message appears or goes fails like a moved button.
-  await settleFocusScroll(page)
-  await button.scrollIntoViewIfNeeded()
-  const resting = await boxOf(button)
-  const restingScroll = await scrollOf(button)
-  const scrolled = total(restingScroll) - total(expectedScroll)
-  expect({ ...resting, y: resting.y + scrolled }, 'the button, scrolled to').toEqual(expected)
-
-  const expectStill = async (state: string): Promise<void> => {
+  let expectStill: (state: string) => Promise<void>
+  if (computer) {
+    // The button may start below the fold. The seller scrolls to it before tapping, so the test does that
+    // once, here, and allows for that one scroll only: from now on neither the box nor the scroll may
+    // change, so a scroll the app makes when a message appears or goes fails like a moved button.
     await settleFocusScroll(page)
-    expect(await boxOf(button), state).toEqual(resting)
-    expect(await scrollOf(button), `the scroll, ${state}`).toEqual(restingScroll)
+    await button.scrollIntoViewIfNeeded()
+    const resting = await boxOf(button)
+    const restingScroll = await scrollOf(button)
+    const scrolled = total(restingScroll) - total(expected.scroll ?? [])
+    expect({ ...resting, y: resting.y + scrolled }, 'the button, scrolled to').toEqual(expected.button)
+
+    expectStill = async (state) => {
+      await settleFocusScroll(page)
+      expect(await boxOf(button), state).toEqual(resting)
+      expect(await scrollOf(button), `the scroll, ${state}`).toEqual(restingScroll)
+    }
+  } else {
+    expectStill = async (state) => expect(await measure(page, false), state).toEqual(expected)
   }
 
   /** Taps Collect, measures while it saves, and then answers the save as `failure` does. */
@@ -224,8 +236,8 @@ for (const viewport of VIEWPORTS) {
       await test.step('set-up: today, Received typed and the date row open', async () => {
         await openCollect(page)
         await expect(total).toContainText('$ 4.000')
-        // The computer's steps save, so they need a method.
-        if (computer) await choosePaymentMethod(page, 'Cash')
+        // The saving steps need a method.
+        await choosePaymentMethod(page, 'Cash')
         await received.fill('5000')
         await expect(change).toContainText('Change')
         await dialog.getByRole('button', { name: /^Date, shipping and note/ }).click()
@@ -264,7 +276,10 @@ for (const viewport of VIEWPORTS) {
         return measured
       })
 
-      if (computer) await test.step('a save fails, is retried and is cleared', () => saveAndFail(page, loading.measured.button, loading.measured.scroll ?? []))
+      await test.step('a save fails, is retried and is cleared', async () => {
+        await saveAndFail(page, computer, loading.measured)
+        await page.unroute(isSales)
+      })
 
       const toFix = await test.step('something to fix: a refused Shipping charged', async () => {
         await setShipping(page, '-5')
@@ -305,3 +320,227 @@ for (const viewport of VIEWPORTS) {
     })
   })
 }
+
+type ScrollRecorder = Window & { scrolledIntoView: Element[] }
+
+/** Every `scrollIntoView` still happens, and the element it was called on is recorded. */
+async function recordScrollIntoView(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const original = Element.prototype.scrollIntoView
+    const calls: Element[] = []
+    Object.assign(window, { scrolledIntoView: calls })
+    Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+      calls.push(this)
+      original.call(this, options)
+    }
+  })
+}
+
+/** Focuses `field` and waits for the scroll the app gives it (`shell/keepFocusVisible.ts`). */
+async function focusAndAwaitScroll(field: Locator): Promise<void> {
+  const calls = () =>
+    field.evaluate((element) => (window as unknown as ScrollRecorder).scrolledIntoView.filter((one) => one === element).length)
+  const before = await calls()
+  await field.focus()
+  await expect.poll(calls, 'the focused field is scrolled to').toBeGreaterThan(before)
+}
+
+const bottomOf = (box: Box): number => box.y + box.height
+
+test.describe('Collect with the keyboard open', () => {
+  const TALL = { width: 320, height: 568 }
+  const SHORT = { width: 320, height: 300 }
+  test.use({ viewport: TALL })
+
+  test('the field and Collect stay in view, and a failure shows at the top of the sheet', async ({ page }, testInfo) => {
+    await recordScrollIntoView(page)
+    await signUpNewBusiness(page)
+    await addRepricedProduct(page, await businessToday(page))
+    await page.goto(SALE_NEW)
+    await expectNewSaleOpen(page)
+    await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
+    await openCollect(page)
+
+    const { dialog, button, received, change } = partsOf(page)
+    const sheet = dialog.locator('..')
+    const close = dialog.getByRole('button', { name: 'Close', exact: true })
+    const titleRow = close.locator('..')
+    const place = button.locator('xpath=preceding-sibling::*[1]')
+    const message = place.getByRole('alert')
+    await choosePaymentMethod(page, 'Cash')
+    await dialog.getByRole('button', { name: /^Date, shipping and note/ }).click()
+    const fields = [
+      ['Shipping charged', dialog.getByLabel('Shipping charged', { exact: true })],
+      ['Note', dialog.getByLabel('Note', { exact: true })],
+      ['Received', received],
+    ] as const
+
+    const openKeyboard = async (): Promise<void> => {
+      // The focus comes first: a window that is already short when a field takes it reports no keyboard.
+      await focusAndAwaitScroll(received)
+      await page.setViewportSize(SHORT)
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+    }
+    const closeKeyboard = async (): Promise<void> => {
+      await page.setViewportSize(TALL)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await expect(sheet).not.toHaveAttribute('data-teclado')
+    }
+    const openBox = async (locator: Locator): Promise<Box> => {
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      return boxOf(locator)
+    }
+
+    /** `--espacio-sm`: from a refusal's text to its backing's line, and clear under that line. */
+    const clearance = (): Promise<number> =>
+      sheet.evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--espacio-sm')))
+
+    /** The top scroll padding of the sheet's scrolling box, which the fields are inside. */
+    const topPadding = async (): Promise<number> => {
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      return received.evaluate((element) => {
+        let scroller = element.parentElement
+        while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement
+        return scroller === null ? Number.NaN : Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop)
+      })
+    }
+
+    /** Where a refusal's line ends: the backing and its line are the `::before` of the message's wrapper. */
+    const lineBottom = async (): Promise<number> => {
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      return message.locator('..').evaluate((wrapper) => {
+        const backing = getComputedStyle(wrapper, '::before')
+        return wrapper.getBoundingClientRect().top + Number.parseFloat(backing.top) + Number.parseFloat(backing.height)
+      })
+    }
+
+    /**
+     * Moves through the fields; each must end wholly between the top area and Collect. The top area ends
+     * where a refusal's line may lie, the lower of the title row and one clearance under the message's
+     * place, and one more clearance stays free below it.
+     */
+    const expectFieldsInView = async (state: string): Promise<void> => {
+      const clear = await clearance()
+      for (const [name, field] of fields) {
+        await focusAndAwaitScroll(field)
+        const box = await openBox(field)
+        const line = Math.max(bottomOf(await openBox(titleRow)), bottomOf(await openBox(place)) + clear)
+        expect(box.y, `${name} clear under the title row and the message's area, ${state}`).toBeGreaterThanOrEqual(line + clear)
+        expect(await topPadding(), `the scroll padding keeps that room for ${name}, ${state}`).toBeGreaterThanOrEqual(
+          line + clear,
+        )
+        expect(bottomOf(box), `${name} above Collect, ${state}`).toBeLessThanOrEqual((await openBox(button)).y)
+      }
+    }
+
+    /** The message sits one gap above Collect, in the place kept for it. */
+    const expectAboveButton = async (): Promise<void> => {
+      await expect(sheet).not.toHaveAttribute('data-teclado')
+      await expect(message).toContainText(SAVE_FAILURES.notSaved.words)
+      const gap = await button.locator('..').evaluate((foot) => Number.parseFloat(getComputedStyle(foot).rowGap))
+      expect((await boxOf(button)).y - bottomOf(await boxOf(message))).toBeCloseTo(gap, 0)
+      expect((await boxOf(button)).y - bottomOf(await boxOf(place))).toBeCloseTo(gap, 0)
+    }
+
+    const resting = await test.step('the keyboard opens', async () => {
+      await openKeyboard()
+      await expectFieldsInView('with no message')
+      const padding = await button.locator('..').evaluate((foot) => Number.parseFloat(getComputedStyle(foot).paddingBottom))
+      const box = await openBox(button)
+      expect(SHORT.height - bottomOf(box), 'Collect at its own padding above the keyboard').toBeCloseTo(padding, 0)
+      await expect(change).toBeEmpty()
+      await received.fill('5000')
+      await expect(change).toContainText('Change')
+      expect(await openBox(button), 'Collect when Change appears').toEqual(box)
+      return box
+    })
+
+    await test.step('a failed save with the keyboard closed shows above Collect', async () => {
+      await closeKeyboard()
+      await page.route(isSales, (route) =>
+        route.request().method() === 'POST' ? SAVE_FAILURES.notSaved.answer(route) : route.fallback(),
+      )
+      await button.click()
+      await expectAboveButton()
+    })
+
+    await test.step('with the keyboard open the message is at the top and covers no field', async () => {
+      await openKeyboard()
+      await expectFieldsInView('with a message')
+      expect(await openBox(button), 'Collect has not moved').toEqual(resting)
+      await expect(message).toBeVisible()
+      await expect(place.getByRole('status').or(place.getByRole('alert'))).toHaveCount(1)
+
+      const field = await openBox(received)
+      const shown = await openBox(message)
+      const title = await openBox(titleRow)
+      const collectBox = await openBox(button)
+      await testInfo.attach('collect-keyboard-320x300', {
+        body: JSON.stringify({ titleBottom: bottomOf(title), messageBottom: bottomOf(shown), field, buttonTop: collectBox.y }),
+        contentType: 'application/json',
+      })
+      expect(shown.y, 'the message is painted over the title row').toBeLessThan(bottomOf(title))
+      expect(shown.y, 'the message is at the top of the sheet').toBeLessThan(title.y + title.height / 2)
+      expect(field.y, 'the message does not cover the focused field').toBeGreaterThanOrEqual(bottomOf(shown))
+
+      const line = await lineBottom()
+      const clear = await clearance()
+      expect(line - bottomOf(shown), 'the line is clear of the text').toBeGreaterThanOrEqual(clear)
+      expect(field.y - line, 'the focused field is clear of the line').toBeGreaterThanOrEqual(clear)
+
+      // A tap goes through the message, so pointer events are turned on for the hit test alone.
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      const hit = await message.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        element.style.pointerEvents = 'auto'
+        const found = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        element.style.pointerEvents = ''
+        return element.contains(found)
+      })
+      expect(hit, 'the message is painted over the title row, not under it').toBe(true)
+
+      // A refusal that reaches past the title row, as larger system text makes it: the line follows the text.
+      await message.evaluate((element) => {
+        element.style.paddingBottom = '48px'
+      })
+      const tallBottom = bottomOf(await openBox(message))
+      expect((await lineBottom()) - tallBottom, 'the line is clear of a tall refusal').toBeCloseTo(clear, 0)
+      await message.evaluate((element) => {
+        element.style.paddingBottom = ''
+      })
+    })
+
+    await test.step('the keyboard closes and the place returns above Collect', async () => {
+      await closeKeyboard()
+      await expectAboveButton()
+    })
+
+    for (const failure of ['offline', 'alreadySaved'] as const) {
+      await test.step(`with the keyboard open ${failure} is at the top too`, async () => {
+        const { role, words, answer } = SAVE_FAILURES[failure]
+        await page.unroute(isSales)
+        await page.route(isSales, (route) => (route.request().method() === 'POST' ? answer(route) : route.fallback()))
+        await button.click()
+        const current = place.getByRole(role)
+        await expect(current).toContainText(words)
+
+        await openKeyboard()
+        // A field focused while the window was tall was not scrolled for the short one: each is focused again.
+        await expectFieldsInView(`with ${failure}`)
+        const shown = await openBox(current)
+        expect(shown.y, 'the message is painted over the title row').toBeLessThan(bottomOf(await openBox(titleRow)))
+        expect(await openBox(button), 'Collect has not moved').toEqual(resting)
+        await closeKeyboard()
+      })
+    }
+
+    await test.step('Close works under the message', async () => {
+      await openKeyboard()
+      const closeBox = await openBox(close)
+      const shown = await openBox(message)
+      expect(bottomOf(shown), 'the message lies over Close').toBeGreaterThan(closeBox.y)
+      await close.click()
+      await expect(dialog).toBeHidden()
+    })
+  })
+})

@@ -6,11 +6,13 @@
 import { LOGIN, SETTINGS, SETTINGS_ACCOUNT } from '../../routes'
 import { inAppState } from '../../components/inAppState'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
+import { queryClient as appQueryClient } from '../../queryClient'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { loadBundle } from '../../../scripts/i18n/loadBundle'
@@ -268,4 +270,50 @@ test('the password sheet follows the icon and text rule', async () => {
   await screen.findByLabelText(CURRENT_PASSWORD)
 
   expectIconAndTextRule(document.body)
+})
+
+describe('an error the password sheet catches', () => {
+  // The stack of an error thrown under test names files that are not the app's, so it would be
+  // ignored as foreign (see `errorReports/report.test.ts`).
+  let stackTraceLimit: number
+  beforeAll(() => {
+    stackTraceLimit = Error.stackTraceLimit
+    Error.stackTraceLimit = 0
+  })
+  afterAll(() => {
+    Error.stackTraceLimit = stackTraceLimit
+  })
+
+  afterEach(() => {
+    appQueryClient.clear()
+  })
+
+  test('an unexpected failure sends one report and shows the generic message', async () => {
+    // The sender knows there is a Session by `me` in the app's own cache, not the harness's.
+    appQueryClient.setQueryData(keys.me(), ME)
+    const reports: string[] = []
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/error-reports') {
+        reports.push(String(init?.body))
+        return Promise.resolve(noContent())
+      }
+      // Resolving nothing makes `api/client.ts` throw a real `TypeError`.
+      if (url === '/auth/password') return Promise.resolve(undefined as unknown as Response)
+      return Promise.resolve(jsonResponse(200, BUSINESS))
+    })
+    renderAccount(fetchMock)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
+    const sheet = within(screen.getByRole('presentation'))
+    await userEvent.type(screen.getByLabelText(CURRENT_PASSWORD), 'viejaclave123')
+    await userEvent.type(screen.getByLabelText(NEW_PASSWORD), 'nuevaclave123')
+    await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(word('common:genericError'))
+    await waitFor(() =>
+      expect(reports.map((body) => (JSON.parse(body) as { kind: unknown }).kind)).toEqual(['TypeError']),
+    )
+    expect(reports.join()).not.toContain('viejaclave123')
+    expect(reports.join()).not.toContain('nuevaclave123')
+  })
 })

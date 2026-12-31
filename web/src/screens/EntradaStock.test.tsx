@@ -596,7 +596,7 @@ test('a save marks the catalog stale, since stock changes what it says', async (
       }),
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(catalogQueryOptions().queryKey, { text: null, header: '', footer: '', products: [] })
+  client.setQueryData(catalogQueryOptions().queryKey, { text: null, header: '', footer: '', catalog_language: 'english', products: [] })
   renderForm(STOCK_ENTRY_NEW, client)
 
   await pickVariety('Sir Jack')

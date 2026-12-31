@@ -1,7 +1,8 @@
 /**
  * The tap of "Publish catalog" on Products: what it reads, what it decides and the one line
- * the seller sees under it. The POST, its failure mapping and the "Catalog published" toast
- * live only in `usePublishCatalog`; this hook decides *whether* to call it.
+ * the seller sees under it. The POST, its failure mapping and the text of the "Catalog
+ * published" toast live only in `usePublishCatalog`, which returns how the publish ended; this
+ * hook decides *whether* to call it and draws that result.
  *
  * A tap reads the readiness (`can_publish`, `publish_blocked_by` of `GET /pinned-catalog`) and
  * the first-run checklist at once, and branches only on what those reads returned:
@@ -39,7 +40,7 @@ import type { SuccessToast } from '../../components/AvisoExito'
 import { reportUnexpected } from '../../errorReports/report'
 import { SETTINGS_INTEGRATIONS } from '../../routes'
 import { usePublishCatalog } from '../usePublishCatalog'
-import type { PublishOutcome } from '../usePublishCatalog'
+import type { PublishResult } from '../usePublishCatalog'
 
 /** How long a tap waits for `/first-run` once the readiness has answered. */
 export const FIRST_RUN_WAIT_MS = 2000
@@ -63,9 +64,10 @@ export interface FirstRunRead {
 }
 
 /** What the last tap ended in; `idle` before any tap and while one is running. */
-export type TapOutcome = PublishOutcome | { kind: 'nothingToOffer' }
-
-type TapState = TapOutcome | { kind: 'published' }
+export type TapOutcome =
+  | { kind: 'idle' }
+  | Exclude<PublishResult, { kind: 'published' }>
+  | { kind: 'nothingToOffer' }
 
 const NOT_READY_KEY: Record<PublishBlockedBy, NotReadyKey> = {
   not_tested: 'products:publish.notReady.noBot',
@@ -127,12 +129,13 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const { publish, outcome, toast } = usePublishCatalog()
+  const { publish } = usePublishCatalog()
   const readiness = useQuery(readinessQuery)
   const inFlight = useRef<Promise<void> | null>(null)
   const mounted = useRef(false)
   const [pending, setPending] = useState(false)
-  const [tapState, setTapState] = useState<TapState>({ kind: 'idle' })
+  const [tapOutcome, setTapOutcome] = useState<TapOutcome>({ kind: 'idle' })
+  const [toast, setToast] = useState<SuccessToast | null>(null)
   const [settled, setSettled] = useState(() => {
     const state = queryClient.getQueryState(keys.pinnedCatalogReadiness())
     return state !== undefined && (state.status === 'success' || state.status === 'error')
@@ -144,6 +147,12 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     const timer = setTimeout(() => setSettled(true), READINESS_WAIT_MS)
     return () => clearTimeout(timer)
   }, [])
+
+  useEffect(() => {
+    if (toast === null) return
+    const timer = setTimeout(() => setToast(null), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   useEffect(() => {
     mounted.current = true
@@ -165,7 +174,7 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     } catch (caught) {
       reportUnexpected(caught)
       if (!mounted.current) return
-      setTapState(
+      setTapOutcome(
         caught instanceof NetworkError
           ? { kind: 'offline' }
           : { kind: 'failed', text: t('refusals:generic') },
@@ -180,17 +189,18 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     const answer = await firstRunWithinWait(firstRun)
     if (!mounted.current) return
     if (answer?.kind === 'checklist' && answer.nothing_qualifies) {
-      setTapState({ kind: 'nothingToOffer' })
+      setTapOutcome({ kind: 'nothingToOffer' })
       return
     }
-    await publish()
+    const result = await publish()
     if (!mounted.current) return
-    setTapState({ kind: 'published' })
+    if (result.kind === 'published') setToast(result.text)
+    else setTapOutcome(result)
   }
 
   function tap(): Promise<void> {
     if (inFlight.current !== null) return inFlight.current
-    setTapState({ kind: 'idle' })
+    setTapOutcome({ kind: 'idle' })
     setPending(true)
     const running = run().finally(() => {
       inFlight.current = null
@@ -200,6 +210,5 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     return running
   }
 
-  const tapOutcome: TapOutcome = tapState.kind === 'published' ? outcome : tapState
   return { tap, pending, line: lineFor({ readiness: readiness.data, tapOutcome }), toast, settled }
 }
