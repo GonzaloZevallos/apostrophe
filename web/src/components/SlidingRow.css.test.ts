@@ -46,6 +46,17 @@ const SLID = `${ROW}[data-list-row][data-slid] ${CONTENT} >`
 const SLID_LINK = `${SLID} a`
 const SLID_BUTTON = `${SLID} button`
 
+/** The full slide. The group matches only with the option on and its one action available. */
+const GROUP = `${ACTIONS}:has(> ${ROW}__marker + ${ROW}__action:is(a, button):not(:disabled):not([aria-disabled='true']))`
+const MARKER = `${GROUP} > ${ROW}__marker`
+const CLOSING_MARKER = `${ROW}[data-full-slide-closing] ${MARKER}`
+const STUCK = `${GROUP} > ${ROW}__action`
+const MOVED = `${ROW}[data-full-slide] ${STUCK}`
+/** Weightless, so that the pressed rule's `transition: none` wins. */
+const MOVING = `:where(${GROUP}) > ${ROW}__action`
+/** Every selector the option adds: each may declare only what TABLE lists. */
+const FULL_SLIDE = new Set([GROUP, MARKER, CLOSING_MARKER, STUCK, MOVED, MOVING])
+
 type Expected = readonly [condition: string, selector: string, declaration: string]
 
 const TABLE: readonly Expected[] = [
@@ -135,6 +146,18 @@ const TABLE: readonly Expected[] = [
   ['', SLID_BUTTON, 'background-color: transparent'],
   ['', SLID_BUTTON, 'box-shadow: none'],
   ['', SLID_BUTTON, 'transform: none'],
+  ['', GROUP, 'width: 100%'],
+  ['', GROUP, 'background-color: var(--boton)'],
+  ['', GROUP, 'scroll-snap-align: none'],
+  ['', MARKER, 'flex: none'],
+  ['', MARKER, 'width: 80px'],
+  ['', MARKER, 'margin-inline-end: -80px'],
+  ['', MARKER, 'scroll-snap-align: end'],
+  ['', CLOSING_MARKER, 'scroll-snap-align: none'],
+  ['', STUCK, 'position: sticky'],
+  ['', STUCK, 'left: calc(100% - 80px)'],
+  ['', MOVED, 'left: 0'],
+  [MOTION, MOVING, 'transition: left 150ms'],
 ]
 
 /** The selectors the stylesheet may use for anything but the row itself. */
@@ -265,7 +288,7 @@ function problems(source: string): string[] {
       found.push(`${where(condition, selector)}: is not a listed selector`)
       continue
     }
-    if (!selector.startsWith(ACTION) && !selector.startsWith(SLID)) continue
+    if (!selector.startsWith(ACTION) && !selector.startsWith(SLID) && !FULL_SLIDE.has(selector)) continue
     for (const declaration of declarations) {
       const listed = TABLE.some(([at, on, what]) => at === condition && on === selector && what === says(declaration))
       if (!listed) found.push(`${where(condition, selector)}: may not declare ${says(declaration)}`)
@@ -299,8 +322,11 @@ function changed(matches: (rule: Rule) => boolean, change: (declarations: Declar
 
 const withRule = (rule: string) => `${css}\n${rule}`
 
-const smoothForEveryone = () =>
-  write(parse(css).map((rule) => (rule.condition === MOTION ? { ...rule, condition: '' } : rule)))
+/** The shipped rules with the motion query taken off the one rule of `moved`. */
+const outOfMotion = (moved: string) => () =>
+  write(parse(css).map((rule) => (rule.condition === MOTION && rule.selector === moved ? { ...rule, condition: '' } : rule)))
+
+const smoothForEveryone = outOfMotion(ROW)
 
 const importantOnTheStrip = () =>
   changed(
@@ -458,8 +484,25 @@ describe('SlidingRow CSS', () => {
       () => withRule(`${ROW}__action:is(${ROW} *) { gap: 4px }`),
       `${ROW}__action:is(${ROW} *): is not a listed selector`,
     ],
+    ['another fill on the full slide group', () => withRule(`${GROUP} { opacity: 0.5 }`), `${GROUP}: may not declare opacity: 0.5`],
+    ['a marker that takes width', () => withRule(`${MARKER} { margin: 0 }`), `${MARKER}: may not declare margin: 0`],
+    [
+      'a marker shown while the row closes',
+      () => withRule(`${CLOSING_MARKER} { display: block }`),
+      `${CLOSING_MARKER}: may not declare display: block`,
+    ],
+    ['a moved action off the edge of the content', () => withRule(`${MOVED} { right: 0 }`), `${MOVED}: may not declare right: 0`],
+    ['a stuck action of another width', () => withRule(`${STUCK} { width: 100% }`), `${STUCK}: may not declare width: 100%`],
+    ['a transition of everything', () => withRule(`${MOVING} { transition: all 1s }`), `${MOVING}: may not declare transition: all 1s`],
   ])('refuses %s', (_name, fault, problem) => {
     expect(problems(fault())).toEqual([problem])
+  })
+
+  test('refuses the move animated also for who asked for less motion', () => {
+    expect(problems(outOfMotion(MOVING)())).toEqual([
+      `${MOVING}: may not declare transition: left 150ms`,
+      `${MOTION} ${MOVING}: lacks transition: left 150ms`,
+    ])
   })
 
   test.each([
