@@ -7,16 +7,20 @@
  *
  * The deletion ("El borrado compartido"): one keyed mutation, so it ends even if the seller
  * leaves, and every page of that Sale reads from the mutation cache whether it is running or done:
- * only a page that saw it running announces it. While it runs, the page holds back a gone answer
- * of its own read.
+ * only a page that saw it running announces it, and only while its send record says nobody was
+ * told. While it runs, the page holds back a gone answer of its own read.
  *
  * Once it succeeds, a page not opened from a Customer's Account leaves. One opened from an Account
  * ("Anular una Sale abierta desde la cuenta") is told to leave only if it sent the deletion and its
  * send record is still open. Any other Account page of that Sale ends on the gone screen, once its
  * own read is done.
  *
- * Its options do cache work and send the deletion's unexpected error to the error records; what
- * the screen hears goes through the page that is still there.
+ * A deletion sent from an Account page that closed before the answer is told late ("Quien vende
+ * se fue antes de la respuesta"): once per send record, by the answer or by the closing, whichever
+ * comes second.
+ *
+ * Its options do cache work, send the deletion's unexpected error to the error records and call
+ * the late function; anything else the screen hears goes through the page that is still there.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -29,7 +33,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { ApiError, NetworkError } from '../api/client'
-import { cancelFirstLoads, invalidateResource, keys, restartFrozenFirstLoads } from '../api/keys'
+import { keys, refreshAfterSaleDeletion, rereadFrozenReads } from '../api/keys'
 import { isGone } from '../api/refusals'
 import { type DeletedSale, deleteSale, getSale, type SaleDetail } from '../api/sales'
 import { useRouterHandle } from '../components/useSheetStack'
@@ -54,11 +58,37 @@ interface Send {
   fromAccount: boolean
   /** The instance moved to another entry or unmounted. Never cleared. */
   closed: boolean
+  /** How the deletion ended; `null` until it answers, and offline is `'failed'`. */
+  result: 'deleted' | 'gone' | 'failed' | null
+  /** Whether the seller was told how it ended, and by whom: one notice per deletion. */
+  told: 'no' | 'page' | 'late'
+  saleId: string
+  queryClient: QueryClient
+  /** Raises "Sale deleted" with no page of the Sale left to do it. */
+  tellDeleted: () => void
 }
 const sends = new WeakMap<Deletion, Send>()
 
-/** The deletion records already announced, by any page: one toast per record. */
-const announced = new WeakSet<Mutation<DeletedSale, Error, Deletion>>()
+/** Tells an Account page's deletion once that page is closed and the answer is in. Called by both,
+ * so the second one acts. */
+function tellLate(send: Send): void {
+  if (!send.fromAccount || !send.closed || send.result === null || send.told !== 'no') return
+  send.told = 'late'
+  switch (send.result) {
+    case 'deleted':
+      // The mutation's success has already run the refresh.
+      rereadFrozenReads(send.queryClient)
+      send.tellDeleted()
+      return
+    case 'gone':
+      // In this order: a re-read joins a first load still running, and only the refresh cancels it.
+      refreshAfterSaleDeletion(send.queryClient, send.saleId)
+      rereadFrozenReads(send.queryClient)
+      return
+    case 'failed':
+      return
+  }
+}
 
 /** What the hook needs of the page: its cached Sale's Customer, how its own read stands, how to
  * read the Sale again and the history entry it was rendered for. The router's own state moves
@@ -82,10 +112,19 @@ interface VoidCallbacks {
   onGone: () => void
   onOffline: (step: FailedStep) => void
   onFailed: (step: FailedStep) => void
-  /** A deletion of this Sale succeeded. `announce` when this page saw it running and nothing has
-   * announced it yet. Only an Account page gets `outcome`: `'leaving'` for the one that sent it,
-   * which steps back, and `'gone'` for any other, which stays. A page without it should leave. */
-  onDeleted: (deletion: { reason: DeletionReason; announce: boolean; outcome?: 'leaving' | 'gone' }) => void
+  /** A deletion of this Sale succeeded. `announce` when this page saw it running and the seller
+   * has not been told yet. Only an Account page gets `outcome`: `'leaving'` for the one that sent
+   * it, which steps back, and `'gone'` for any other, which stays. A page without it should leave,
+   * and with `noticeFollows` a late notice is up that the redirect must not dismiss. */
+  onDeleted: (deletion: {
+    reason: DeletionReason
+    announce: boolean
+    outcome?: 'leaving' | 'gone'
+    noticeFollows?: true
+  }) => void
+  /** A deletion sent from this Account page succeeded after the page closed. Taken at the send and
+   * called after unmount, so it must not depend on the page. */
+  onDeletedLate: () => void
 }
 
 /** A Sale id is reused after a delete, so a deletion is a Sale's only with its Sale number too. */
@@ -120,7 +159,7 @@ export function useVoidSale(
   saleId: string,
   saleNumber: number | undefined,
   { customerId, readError, fetchStatus, entry, refetch, fromAccount }: SalePage,
-  { onGone, onOffline, onFailed, onDeleted }: VoidCallbacks,
+  { onGone, onOffline, onFailed, onDeleted, onDeletedLate }: VoidCallbacks,
 ) {
   const queryClient = useQueryClient()
   const router = useRouterHandle()
@@ -145,32 +184,29 @@ export function useVoidSale(
   // The record this instance has already read the Sale again for.
   const rereadFor = useRef<object | null>(null)
 
-  // No callback here may touch the screen or read this render's Sale: they run after unmount.
-  // Nothing is returned either, so no refetch delays `success`. Running after unmount is also why
-  // the deletion's error is reported here and not in the `onError` passed to `mutate`.
+  // No callback here may touch the screen through this render or read its Sale: they run after
+  // unmount, and the late function reads only the send record. Nothing is returned either, so no
+  // refetch delays `success`. Running after unmount is also why the deletion's error is reported
+  // here and not in the `onError` passed to `mutate`.
+  function answered(deletion: Deletion, result: NonNullable<Send['result']>): void {
+    const send = sends.get(deletion)
+    if (send === undefined) return
+    send.result = result
+    tellLate(send)
+  }
   const { mutate } = useMutation({
     mutationKey: keys.saleDeletion(),
     mutationFn: (deletion: Deletion) => deleteSale(deletion.saleId),
     networkMode: 'always',
     gcTime: Infinity,
     onSuccess: (_answer, deletion) => {
-      // First: a first load kept running would answer the refetches below with what it read before.
-      cancelFirstLoads(queryClient, ['sales', 'stock'], keys.sale(deletion.saleId))
-      // `keys.sale(id)` is only marked stale: reading the deleted Sale again would answer 404.
-      invalidateResource(queryClient, 'sales', { refetchType: 'none' })
-      const [sales, id] = keys.sale(deletion.saleId)
-      void queryClient.refetchQueries({
-        queryKey: [sales],
-        type: 'active',
-        predicate: ({ queryKey }) => queryKey.length !== 2 || queryKey[1] !== id,
-      })
-      invalidateResource(queryClient, 'customers')
-      invalidateResource(queryClient, 'stock')
-      restartFrozenFirstLoads(queryClient)
+      refreshAfterSaleDeletion(queryClient, deletion.saleId)
+      answered(deletion, 'deleted')
     },
     onError: (error, deletion) => {
       reportUnexpected(error)
       void queryClient.invalidateQueries({ queryKey: keys.sale(deletion.saleId), exact: true, refetchType: 'none' })
+      answered(deletion, isGoneAnswer(error) ? 'gone' : 'failed')
     },
   })
 
@@ -208,11 +244,15 @@ export function useVoidSale(
   // While it holds, a gone answer of the page's read is this seller's own deletion, or may be.
   const holding = running !== undefined || done !== undefined || mine.some((record) => record.mutation === handled)
 
-  // Closes this instance's send when the page moves to another entry or unmounts.
+  // Closes this instance's send when the page moves to another entry or unmounts. Nothing but
+  // `entry` may re-run it: a send closed while its page is open would be told late.
   useEffect(
     () => () => {
       // Read now, not at setup, when nothing had been sent yet.
-      if (lastSend.current !== null) lastSend.current.closed = true
+      const send = lastSend.current
+      if (send === null) return
+      send.closed = true
+      tellLate(send)
     },
     [entry],
   )
@@ -225,10 +265,13 @@ export function useVoidSale(
     if (router.state.location.key !== entry) return
     if (leftFor.current?.record === done.mutation && leftFor.current.entry === entry) return
     leftFor.current = { record: done.mutation, entry }
-    const announce = seen?.record === done.mutation && seen.entry === entry && !announced.has(done.mutation)
-    if (announce) announced.add(done.mutation)
+    // A deletion with no send record announces nothing.
+    const announce = seen?.record === done.mutation && seen.entry === entry && doneSend?.told === 'no'
+    // Before the page hears of it, so no late notice follows the one it raises on leaving.
+    if (doneSend !== undefined && (announce || (fromAccount && outcome === 'leaving'))) doneSend.told = 'page'
     const { reason } = done.variables
-    onDeleted(fromAccount ? { reason, announce, outcome } : { reason, announce })
+    if (fromAccount) onDeleted({ reason, announce, outcome })
+    else onDeleted(doneSend?.told === 'late' ? { reason, announce, noticeFollows: true } : { reason, announce })
   })
 
   // A deletion seen running that found the Sale already gone, and that this instance did not act
@@ -340,7 +383,17 @@ export function useVoidSale(
     const sent: { entry: string; left: boolean; record?: object } = { entry: router.state.location.key, left: false }
     sentFrom.current = sent
     const variables: Deletion = { saleId, saleNumber, customerId, reason }
-    const ownSend: Send = { page, entry, fromAccount, closed: false }
+    const ownSend: Send = {
+      page,
+      entry,
+      fromAccount,
+      closed: false,
+      result: null,
+      told: 'no',
+      saleId,
+      queryClient,
+      tellDeleted: onDeletedLate,
+    }
     sends.set(variables, ownSend)
     lastSend.current = ownSend
     // Per-call callbacks run only while this instance is mounted.
@@ -349,6 +402,8 @@ export function useVoidSale(
       {
         onError: (caught) => {
           if (ownSend.fromAccount ? !mayAct(ownSend) : sent.left) return
+          // Heard in time: before the page reports or navigates, so nothing is told late.
+          if (ownSend.fromAccount) ownSend.told = 'page'
           // Before `onGone`, so no render sees the record failed and not handled.
           if (isGoneAnswer(caught) && sent.record !== undefined) setHandled(sent.record)
           report(caught, 'deletion')
