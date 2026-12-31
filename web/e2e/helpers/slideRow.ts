@@ -18,6 +18,8 @@ const TAP_CLICK_MS = 5_000
 /** The row's left band left to the phone's Back gesture: its `--margen-pantalla`. A swipe starts past it. */
 const BACK_STRIP_PX = 24
 const SWIPE_STEPS = 6
+/** A slide that opens a row: past its action, and short of the point where a full slide runs it. */
+const SWIPE_PX = 120
 
 interface Point {
   x: number
@@ -105,27 +107,31 @@ async function swipeOpen(page: Page, client: CDPSession, name: string): Promise<
 
   const y = box.y + box.height / 2
   const from = { x: box.x + box.width - BACK_STRIP_PX, y }
-  const to = { x: box.x + BACK_STRIP_PX + 16, y }
+  const to = { x: from.x - SWIPE_PX, y }
   await expectFingerOnRow(row, from, `a finger at the swipe's start lands on ${name}'s row`)
   expect(await row.evaluate((element) => element.scrollLeft), `${name}'s row is closed`).toBe(0)
   expect((await settledBox(collect)).x, `nothing of ${name}'s "Collect" shows`).toBeGreaterThanOrEqual(screen.width - 0.5)
 
   await swipe(client, from, to)
+  /** The open row rests at its action's own width: not at the end of what scrolls, which a full
+   * slide makes longer. */
+  const open = (await settledBox(collect)).width
+  expect(open, `${name}'s "Collect" has a width`).toBeGreaterThan(0)
 
   await expect
     .poll(
       () =>
         row.evaluate(
-          (element) =>
+          (element, end) =>
             new Promise<boolean>((resolve) => {
               const first = element.scrollLeft
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => {
-                  const end = element.scrollWidth - element.clientWidth
-                  resolve(end > 0 && element.scrollLeft === first && Math.abs(first - end) <= 1)
+                  resolve(element.scrollLeft === first && Math.abs(first - end) <= 1)
                 }),
               )
             }),
+          open,
         ),
       { message: `${name}'s row rests at its open end` },
     )
@@ -175,6 +181,8 @@ export interface HeldTouch {
   /** Takes the finger to `distance` px left of where it goes down, putting it down first. */
   slideTo: (distance: number) => Promise<void>
   lift: () => Promise<void>
+  /** The phone takes the touch away: a `touchcancel`, after which there is nothing to lift. */
+  cancel: () => Promise<void>
 }
 
 /** Runs `gesture` with a finger that it holds on the on-screen row, lifted at the end at the latest. */
@@ -197,8 +205,13 @@ export async function holdRowTouch(page: Page, row: Locator, gesture: (finger: H
       held = null
       await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
+    const cancel = async (): Promise<void> => {
+      if (held === null) return
+      held = null
+      await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    }
     try {
-      await gesture({ slideTo, lift })
+      await gesture({ slideTo, lift, cancel })
     } finally {
       await lift()
     }

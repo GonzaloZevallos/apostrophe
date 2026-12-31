@@ -23,7 +23,7 @@ const DEBTOR = 'Nora Fila'
 const NO_FILL = 'rgba(0, 0, 0, 0)'
 /** How far a finger travels before Chromium starts to scroll. */
 const SLOP_PX = 15
-/** Past what the row can scroll, so that it is surely open. */
+/** Past the row's action, so that it is surely open. */
 const PAST_END_PX = 40
 
 /** A customer who owes one sale, on "Owed to you". */
@@ -86,7 +86,7 @@ async function expectHalfWay(row: Locator, end: number): Promise<void> {
   expect(await scrollLeftOf(row), 'the row is half way').toBeLessThan(end)
 }
 
-/** The row is at `position`: 0 closed, its end open. */
+/** The row is at `position`: 0 closed, its action's width open. */
 async function expectAt(row: Locator, position: number): Promise<void> {
   await expect.poll(() => scrollLeftOf(row), { message: `the row is at ${position}` }).toBe(position)
   await settle(row)
@@ -124,12 +124,12 @@ async function slidRowShowsNoFill(page: Page, theme: (typeof THEMES)[number], wi
   const rest = await lookOf(link)
   expect(rest.background, 'the resting row has no fill').toBe(NO_FILL)
   const scrollWidth = await row.evaluate((element) => element.scrollWidth)
-  const end = scrollWidth - (await row.evaluate((element) => element.clientWidth))
-  expect(end, 'the row opens by the width of its one action').toBe(await collect.evaluate((element) => element.getBoundingClientRect().width))
-  /** The open row: the same scroll width, resting at the same end. */
-  const expectOpen = async (): Promise<void> => {
-    await expectAt(row, end)
-    expect(await row.evaluate((element) => element.scrollWidth), 'the scroll width is unchanged').toBe(scrollWidth)
+  const end = await collect.evaluate((element) => element.getBoundingClientRect().width)
+  expect(end, 'the row has one action to open to').toBeGreaterThan(0)
+  /** The finger holds the row out, at least as far as it rests open. */
+  const expectHeldOpen = async (): Promise<void> => {
+    await expect.poll(() => scrollLeftOf(row), { message: 'the row is held open' }).toBeGreaterThanOrEqual(end)
+    await settle(row)
   }
 
   await link.focus()
@@ -147,7 +147,7 @@ async function slidRowShowsNoFill(page: Page, theme: (typeof THEMES)[number], wi
     await expectHalfWay(row, end)
     await expectBareWithFocus('half way')
     await finger.slideTo(end + PAST_END_PX)
-    await expectOpen()
+    await expectHeldOpen()
     await expectBareWithFocus('open')
     await finger.slideTo(0)
     await expectAt(row, 0)
@@ -169,9 +169,12 @@ async function slidRowShowsNoFill(page: Page, theme: (typeof THEMES)[number], wi
       await expectHalfWay(row, end)
       expect.soft(await lookOf(link), 'pressed, half way').toEqual(rest)
       await finger.slideTo(end + PAST_END_PX)
-      await expectOpen()
+      await expectHeldOpen()
       expect.soft(await lookOf(link), 'pressed, open').toEqual(rest)
     })
+    // Let go, the row rests at its action's width, with the same scroll width.
+    await expectAt(row, end)
+    expect(await row.evaluate((element) => element.scrollWidth), 'the scroll width is unchanged').toBe(scrollWidth)
   })
 }
 
