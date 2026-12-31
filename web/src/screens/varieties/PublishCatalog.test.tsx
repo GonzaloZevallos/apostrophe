@@ -143,6 +143,13 @@ function renderProducts() {
 const button = () => screen.getByRole('button', { name: /^Publish/ })
 const location = () => screen.getByRole('region', { name: 'Location' }).textContent
 
+/** The button after a tap has ended: idle label, not busy, not disabled. */
+function expectFreeButton() {
+  const free = screen.getByRole('button', { name: 'Publish catalog' })
+  expect(free.getAttribute('aria-busy')).toBe('false')
+  expect(free.hasAttribute('disabled')).toBe(false)
+}
+
 /** Lets the mount read of the readiness settle before a test changes what the next one answers. */
 async function readinessSettled(server: Server) {
   await waitFor(() => expect(server.count('GET', READINESS_PATH)).toBe(1))
@@ -483,12 +490,6 @@ describe('Publish catalog on Products', () => {
 })
 
 describe('An offline tap on Publish catalog never publishes later', () => {
-  const expectFreeButton = () => {
-    const free = screen.getByRole('button', { name: 'Publish catalog' })
-    expect(free.getAttribute('aria-busy')).toBe('false')
-    expect(free.hasAttribute('disabled')).toBe(false)
-  }
-
   test('offline from the start: the read is attempted, the tap ends at once and reconnecting never publishes', async () => {
     const server = startServer()
     server.readiness = networkFailure
@@ -815,8 +816,7 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
     fireEvent.click(button())
     await flush()
     expect(screen.getAllByText("You're offline")).toHaveLength(1)
-    expect(button().getAttribute('aria-busy')).toBe('false')
-    expect(button().hasAttribute('disabled')).toBe(false)
+    expectFreeButton()
     expect(server.count('POST', PUBLISH_PATH)).toBe(0)
     expect(rows()).toBeTruthy()
     expect(busy()).toBe(false)
