@@ -13,6 +13,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { FirstRunAnswer } from '../api/firstRun'
 import type { PinnedCatalog } from '../api/pinnedCatalog'
 import type { VarietyStock } from '../api/stock'
+import { resolveKey } from '../i18n/resolve'
+import { englishBundle } from '../i18n/resources'
 import { router as appRouter } from '../router'
 import { renderWithViewport } from '../test-viewport'
 import { expectIconAndTextRule, iconAndTextProblems } from '../test/iconAndTextRule'
@@ -615,6 +617,8 @@ describe('New product', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(await screen.findByText('Discard the product?')).toBeInTheDocument()
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard the product?' })
+    expect(within(confirm).getByText(resolveKey(englishBundle(), 'onboarding:discardDetail'))).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(VARIETY_NEW)
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, discard it' }))
