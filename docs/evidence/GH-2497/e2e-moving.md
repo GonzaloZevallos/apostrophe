@@ -38,7 +38,8 @@ and its scroll width does not change) and the pressed `box-shadow`, which is `no
 
 ## With the fix
 
-6 passed (1.6 min).
+6 passed (1.6 min). Run again after merging master at `af71742d8`, together with
+`slidingRowEdge.spec.ts`: 12 passed (1.9 min).
 
 ## What the captures show
 
@@ -56,7 +57,8 @@ This change does not touch it. The shape of the tap belongs to part 2 of GH-2497
 **Pulled past the end** (finger 120 px past what the row scrolls, same widths and themes). Headless
 Chromium shows no overscroll: the row stays exactly at its end, with "Collect" flush against the
 right edge and no fill on the content. So what shows past the end, as on iOS, was **not observed**.
-The colour past the end belongs to part 3 of GH-2497 and is still open.
+The colour past the end belongs to part 3 of GH-2497 (GH-2503). It reached master after these
+captures were taken, and `web/e2e/slidingRowEdge.spec.ts` checks it.
 
 **Computer** (1024, 1280 and 1440 px, light and dark). The resting list, with "Collect" inside the
 row. The six captures are byte-identical to the same captures taken on the merge base: nothing

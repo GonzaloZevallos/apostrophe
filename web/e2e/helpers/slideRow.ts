@@ -86,7 +86,7 @@ async function expectFingerOnRow(row: Locator, point: Point, what: string): Prom
   expect(await row.evaluate((element, at) => element.contains(document.elementFromPoint(at.x, at.y)), point), what).toBe(true)
 }
 
-function collectLink(page: Page, name: string): Locator {
+export function collectLink(page: Page, name: string): Locator {
   return page.getByRole('link', { name: `Collect from ${name}`, exact: true })
 }
 

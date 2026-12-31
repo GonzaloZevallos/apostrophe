@@ -14,7 +14,7 @@ import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, VARIETIES } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { OWING, idAt, seedSale, signUp } from './helpers/seed.js'
-import { holdRowTouch } from './helpers/slideRow.js'
+import { collectLink, holdRowTouch } from './helpers/slideRow.js'
 import { expectToast } from './helpers/toast.js'
 
 const THEMES = ['light', 'dark'] as const
@@ -116,9 +116,9 @@ async function slidRowShowsNoFill(page: Page, theme: (typeof THEMES)[number], wi
 
   const owing = page.getByRole('region', { name: 'Owed to you' })
   const link = owing.getByRole('link', { name: new RegExp(`^${DEBTOR}`) })
-  const collect = owing.getByRole('link', { name: `Collect from ${DEBTOR}` })
-  // `has` is read inside the row, so its locator cannot start at the region.
-  const row = page.locator('[data-list-row]', { has: page.getByRole('link', { name: `Collect from ${DEBTOR}`, exact: true }) })
+  // `has` is read inside the row, so the link it is given starts at the page, not at the region.
+  const collect = collectLink(page, DEBTOR)
+  const row = page.locator('[data-list-row]', { has: collect })
   await expect(link).toBeVisible()
 
   const rest = await lookOf(link)
