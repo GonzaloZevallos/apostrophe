@@ -44,5 +44,8 @@
   "onboarding.ts:ONBOARDING_TEXT.leaveAsIs": { "key": "onboarding:leaveAsIs" },
   "onboarding.ts:ONBOARDING_TEXT.publishItFromVarieties": { "key": "onboarding:publishItFromVarieties" },
   "onboarding.ts:ONBOARDING_TEXT.createTheLink": { "key": "onboarding:createTheLink" },
-  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
+  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" },
+  "onboarding.ts:DISCARD_DETAIL": { "key": "onboarding:discardDetail" },
+  "onboarding.ts:ONBOARDING_TEXT.back": { "key": "onboarding:back" },
+  "sales.ts:SALES_TEXT.back": { "key": "onboarding:back" }
 }

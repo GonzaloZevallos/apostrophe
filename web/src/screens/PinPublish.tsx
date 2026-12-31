@@ -14,6 +14,7 @@
  */
 
 import { SETTINGS_INTEGRATIONS } from '../routes'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { keys } from '../api/keys'
 import { readPinnedCatalog, type PinStatus, type PublishBlockedBy } from '../api/pinnedCatalog'
@@ -21,7 +22,7 @@ import {
   PINNED_CATALOG_NOT_READY_REASON,
   PINNED_CATALOG_REASON_LABEL,
 } from '../api/refusals'
-import AvisoExito from '../components/AvisoExito'
+import AvisoExito, { type SuccessToast } from '../components/AvisoExito'
 import SinConexion from '../components/SinConexion'
 import Boton from '../components/Boton'
 import { AvisoCuerpo } from '../components/AvisoAmbar'
@@ -34,7 +35,7 @@ import {
 } from '../copy/pinnedCatalog'
 import { useTranslation } from 'react-i18next'
 import { refusalText } from '../i18n/refusalKeys'
-import { usePublishCatalog } from './usePublishCatalog'
+import { usePublishCatalog, type PublishResult } from './usePublishCatalog'
 
 const INTEGRATIONS_PATH = SETTINGS_INTEGRATIONS
 
@@ -108,7 +109,24 @@ export default function PinPublish({ sendsTheAppsText = false }: PinPublishProps
     queryFn: readPinnedCatalog,
   })
   const data = query.data
-  const { publish, publishing, outcome, toast } = usePublishCatalog()
+  const { publish, publishing } = usePublishCatalog()
+  // Two states, not one "last result": a new tap clears the line and leaves a running toast,
+  // and a second success sets the same toast string, so its timer does not restart.
+  const [line, setLine] = useState<Exclude<PublishResult, { kind: 'published' }> | null>(null)
+  const [toast, setToast] = useState<SuccessToast | null>(null)
+
+  useEffect(() => {
+    if (toast === null) return
+    const timer = setTimeout(() => setToast(null), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  async function publishAndShow(): Promise<void> {
+    setLine(null)
+    const result = await publish()
+    if (result.kind === 'published') setToast(result.text)
+    else setLine(result)
+  }
 
   if (data === undefined) return null
 
@@ -122,18 +140,18 @@ export default function PinPublish({ sendsTheAppsText = false }: PinPublishProps
       <Boton
         icon="publicar"
         disabled={blockedBy !== null || publishing}
-        onClick={() => void publish()}
+        onClick={() => void publishAndShow()}
       >
         {PINNED_CATALOG_TEXT.publish}
       </Boton>
       {blockedBy !== null && <BlockedReason blockedBy={blockedBy} />}
       {sendsTheAppsText && <span className="campo__ayuda">{t('products:publish.sendsTheAppsText')}</span>}
-      {(outcome.kind === 'refused' || outcome.kind === 'failed') && (
+      {(line?.kind === 'refused' || line?.kind === 'failed') && (
         <span className="campo__error" role="alert">
-          {outcome.text}
+          {line.text}
         </span>
       )}
-      {outcome.kind === 'offline' && <SinConexion />}
+      {line?.kind === 'offline' && <SinConexion />}
     </div>
   )
 }

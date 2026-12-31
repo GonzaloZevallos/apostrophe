@@ -61,6 +61,8 @@ test('a 409 for a used Save key shows the already-saved notice, not the not-save
   await user.click(collect())
   const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent(SALES_TEXT.saleKeyAlreadyUsed)
+  // It is in the place kept for it, which is what sits right before the button.
+  expect(collect().previousElementSibling).toContainElement(alert)
   expect(screen.queryByText(SALES_TEXT.saleNotSaved)).not.toBeInTheDocument()
   expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()

@@ -357,6 +357,7 @@ export const DESCRIBED_CATALOG = {
   text: null,
   header: '',
   footer: '',
+  catalog_language: 'english' as const,
   products: [
     {
       product_id: DESCRIBED_PRODUCT_ID,
