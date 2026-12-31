@@ -814,7 +814,7 @@ Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, 
 _Avoid_: Aroma, Note, detail, "description" a secas (en la documentación y el código)
 
 **Sliding row**:
-La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect", y su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido, y con la opción del deslizamiento entero, soltarla más allá del 60 % de su ancho ejecuta su única acción. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect" y esa opción prendida, así que deslizarlas enteras abre Record payment sin registrar nada. Su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
 _Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable
 
 **Floating result**:
