@@ -1798,8 +1798,9 @@ a.ajustes-tema__opcion {
   font-weight: 600;
 }
 
-/* A pressed row fills with --superficie, the avatar's own fill: the circle takes --papel then. */
-.lista-clientes__fila:active > .avatar {
+/* A pressed row fills with --superficie, the avatar's own fill: the circle takes --papel then. A
+ * sliding row drops that pressed look once it has moved (`data-slid`, SlidingRow.tsx). */
+.lista-clientes__fila:active:not([data-slid] *) > .avatar {
   background: var(--papel);
 }
 
@@ -5254,6 +5255,16 @@ a.boton--enlace {
 .seccion-variedad__dato dd {
   margin: 0;
   font-size: 16px;
+}
+
+/* The Product description: the whole section width, its line breaks kept and a long link wrapped. */
+.seccion-variedad__dato--entero {
+  grid-column: 1 / -1;
+}
+
+.seccion-variedad__dato--entero dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .interruptor {

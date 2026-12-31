@@ -2,21 +2,20 @@
  * Getting in and the shared `Estados` states. "Sin conexión" and the bare "Eso ya no está."
  * are the registry's own `EstadosSinConexion` and `EstadosGone`; the loading state is every
  * screen's held walk, so neither is repeated here. Each state waits on the words the screen
- * says (`copy/auth.ts`, `components/ErrorGenerico.tsx`, `api/refusals.ts`,
+ * says (the `auth` namespace, `components/ErrorGenerico.tsx`, `api/refusals.ts`,
  * `screens/Invitacion.tsx`), so a reworded state is an `unreachable` page rule, not a
  * silent pass. Writes are stubbed, never sent (invariant 6).
  */
 
 import { GONE_NOTICE as GONE_NOTICE_REFUSAL } from '../api/refusals.ts'
-import { AUTH_TEXT, BRAKE_MESSAGE, DEAD_LINK_MESSAGE, FORGOT_SHEET_TEXT, NOT_USABLE_TITLE } from '../copy/auth.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { CUSTOMERS, INVITATION, LOGIN, RESET, SALE, SALES } from '../routes.ts'
-import { common, refusal, sales } from './copy.ts'
+import { auth, common, refusal, sales } from './copy.ts'
 import type { WalkState } from './states.ts'
 
-const BRAKE = BRAKE_MESSAGE
-const INVITATION_DEAD = NOT_USABLE_TITLE
-const LINK_DEAD = DEAD_LINK_MESSAGE
+const BRAKE = auth('auth:brakeMessage')
+const INVITATION_DEAD = auth('auth:notUsableTitle')
+const LINK_DEAD = auth('auth:deadLinkMessage')
 const RETRY = common('common:genericError')
 const GONE_NOTICE = refusal(GONE_NOTICE_REFUSAL)
 
@@ -29,9 +28,9 @@ export const GETTING_IN_STATES: readonly WalkState[] = [
     route: LOGIN,
     signedOut: true,
     steps: [
-      { fill: { label: AUTH_TEXT.emailAddress, value: '{email}' } },
-      { fill: { label: AUTH_TEXT.password, value: 'equivocada123' } },
-      { click: AUTH_TEXT.signIn },
+      { fill: { label: auth('auth:emailAddress'), value: '{email}' } },
+      { fill: { label: auth('auth:password'), value: 'equivocada123' } },
+      { click: auth('auth:signIn') },
     ],
     visible: BRAKE,
     writes: [{ method: 'POST', path: /^\/auth\/login$/, status: 429, body: { code: 'account.login_locked' } }],
@@ -40,20 +39,20 @@ export const GETTING_IN_STATES: readonly WalkState[] = [
     screen: 'EntrarOlvido',
     route: LOGIN,
     signedOut: true,
-    steps: [{ click: AUTH_TEXT.forgotPassword }],
-    visible: FORGOT_SHEET_TEXT.whatToAsk,
+    steps: [{ click: auth('auth:forgotPassword') }],
+    visible: auth('auth:forgotSheet.whatToAsk'),
   },
   {
     screen: 'EntrarFrenoOlvido',
     route: LOGIN,
     signedOut: true,
     steps: [
-      { fill: { label: AUTH_TEXT.emailAddress, value: '{email}' } },
-      { fill: { label: AUTH_TEXT.password, value: 'equivocada123' } },
-      { click: AUTH_TEXT.signIn },
-      { click: AUTH_TEXT.forgotPassword },
+      { fill: { label: auth('auth:emailAddress'), value: '{email}' } },
+      { fill: { label: auth('auth:password'), value: 'equivocada123' } },
+      { click: auth('auth:signIn') },
+      { click: auth('auth:forgotPassword') },
     ],
-    visible: FORGOT_SHEET_TEXT.whatToAsk,
+    visible: auth('auth:forgotSheet.whatToAsk'),
     writes: [{ method: 'POST', path: /^\/auth\/login$/, status: 429, body: { code: 'account.login_locked' } }],
   },
   { screen: 'InvitacionMuerta', route: INVITATION.replace(':token', NEVER_MINTED), signedOut: true, steps: [], visible: INVITATION_DEAD },
