@@ -84,6 +84,7 @@ Tal como está construida hoy, es una grilla que muestra los tres a la vez, con 
 - El link a la ficha es el contenido de la fila, y es lo único que se ve con la fila cerrada.
 - El Reminder y "Collect" son sus acciones: ninguno de los dos se ve con la fila cerrada, y al deslizarla hacia la izquierda aparecen juntos, con "Collect" en el extremo derecho.
 - Recordar o cobrar pasa a ser un deslizamiento y un toque. Con un teclado o un lector de pantalla se llega a los dos sin deslizar.
+- Hoy, mientras "Collect" es la única acción de la fila de deudor de Customers en el celular (`ClienteFila`), un deslizamiento entero también abre Record payment, sin registrar nada ([sliding-row.md](sliding-row.md), "El deslizamiento entero"). Esa opción solo se acepta en una fila con exactamente una acción, así que #1374 tiene que decidir qué hace un deslizamiento entero cuando la fila tenga dos.
 - Los tres siguen siendo hermanos, nunca anidados.
 
 Disposición construida:
