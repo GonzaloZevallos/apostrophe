@@ -651,6 +651,8 @@ test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Coll
   const card = screen.getByRole('link', { name: new RegExp(`${customerFixture.name}.*owes you since`) })
   const row = collect[0]!.closest(`[${LIST_ROW_ATTRIBUTE}]`)
   expect(row).toContainElement(card)
+  // The full slide is on: its marker is in the row. It has no role or text to find it by.
+  expect(row!.querySelector('.sliding-row__marker')).not.toBeNull()
   // The sliding row holds the link inside its content, so the marker is not the link's own parent.
   expect(card.parentElement).not.toBe(row)
   expect(card.querySelector('svg')).toBeNull()
@@ -666,6 +668,7 @@ test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Coll
   const item = settled.closest(`[${LIST_ROW_ATTRIBUTE}]`)
   expect(item).toBe(settled.parentElement)
   expect(within(item as HTMLElement).getAllByRole('link')).toEqual([settled])
+  expect(item!.querySelector('.sliding-row__marker')).toBeNull()
   expect(settled.querySelector('svg')).not.toBeNull()
 })
 
