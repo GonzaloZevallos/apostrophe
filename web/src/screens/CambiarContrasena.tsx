@@ -4,7 +4,7 @@
  * password clears "Contraseña actual" and keeps "Contraseña nueva" — a
  * deliberate exception to "refusals keep what was typed" (PM round 2). A short
  * new password shows the invitation's own too-short text; a lock shows the
- * login brake's own message (`copy/auth.ts`'s `BRAKE_MESSAGE`), both keeping
+ * login brake's own message (`auth:brakeMessage`), both keeping
  * everything typed. Neither a 422 nor a 429 ever sends the user to login: they
  * are handled here, inline, never through `handleUnauthorized`.
  *
@@ -22,18 +22,17 @@
  */
 
 import { type FormEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiError, NetworkError, UNKNOWN_CODE } from '../api/client'
 import { kindOf, resolveOverride, type RefusalCode } from '../api/refusals'
 import Boton from '../components/Boton'
 import SinConexion from '../components/SinConexion'
-import { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import { changePassword } from '../session'
-import { BRAKE_MESSAGE, WEAK_PASSWORD_MESSAGE, AUTH_TEXT } from '../copy/auth'
-import { COMMON_TEXT } from '../copy/common'
-import { GENERIC_REFUSAL_MESSAGE as COPY_GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
 
-export const WRONG_CURRENT_PASSWORD_MESSAGE = AUTH_TEXT.currentPasswordWrong
-export const GENERIC_REFUSAL_MESSAGE = COPY_GENERIC_REFUSAL_MESSAGE
+type CurrentError = 'auth:currentPasswordWrong'
+type NewError = 'auth:weakPasswordMessage'
+type FormError = NewError | 'auth:brakeMessage' | 'refusals:generic' | 'common:genericError'
+
 const CURRENT_PASSWORD_WRONG_CODE: RefusalCode = 'account.current_password_wrong'
 
 export interface CambiarContrasenaProps {
@@ -41,18 +40,19 @@ export interface CambiarContrasenaProps {
   onSaved: () => void
 }
 
-const OVERRIDES: Partial<Record<RefusalCode, string>> = {
-  'account.password_weak': WEAK_PASSWORD_MESSAGE,
-  'account.login_locked': BRAKE_MESSAGE,
+const OVERRIDES: Partial<Record<RefusalCode, FormError>> = {
+  'account.password_weak': 'auth:weakPasswordMessage',
+  'account.login_locked': 'auth:brakeMessage',
 }
 
 export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasenaProps) {
+  const { t } = useTranslation()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [reveal, setReveal] = useState(false)
-  const [currentError, setCurrentError] = useState<string | null>(null)
-  const [newError, setNewError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [currentError, setCurrentError] = useState<CurrentError | null>(null)
+  const [newError, setNewError] = useState<NewError | null>(null)
+  const [formError, setFormError] = useState<FormError | null>(null)
   const [offline, setOffline] = useState(false)
   const [sending, setSending] = useState(false)
 
@@ -71,20 +71,20 @@ export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasen
         setOffline(true)
       } else if (caught instanceof ApiError && caught.code === CURRENT_PASSWORD_WRONG_CODE) {
         setCurrentPassword('')
-        setCurrentError(WRONG_CURRENT_PASSWORD_MESSAGE)
+        setCurrentError('auth:currentPasswordWrong')
       } else if (caught instanceof ApiError && caught.code === 'account.password_weak') {
-        setNewError(WEAK_PASSWORD_MESSAGE)
+        setNewError('auth:weakPasswordMessage')
       } else if (caught instanceof ApiError) {
         const message = resolveOverride(OVERRIDES, caught.code)
         if (message !== undefined) {
           setFormError(message)
         } else if (caught.code !== UNKNOWN_CODE && kindOf(caught.code) === 'refusal') {
-          setFormError(GENERIC_REFUSAL_MESSAGE)
+          setFormError('refusals:generic')
         } else {
-          setFormError(ERROR_GENERICO_MENSAJE)
+          setFormError('common:genericError')
         }
       } else {
-        setFormError(ERROR_GENERICO_MENSAJE)
+        setFormError('common:genericError')
       }
     } finally {
       setSending(false)
@@ -94,10 +94,10 @@ export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasen
   return (
     <div className="capa" role="presentation">
       <div className="capa__contenido">
-        <span className="panel__titulo">{COMMON_TEXT.changePassword}</span>
+        <span className="panel__titulo">{t('common:changePassword')}</span>
         <form className="formulario" onSubmit={(event) => void onSubmit(event)}>
           <label className="campo">
-            <span className="campo__rotulo">{AUTH_TEXT.currentPassword}</span>
+            <span className="campo__rotulo">{t('auth:currentPassword')}</span>
             <input
               className="campo__input"
               type="password"
@@ -108,12 +108,12 @@ export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasen
             />
             {currentError !== null && (
               <span className="campo__error" role="alert">
-                {currentError}
+                {t(currentError)}
               </span>
             )}
           </label>
           <label className="campo">
-            <span className="campo__rotulo">{AUTH_TEXT.newPassword}</span>
+            <span className="campo__rotulo">{t('auth:newPassword')}</span>
             <input
               className="campo__input"
               type={reveal ? 'text' : 'password'}
@@ -124,26 +124,26 @@ export default function CambiarContrasena({ onClose, onSaved }: CambiarContrasen
             />
             {newError !== null && (
               <span className="campo__error" role="alert">
-                {newError}
+                {t(newError)}
               </span>
             )}
           </label>
           <span className="campo__mostrar">
             <Boton variant="link" onClick={() => setReveal((shown) => !shown)}>
-              {reveal ? COMMON_TEXT.hide : COMMON_TEXT.show}
+              {reveal ? t('common:hide') : t('common:show')}
             </Boton>
           </span>
           {formError !== null && (
             <span className="campo__error" role="alert">
-              {formError}
+              {t(formError)}
             </span>
           )}
           {offline && <SinConexion />}
           <Boton textOnly="submit" type="submit" disabled={sending}>
-            {COMMON_TEXT.save}
+            {t('common:save')}
           </Boton>
           <Boton variant="link" onClick={onClose}>
-            {COMMON_TEXT.cancel}
+            {t('common:cancel')}
           </Boton>
         </form>
       </div>

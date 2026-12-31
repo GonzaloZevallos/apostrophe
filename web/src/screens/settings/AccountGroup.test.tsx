@@ -13,13 +13,22 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
-import { WRONG_CURRENT_PASSWORD_MESSAGE } from '../CambiarContrasena'
-import { WEAK_PASSWORD_MESSAGE } from '../Invitacion'
-import { BRAKE_MESSAGE } from '../../copy/auth'
+import { loadBundle } from '../../../scripts/i18n/loadBundle'
+import { resolveKey } from '../../i18n/resolve'
 import AccountGroup from './AccountGroup'
 import { PASSWORD_CHANGED_SUCCESS } from '../../copy/settings'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+
+const en = loadBundle('en')
+const word = (key: string): string => resolveKey(en, key)
+
+const CURRENT_PASSWORD = word('auth:currentPassword')
+const NEW_PASSWORD = word('auth:newPassword')
+const WRONG_CURRENT_PASSWORD_MESSAGE = word('auth:currentPasswordWrong')
+const WEAK_PASSWORD_MESSAGE = word('auth:weakPasswordMessage')
+const BRAKE_MESSAGE = word('auth:brakeMessage')
+const GENERIC_REFUSAL_MESSAGE = word('refusals:generic')
 
 function noContent(): Response {
   return new Response(null, { status: 204 })
@@ -97,8 +106,8 @@ test('the password sheet tells the password manager which field is which', async
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
 
-  expect(screen.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password')
-  expect(screen.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password')
+  expect(screen.getByLabelText(CURRENT_PASSWORD)).toHaveAttribute('autocomplete', 'current-password')
+  expect(screen.getByLabelText(NEW_PASSWORD)).toHaveAttribute('autocomplete', 'new-password')
 })
 
 test('changing the password shows the fixed toast and closes the sheet, with no data', async () => {
@@ -112,12 +121,12 @@ test('changing the password shows the fixed toast and closes the sheet, with no 
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
   const sheet = within(screen.getByRole('presentation'))
-  await userEvent.type(screen.getByLabelText('Current password'), 'viejaclave123')
-  await userEvent.type(screen.getByLabelText('New password'), 'nuevaclave123')
+  await userEvent.type(screen.getByLabelText(CURRENT_PASSWORD), 'viejaclave123')
+  await userEvent.type(screen.getByLabelText(NEW_PASSWORD), 'nuevaclave123')
   await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByText(PASSWORD_CHANGED_SUCCESS)).toBeInTheDocument()
-  expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(CURRENT_PASSWORD)).not.toBeInTheDocument()
 })
 
 test('a wrong current password clears it inline and keeps the new one, never navigating to Entrar', async () => {
@@ -133,8 +142,8 @@ test('a wrong current password clears it inline and keeps the new one, never nav
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
   const sheet = within(screen.getByRole('presentation'))
-  const currentField = screen.getByLabelText('Current password')
-  const newField = screen.getByLabelText('New password')
+  const currentField = screen.getByLabelText(CURRENT_PASSWORD)
+  const newField = screen.getByLabelText(NEW_PASSWORD)
   await userEvent.type(currentField, 'viejaequivocada')
   await userEvent.type(newField, 'nuevaclave123')
   await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
@@ -156,12 +165,12 @@ test('a short new password shows the invitation\'s own too-short text, keeping e
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
   const sheet = within(screen.getByRole('presentation'))
-  await userEvent.type(screen.getByLabelText('Current password'), 'viejaclave123')
-  await userEvent.type(screen.getByLabelText('New password'), 'corta')
+  await userEvent.type(screen.getByLabelText(CURRENT_PASSWORD), 'viejaclave123')
+  await userEvent.type(screen.getByLabelText(NEW_PASSWORD), 'corta')
   await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByText(WEAK_PASSWORD_MESSAGE)).toBeInTheDocument()
-  expect(screen.getByLabelText('Current password')).toHaveValue('viejaclave123')
+  expect(screen.getByLabelText(CURRENT_PASSWORD)).toHaveValue('viejaclave123')
 })
 
 test('a lock shows the login brake\'s own message, keeping everything typed', async () => {
@@ -175,19 +184,39 @@ test('a lock shows the login brake\'s own message, keeping everything typed', as
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
   const sheet = within(screen.getByRole('presentation'))
-  await userEvent.type(screen.getByLabelText('Current password'), 'viejaclave123')
-  await userEvent.type(screen.getByLabelText('New password'), 'nuevaclave123')
+  await userEvent.type(screen.getByLabelText(CURRENT_PASSWORD), 'viejaclave123')
+  await userEvent.type(screen.getByLabelText(NEW_PASSWORD), 'nuevaclave123')
   await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByText(BRAKE_MESSAGE)).toBeInTheDocument()
-  expect(screen.getByLabelText('New password')).toHaveValue('nuevaclave123')
+  expect(screen.getByLabelText(NEW_PASSWORD)).toHaveValue('nuevaclave123')
+})
+
+test('an unmapped refusal (RequestInvalid) shows the generic refusal, keeping what was typed', async () => {
+  const fetchMock = vi.fn((url: string) => {
+    if (url === '/auth/password') {
+      return Promise.resolve(jsonResponse(422, { detail: 'bad request', code: 'RequestInvalid' }))
+    }
+    return Promise.resolve(jsonResponse(200, BUSINESS))
+  })
+  renderAccount(fetchMock)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
+  const sheet = within(screen.getByRole('presentation'))
+  await userEvent.type(screen.getByLabelText(CURRENT_PASSWORD), 'viejaclave123')
+  await userEvent.type(screen.getByLabelText(NEW_PASSWORD), 'nuevaclave123')
+  await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_REFUSAL_MESSAGE)
+  expect(screen.getByLabelText(CURRENT_PASSWORD)).toHaveValue('viejaclave123')
+  expect(screen.getByLabelText(NEW_PASSWORD)).toHaveValue('nuevaclave123')
 })
 
 test('the reveal control toggles the new-password field between hidden and shown', async () => {
   renderAccount(vi.fn().mockResolvedValue(jsonResponse(200, BUSINESS)))
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
-  const field = screen.getByLabelText('New password')
+  const field = screen.getByLabelText(NEW_PASSWORD)
   expect(field).toHaveAttribute('type', 'password')
 
   await userEvent.click(screen.getByRole('button', { name: 'Show' }))
@@ -236,7 +265,7 @@ test('Cambiar contraseña and Cerrar sesión are icon + text, "Close" the icon-o
 test('the password sheet follows the icon and text rule', async () => {
   renderAccount(vi.fn().mockResolvedValue(jsonResponse(200, BUSINESS)))
   await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
-  await screen.findByLabelText('Current password')
+  await screen.findByLabelText(CURRENT_PASSWORD)
 
   expectIconAndTextRule(document.body)
 })

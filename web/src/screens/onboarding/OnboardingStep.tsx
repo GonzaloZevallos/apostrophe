@@ -35,7 +35,6 @@ import { SheetStackProvider } from '../../components/useSheetStack'
 import { afterProgress } from './afterProgress'
 import StepIndicator from './StepIndicator'
 import type { StepBodyProps } from './stepBodies'
-import { DISCARD_DETAIL, PARTLY_SAVED_DETAIL, ONBOARDING_TEXT } from '../../copy/onboarding'
 import {
   isFirst,
   isLast,
@@ -48,13 +47,7 @@ import {
 } from './steps'
 import { useLabel } from '../../i18n/label'
 import { HOME } from '../../routes'
-import { COMMON_TEXT } from '../../copy/common'
 import ContentArea from '../../components/ContentArea'
-
-export { DISCARD_DETAIL, PARTLY_SAVED_DETAIL }
-export const DISCARD_QUESTION = ONBOARDING_TEXT.discardWhatYouTyped
-export const KEEP_TYPING = COMMON_TEXT.noKeepTyping
-export const DISCARD = COMMON_TEXT.yesDiscard
 
 type Skip = 'one' | 'rest'
 type Failure = 'offline' | 'error'
@@ -92,7 +85,10 @@ function OnboardingStepFrame({
   const [failure, setFailure] = useState<Failure | null>(null)
   const [sending, setSending] = useState(false)
   const previous = isFirst(slug) ? undefined : previousPath(slug)
-  const leaveDetail = partlySaved ? PARTLY_SAVED_DETAIL : DISCARD_DETAIL
+  const leaveDetail = t(partlySaved ? 'onboarding:partlySavedDetail' : 'onboarding:discardDetail')
+  const discardQuestion = t('onboarding:discardWhatYouTyped')
+  const keepTyping = t('common:noKeepTyping')
+  const discard = t('common:yesDiscard')
   // A stable setter: the bodies list it in their effects' dependencies.
   const onDirtyChange = useCallback((value: boolean, saved = false) => {
     setDirty(value)
@@ -141,15 +137,15 @@ function OnboardingStepFrame({
         <div className={`onboarding__cabecera${previous === undefined ? ' onboarding__cabecera--derecha' : ''}`}>
           {previous !== undefined && (
             <Boton variant="secondary" icon="atras" onClick={() => void navigate(previous)}>
-              {ONBOARDING_TEXT.back}
+              {t('onboarding:back')}
             </Boton>
           )}
-          <Boton variant="icon" action="close" ariaLabel={COMMON_TEXT.close} onClick={() => void navigate(HOME)} />
+          <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={() => void navigate(HOME)} />
         </div>
 
         <div className="onboarding__progreso">
           <div className="onboarding__progreso-fila">
-            <span className="onboarding__paso">{ONBOARDING_TEXT.stepOf(stepNumber(slug), STEP_COUNT)}</span>
+            <span className="onboarding__paso">{t('onboarding:stepOf', { step: stepNumber(slug), steps: STEP_COUNT })}</span>
             <span className="onboarding__insignia">{t(info.required ? 'inicio:checklistRequired' : 'inicio:checklistOptional')}</span>
           </div>
           <StepIndicator steps={progress.steps} current={slug} />
@@ -157,7 +153,7 @@ function OnboardingStepFrame({
 
         <div className="onboarding__titulos">
           <h1 className="onboarding__titulo">{resolve(info.title)}</h1>
-          <p className="onboarding__porque">{info.why}</p>
+          <p className="onboarding__porque">{t(info.why)}</p>
         </div>
 
         <div className="onboarding__cuerpo">
@@ -171,15 +167,15 @@ function OnboardingStepFrame({
           <div className="onboarding__saltar">
             <div className="onboarding__saltar-fila">
               <Boton variant="link" disabled={sending} onClick={() => requestSkip('one')}>
-                {ONBOARDING_TEXT.skip}
+                {t('onboarding:skip')}
               </Boton>
               {progress.can_skip_rest && !isLast(slug) && (
                 <Boton variant="link" disabled={sending} onClick={() => requestSkip('rest')}>
-                  {ONBOARDING_TEXT.skipTheRest}
+                  {t('onboarding:skipTheRest')}
                 </Boton>
               )}
             </div>
-            <span className="pie onboarding__pista">{laterHint(info, resolve)}</span>
+            <span className="pie onboarding__pista">{laterHint(info, t, resolve)}</span>
           </div>
         )}
       </div>
@@ -187,18 +183,18 @@ function OnboardingStepFrame({
       {blocker.state === 'blocked' && (
         <LeaveConfirm
           blocker={blocker}
-          question={DISCARD_QUESTION}
+          question={discardQuestion}
           detail={leaveDetail}
-          keepLabel={KEEP_TYPING}
-          discardLabel={DISCARD}
+          keepLabel={keepTyping}
+          discardLabel={discard}
         />
       )}
       {askingSkip !== null && (
         <ConfirmDialog
-          title={DISCARD_QUESTION}
+          title={discardQuestion}
           detail={leaveDetail}
-          confirmText={DISCARD}
-          cancelText={KEEP_TYPING}
+          confirmText={discard}
+          cancelText={keepTyping}
           onConfirm={() => void skip(askingSkip)}
           onCancel={() => setAskingSkip(null)}
         />

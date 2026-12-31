@@ -4087,6 +4087,24 @@
         "title": "PhoneLocalOut",
         "type": "object"
       },
+      "PhotoUpload": {
+        "properties": {
+          "photo": {
+            "title": "Photo",
+            "type": "string"
+          },
+          "thumbnail": {
+            "title": "Thumbnail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo",
+          "thumbnail"
+        ],
+        "title": "PhotoUpload",
+        "type": "object"
+      },
       "PinStatusOut": {
         "properties": {
           "last_published_on": {
@@ -4625,6 +4643,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "removal": {
             "anyOf": [
               {
@@ -4655,6 +4684,7 @@
           "current_price",
           "archived",
           "unit_locked",
+          "photo_version",
           "removal",
           "cost"
         ],
@@ -4791,6 +4821,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "unit": {
             "$ref": "#/components/schemas/Unit"
           },
@@ -4805,7 +4846,8 @@
           "unit",
           "current_price",
           "archived",
-          "unit_locked"
+          "unit_locked",
+          "photo_version"
         ],
         "title": "ProductOut",
         "type": "object"
@@ -6235,6 +6277,19 @@
           "last_sale_on"
         ],
         "title": "SameNameOut",
+        "type": "object"
+      },
+      "SavedPhoto": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "SavedPhoto",
         "type": "object"
       },
       "SearchOut": {
@@ -8589,6 +8644,61 @@
           }
         ],
         "summary": "Remove Photo",
+        "tags": [
+          "product-photo"
+        ]
+      },
+      "put": {
+        "operationId": "save_photo_api_products__product_id__photo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPhoto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Photo",
         "tags": [
           "product-photo"
         ]
