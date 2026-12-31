@@ -36,6 +36,7 @@ Es el formulario de los Catalog attributes de un Product activo (varieties.md). 
 - "Description" es un campo de varias líneas, el último del formulario, después de Aroma/flavor.
 - Arranca con el texto guardado, o vacío si no hay ninguno.
 - No lleva texto de ejemplo, línea de ayuda, "(optional)" ni cuenta de caracteres.
+- En la computadora, el formulario se trae a la vista al abrirlo, y al cerrarlo o guardar la página vuelve a donde estaba (varieties.md).
 
 **Al guardar**
 
@@ -158,6 +159,7 @@ Se juzgan con los tests y los controles, sin medir el uso.
 - **Se carga desde la página**: desde el formulario "Edit", escribir una, cambiarla, vaciarla y dejar solo espacio en blanco terminan en "Catalog saved", y la página muestra el texto con sus saltos de línea o ninguna fila. 100% de aprobación.
 - **No se pierde nada tipeado**: con 501 caracteres, también con emoji y saltos de línea, el rechazo aparece bajo el campo, no se guarda ningún atributo y todo lo tipeado sigue en el formulario; un texto pegado de más de 500 queda entero; tipear en el campo quita el rechazo, y con 500 o menos se guarda. Cerrar con una sin guardar pregunta antes. 100% de aprobación.
 - **El rechazo se ve en el celular**: en una ventana de 390x480, con el 422 del servidor real, el rechazo queda entero entre el encabezado fijo y el botón fijo (`web/e2e/varietySheet.spec.ts`).
+- **El formulario se ve en la computadora**: en una ventana de 1024x768, con la página desplazada hasta el ícono que lo abre, "Close" y "Save the catalog" quedan a la vista al abrirlo, y al cerrarlo la página vuelve al mismo lugar (`web/e2e/varietySheet.spec.ts`).
 - **Llega a los Customers**: una guardada, cambiada o borrada se ve así en el Catalog. Con Telegram simulado, cada uno de los tres cambios hace exactamente 1 edición en el lugar, 0 mensajes nuevos y 0 fijados nuevos; cuando el texto publicado no cambia, 0 ediciones; y si el Catalog pasa el límite, 0 ediciones y Out of date con `too_long`.
 - **Nada cambia sin querer**: cambiar solo otro atributo en el formulario manda de vuelta la guardada sin cambios; por la API, un pedido sin el campo la conserva, y `null` o un texto en blanco la borra. 100% de aprobación.
 - **Un rechazo es limpio y los Businesses no se mezclan**: después de un texto demasiado largo, un tipo equivocado, Unicode inválido, un Archived product o un Product de otro Business, la guardada es la misma de antes, no se guardó ningún otro Catalog attribute y la respuesta no repite nada del texto. 100% de aprobación.
