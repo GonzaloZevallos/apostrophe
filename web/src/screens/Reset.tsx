@@ -36,6 +36,7 @@ import Loading from '../components/Loading'
 import PasswordField from '../components/PasswordField'
 import SinConexion from '../components/SinConexion'
 import ErrorGenerico from '../components/ErrorGenerico'
+import { reportUnexpected } from '../errorReports/report'
 import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
 
 type SubmitError = 'auth:weakPasswordMessage' | 'common:genericError'
@@ -65,6 +66,7 @@ export default function Reset() {
         setStatus('ready')
       })
       .catch((caught: unknown) => {
+        reportUnexpected(caught)
         if (cancelled) return
         if (caught instanceof ApiError && isGone(caught.code)) {
           setStatus('dead')
@@ -87,6 +89,7 @@ export default function Reset() {
     try {
       await submitReset({ queryClient, navigate }, token, password)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && isGone(caught.code)) {
         setStatus('dead')
       } else if (caught instanceof ApiError) {

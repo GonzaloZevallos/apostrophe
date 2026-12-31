@@ -20,6 +20,7 @@ import { SheetStackProvider, useSheet } from '../components/useSheetStack'
 import { ApiError, NetworkError, UNKNOWN_CODE } from '../api/client'
 import { kindOf, resolveOverride, type RefusalCode } from '../api/refusals'
 import { login } from '../session'
+import { reportUnexpected } from '../errorReports/report'
 import SinConexion from '../components/SinConexion'
 import AuthPage from '../components/AuthPage'
 import Boton from '../components/Boton'
@@ -89,6 +90,7 @@ function SignInForm() {
     try {
       await login({ queryClient, navigate }, email, password)
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && caught.status === 401) {
         setError('auth:wrongEmailOrPassword')
       } else if (caught instanceof ApiError && resolveOverride(LOGIN_OVERRIDES, caught.code) === 'locked') {
