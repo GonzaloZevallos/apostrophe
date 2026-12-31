@@ -21,13 +21,14 @@ import { stubViewport } from '../../test-viewport'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from './OnboardingRoutes'
-import { DISCARD_QUESTION } from './OnboardingStep'
 import { HOME, ONBOARDING_BOT, ONBOARDING_CATALOG_MESSAGE, ONBOARDING_CATEGORIES, ONBOARDING_PARTNER, ONBOARDING_STOCK, ONBOARDING_VARIETY } from '../../routes'
 import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { aProduct } from '../../test/products'
 import { readyQuantity } from '../../test/stockEntryFormHarness'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
@@ -329,7 +330,7 @@ test('step 2 with grams typed: back by history asks to discard, and keeping them
     void router.navigate(-1)
   })
 
-  expect(await screen.findByRole('alertdialog')).toHaveTextContent(DISCARD_QUESTION)
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent(resolveKey(englishBundle(), 'onboarding:discardWhatYouTyped'))
   await user.click(screen.getByRole('button', { name: 'No, keep typing' }))
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(await readyQuantity('Mango Bomb')).toHaveValue('500')

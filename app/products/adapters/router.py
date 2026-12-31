@@ -33,6 +33,7 @@ from app.products.application.errors import (
 from app.products.application.ports import (
     LatestCostedPurchase,
     MoneyFormatReader,
+    PhotoVersions,
     PricingSettingsReader,
     ProductLeaving,
     ProductThresholds,
@@ -115,6 +116,17 @@ def get_product_thresholds(
     return factory(session, business_id)
 
 
+def get_photo_versions(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> PhotoVersions:
+    # Products never imports `app.product_photo`: `app/main.py` hangs its reader of photo
+    # versions on `app.state` as a `(Session, business_id)` factory.
+    factory = cast(
+        Callable[[Session, int], PhotoVersions], request.app.state.products_photo_versions
+    )
+    return factory(session, business_id)
+
+
 def get_vip_type_prices(session: SessionDep, business_id: CurrentBusinessId) -> VipTypePrices:
     return SqlVipTypePrices(session, business_id)
 
@@ -133,6 +145,7 @@ MoneyFormatDep = Annotated[MoneyFormatReader, Depends(get_money_format)]
 LeavingDep = Annotated[ProductLeaving, Depends(get_leaving)]
 LatestCostedPurchaseDep = Annotated[LatestCostedPurchase, Depends(get_latest_costed_purchase)]
 ProductThresholdsDep = Annotated[ProductThresholds, Depends(get_product_thresholds)]
+PhotoVersionsDep = Annotated[PhotoVersions, Depends(get_photo_versions)]
 TodayDep = Annotated[date, Depends(get_today)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 
@@ -159,11 +172,22 @@ def _unit_locked(products: SqlProducts, product: Product) -> bool:
     return product.id in manage_products.unit_locked_ids(products, [product])
 
 
+def _stored_id(product: Product) -> int:
+    assert product.id is not None, "only stored products go out"
+    return product.id
+
+
+def _photo_version(photo_versions: PhotoVersions, product: Product) -> str | None:
+    product_id = _stored_id(product)
+    return photo_versions.versions_of([product_id]).get(product_id)
+
+
 @router.get("")
 def list_all_products(
     products: ProductsDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
+    photo_versions: PhotoVersionsDep,
     on: date | None = None,
     archived: bool = False,
 ) -> list[ProductOut]:
@@ -172,7 +196,17 @@ def list_all_products(
     day = on or today
     listed = manage_products.list_products(products, archived=archived)
     locked = manage_products.unit_locked_ids(products, listed)
-    return [ProductOut.of(v, day, vip_type_id, unit_locked=v.id in locked) for v in listed]
+    versions = photo_versions.versions_of([_stored_id(v) for v in listed])
+    return [
+        ProductOut.of(
+            v,
+            day,
+            vip_type_id,
+            unit_locked=v.id in locked,
+            photo_version=versions.get(_stored_id(v)),
+        )
+        for v in listed
+    ]
 
 
 @router.post("", status_code=201)
@@ -185,7 +219,7 @@ def register_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.register_product(products, session, body.name, body.unit)
-        return ProductOut.of(product, today, vip_type_id, unit_locked=False)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=False, photo_version=None)
 
 
 @router.get("/{product_id}")
@@ -196,14 +230,22 @@ def get_product(
     vip_type_id: VipTypeIdDep,
     settings: SettingsDep,
     purchases: LatestCostedPurchaseDep,
+    photo_versions: PhotoVersionsDep,
 ) -> ProductDetailOut:
     with as_http:
         product = manage_products.get_product(products, product_id=product_id)
         removal = manage_products.removal_offered(products, product)
         cost = cost_and_margins_of(product, settings.current(), purchases, today)
         unit_locked = _unit_locked(products, product)
+        out = ProductOut.of(
+            product,
+            today,
+            vip_type_id,
+            unit_locked=unit_locked,
+            photo_version=_photo_version(photo_versions, product),
+        )
         return ProductDetailOut(
-            **ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked).model_dump(),
+            **out.model_dump(),
             removal=removal,
             cost=ProductCostOut.of(cost),
         )
@@ -232,6 +274,7 @@ def edit_product(
     session: SessionDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
+    photo_versions: PhotoVersionsDep,
 ) -> ProductOut:
     with as_http:
         product = manage_products.edit_product(
@@ -243,7 +286,13 @@ def edit_product(
             thresholds=thresholds,
         )
         unit_locked = _unit_locked(products, product)
-        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
+        return ProductOut.of(
+            product,
+            today,
+            vip_type_id,
+            unit_locked=unit_locked,
+            photo_version=_photo_version(photo_versions, product),
+        )
 
 
 @router.post("/{product_id}/archive")
@@ -254,13 +303,20 @@ def archive_product(
     today: TodayDep,
     clock: ClockDep,
     vip_type_id: VipTypeIdDep,
+    photo_versions: PhotoVersionsDep,
 ) -> ProductOut:
     with as_http:
         product = manage_products.archive_product(
             products, session, product_id=product_id, at=clock()
         )
         unit_locked = _unit_locked(products, product)
-        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
+        return ProductOut.of(
+            product,
+            today,
+            vip_type_id,
+            unit_locked=unit_locked,
+            photo_version=_photo_version(photo_versions, product),
+        )
 
 
 @router.post("/{product_id}/restore")
@@ -270,11 +326,18 @@ def restore_product(
     session: SessionDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
+    photo_versions: PhotoVersionsDep,
 ) -> ProductOut:
     with as_http:
         product = manage_products.restore_product(products, session, product_id=product_id)
         unit_locked = _unit_locked(products, product)
-        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
+        return ProductOut.of(
+            product,
+            today,
+            vip_type_id,
+            unit_locked=unit_locked,
+            photo_version=_photo_version(photo_versions, product),
+        )
 
 
 @router.get("/{product_id}/prices")

@@ -180,6 +180,9 @@ classDiagram
   class NameTaken {
     code : ClassVar~str~
   }
+  class PhotoVersions {
+    versions_of(product_ids: Sequence~int~) Mapping~int, str~
+  }
   class PricingSettingsReader {
     current() PricingSettings
   }
@@ -293,6 +296,7 @@ classDiagram
     current_price : CurrentPriceOut #124; None
     id : int
     name : str
+    photo_version : str #124; None
     unit : Unit
     unit_locked : bool
     of(product: Product, day: date, vip_type_id: int #124; None) 'ProductOut'
