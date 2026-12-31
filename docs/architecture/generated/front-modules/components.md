@@ -74,6 +74,7 @@ subgraph src["src"]
     src_components_protectedButton_ts["protectedButton.ts"]
     src_components_reloadPage_ts["reloadPage.ts"]
     src_components_selectorSearch_ts["selectorSearch.ts"]
+    src_components_slidingRowFullSlide_ts["slidingRowFullSlide.ts"]
     src_components_typeEquals_ts["typeEquals.ts"]
     src_components_useBackOr_ts["useBackOr.ts"]
     src_components_useDeferredBlur_ts["useDeferredBlur.ts"]
@@ -157,6 +158,7 @@ src_components_Sheet_tsx-->src_components_ContentArea_tsx
 src_components_Sheet_tsx-->src_components_useVisualViewport_ts
 src_components_SinConexion_tsx-->src_components_AvisoAmbar_tsx
 src_components_SlidingRow_tsx-->src_components_SlidingRow_css
+src_components_SlidingRow_tsx-->src_components_slidingRowFullSlide_ts
 src_components_UnitIntroSlot_tsx-->src_components_fixedSets_ts
 src_components_botonVisual_tsx-->src_components_Boton_tsx
 src_components_botonVisual_tsx-->src_components_Icono_tsx
