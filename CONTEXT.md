@@ -271,7 +271,7 @@ Una Stock entry que registra la diferencia entre un conteo físico y el Stock qu
 _Avoid_: correction, recount, shrinkage, write-off
 
 **Catalog attributes**:
-Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que por ahora se guarda solo por la API (`PUT /catalog/products/{product_id}`) y que ninguna pantalla ofrece todavía. _In the app_: In the catalog.
+Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, todos en un mismo formulario. _In the app_: In the catalog.
 _Avoid_: catalog settings, metadata, tags
 
 **Indica share**:
@@ -810,7 +810,7 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras en la documentación y en el código. Cuando hay una guardada, se lee entera y tal como está guardada en la última fila de "In the catalog" de la página de su Product, activo o archivado, y cierra su bloque en el Catalog, sin etiqueta; la Spanish layout no la muestra. La guarda, la cambia y la borra `PUT /catalog/products/{product_id}` (sin el campo se conserva, `null` o en blanco se borra, y una más larga se rechaza con `catalog.description_too_long` sin guardar nada), y todavía ninguna pantalla la ofrece; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: Description.
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras en la documentación y en el código. Se escribe, se cambia y se borra en el formulario "Edit" de "In the catalog", se lee entera en la página de su Product, activo o archivado, y cierra su bloque en el Catalog, sin etiqueta, salvo en la Spanish layout, que no la muestra. Una más larga se rechaza sin guardar nada, y su regla completa vive en `docs/product/product-description.md`. _In the app_: Description.
 _Avoid_: Aroma, Note, detail, "description" a secas (en la documentación y el código)
 
 **Sliding row**:
