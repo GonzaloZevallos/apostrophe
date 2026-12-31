@@ -22,8 +22,6 @@ import SinConexion from '../../components/SinConexion'
 import { useMoney } from '../../format/moneyContext'
 import { ONBOARDING_STOCK } from '../../routes'
 import type { Variety } from '../Variedades'
-import { CHECKLIST_DONE } from '../../copy/inicio'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 import { priceWithUnit } from '../../copy/readers/priceWithUnit'
 
 export interface VarietyDoneProps {
@@ -64,10 +62,10 @@ export default function VarietyDone({ target, onStale }: VarietyDoneProps) {
         <span className="onboarding__tarjeta-detalle">
           {price === null ? '' : priceWithUnit(money.money(price.list_price), query.data.unit, t)}
         </span>
-        <span className="onboarding__tarjeta-detalle">{CHECKLIST_DONE}</span>
+        <span className="onboarding__tarjeta-detalle">{t('common:done')}</span>
       </div>
       <Boton textOnly="submit" type="submit">
-        {ONBOARDING_TEXT.continue}
+        {t('onboarding:continue')}
       </Boton>
     </form>
   )

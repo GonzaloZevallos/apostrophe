@@ -149,6 +149,24 @@ test('disabled passes through to the native button', () => {
   expect(screen.getByRole('button', { name: 'Guardá la venta' })).toBeDisabled()
 })
 
+test('a button the floating result must never cover says so, a submit included', () => {
+  render(
+    <>
+      <Boton icon="agregar" neverCovered>
+        Publicar
+      </Boton>
+      <Boton textOnly="submit" type="submit" neverCovered>
+        Publicar el catálogo
+      </Boton>
+      <Boton icon="agregar">Guardá la venta</Boton>
+    </>,
+  )
+  const button = (name: string) => screen.getByRole('button', { name })
+  expect(button('Publicar')).toHaveAttribute('data-protected')
+  expect(button('Publicar el catálogo')).toHaveAttribute('data-protected')
+  expect(button('Guardá la venta')).not.toHaveAttribute('data-protected')
+})
+
 test('a notice is the card class, named by its whole visible text, with no aria-label', () => {
   render(
     <Boton variant="notice">

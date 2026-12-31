@@ -9,6 +9,10 @@
  *   - `can_publish` is false: go to Integrations, no POST (the Test send is never skipped);
  *   - the checklist says nothing qualifies: `nothingToOffer`, no POST;
  *   - otherwise publish.
+ * The readiness read does not pause offline: it is attempted and fails. A tap drops any earlier
+ * read and starts its own, so it never decides on one that began before it. A reconnect may
+ * re-read the readiness, but only a tap publishes. Not covered: a tap's own read that starts
+ * online, hangs across a disconnect and answers late still publishes.
  * `/first-run` is read through `readFirstRun`, which the screen hands in: `api/firstRun` has two
  * named readers (`homeFirstRun.ts`) and this module is not one of them. It never stops a tap: a rejection, an answer held past `FIRST_RUN_WAIT_MS` or an
  * answer that is not the checklist counts as "something qualifies".
@@ -95,6 +99,10 @@ export function lineFor({
 const readinessQuery = queryOptions({
   queryKey: keys.pinnedCatalogReadiness(),
   queryFn: readPinnedCatalog,
+  // Attempted offline, so it fails at once: a paused read would resume later and publish.
+  networkMode: 'always',
+  // `always` turns this off by default. A reconnect refreshes the line; it never publishes.
+  refetchOnReconnect: true,
 })
 
 /** The first-run answer, or `undefined` when the read failed or is still held after the wait. */
@@ -151,6 +159,8 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
     )
     let read: PinnedCatalog
     try {
+      // `fetchQuery` would join a read already in flight: the tap decides on one of its own.
+      await queryClient.cancelQueries({ queryKey: keys.pinnedCatalogReadiness(), exact: true })
       read = await queryClient.fetchQuery({ ...readinessQuery, staleTime: 0 })
     } catch (caught) {
       reportUnexpected(caught)

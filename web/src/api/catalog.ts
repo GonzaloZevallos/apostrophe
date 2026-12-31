@@ -17,6 +17,7 @@ export interface CatalogVariety {
   emoji: string | null
   indica_share: number | null
   aroma: string | null
+  description: string | null
   shown: boolean
   state: CatalogVarietyState
 }
@@ -41,6 +42,7 @@ export interface ArchivedAttributes {
   emoji: string | null
   indica_share: number | null
   aroma: string | null
+  description: string | null
 }
 
 /** The archived varieties' attributes, by name. A list: no parameter, no refusal. */

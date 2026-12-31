@@ -17,7 +17,10 @@ import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { HOME, ONBOARDING_BOT, ONBOARDING_DONE } from '../../routes'
-import OnboardingStep, { DISCARD_DETAIL, PARTLY_SAVED_DETAIL } from './OnboardingStep'
+import { DISCARD_DETAIL, ONBOARDING_TEXT } from '../../copy/onboarding'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
+import OnboardingStep from './OnboardingStep'
 import type { StepBodyProps } from './stepBodies'
 import { isFirst, isLast, STEPS } from './steps'
 import { SheetRouterProvider } from '../../components/useSheetStack'
@@ -34,6 +37,8 @@ function render(ui: ReactElement) {
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
+const discardWords = () => resolveKey(englishBundle(), 'onboarding:discardDetail')
+const partlySavedWords = () => resolveKey(englishBundle(), 'onboarding:partlySavedDetail')
 
 function progress(canSkipRest: boolean): OnboardingProgress {
   const states: StepState[] = ['done', 'done', 'pending', 'pending', 'pending', 'pending']
@@ -124,6 +129,14 @@ afterEach(() => {
 test('isFirst and isLast are decided by the position in the steps, one step each', () => {
   expect(ORDER.filter(isFirst)).toEqual(['variety'])
   expect(ORDER.filter(isLast)).toEqual(['categories'])
+})
+
+// New sale and Products still read `back` and `DISCARD_DETAIL`, and three Onboarding steps still
+// read `continue`; the part that deletes one of these exports removes its line.
+test('the words whose export stays read the same in the bundle', () => {
+  expect(resolveKey(englishBundle(), 'onboarding:back')).toBe(ONBOARDING_TEXT.back)
+  expect(resolveKey(englishBundle(), 'onboarding:discardDetail')).toBe(DISCARD_DETAIL)
+  expect(resolveKey(englishBundle(), 'onboarding:continue')).toBe(ONBOARDING_TEXT.continue)
 })
 
 test('step 1 has no "Back": "Close" is its only way out', async () => {
@@ -229,12 +242,12 @@ test('a plain dirty body asks with the discard detail before "Close" and "Skip"'
 
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   let dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(DISCARD_DETAIL)).toBeInTheDocument()
+  expect(within(dialog).getByText(discardWords())).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: 'No, keep typing' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
   dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(DISCARD_DETAIL)).toBeInTheDocument()
+  expect(within(dialog).getByText(discardWords())).toBeInTheDocument()
   expect(calls).toEqual([])
 })
 
@@ -244,13 +257,13 @@ test('a body that reports part of its work saved asks with the partly-saved deta
 
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   let dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(PARTLY_SAVED_DETAIL)).toBeInTheDocument()
-  expect(within(dialog).queryByText(DISCARD_DETAIL)).not.toBeInTheDocument()
+  expect(within(dialog).getByText(partlySavedWords())).toBeInTheDocument()
+  expect(within(dialog).queryByText(discardWords())).not.toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: 'No, keep typing' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
   dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(PARTLY_SAVED_DETAIL)).toBeInTheDocument()
+  expect(within(dialog).getByText(partlySavedWords())).toBeInTheDocument()
   expect(calls).toEqual([])
 })
 

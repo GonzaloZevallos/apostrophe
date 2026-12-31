@@ -21,7 +21,6 @@ import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import { stubViewport } from '../../test-viewport'
-import { LIST_ROW_ATTRIBUTE } from '../../components/SlidingRow'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { InitialEntry } from 'react-router'
@@ -41,6 +40,7 @@ import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import customerFixture from '../../api/fixtures/customer.json'
 import customerNoPhoneFixture from '../../api/fixtures/customer-no-phone.json'
 import Clientes from './Clientes'
+import { LIST_ROW_ATTRIBUTE, SLIDING_ROW_ACTION_CLASS } from '../../components/SlidingRow'
 import ClientesLayout from './ClientesLayout'
 import { baselineText } from '../../i18n/testing'
 
@@ -597,6 +597,87 @@ test('every row has a decorative initials avatar; only the rows that owe nothing
   expect(mica.lastElementChild?.tagName.toLowerCase()).toBe('svg')
   expect(screen.getByRole('link', { name: 'Collect from Ana Pérez' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Collect from Lu Fernández' })).toBeNull()
+})
+
+/** The four ways the list draws a debtor: what answers the reads, and how the screen gets there. */
+const LIST_STATES: readonly { state: string; failedDebtors: boolean; listsSettled: boolean; reach: () => Promise<void> }[] = [
+  {
+    state: 'Owed to you',
+    failedDebtors: false,
+    listsSettled: false,
+    reach: async () => {
+      await screen.findByRole('region', { name: 'Owed to you' })
+    },
+  },
+  { state: 'All', failedDebtors: false, listsSettled: true, reach: showAll },
+  {
+    state: 'search results',
+    failedDebtors: false,
+    listsSettled: true,
+    reach: async () => {
+      await screen.findByRole('region', { name: 'Owed to you' })
+      await userEvent.type(screen.getByLabelText('Search customer'), 'a')
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Owed to you' })).not.toBeInTheDocument())
+    },
+  },
+  {
+    state: 'the flat list after a failed debtors read',
+    failedDebtors: true,
+    listsSettled: true,
+    reach: async () => {
+      await screen.findByText('owes you since 14/09')
+      expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+    },
+  },
+]
+
+function fetchListState(failedDebtors: boolean) {
+  return fetchStub(
+    () => jsonResponse(200, [customerFixture, LU_SETTLED]),
+    () => (failedDebtors ? jsonResponse(500, {}) : jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+}
+
+test.each(LIST_STATES)('on a phone, $state: a debtor row slides to its one "Collect from {name}" link', async ({ failedDebtors, listsSettled, reach }) => {
+  stubViewport('phone')
+  vi.mocked(fetch).mockImplementation(fetchListState(failedDebtors))
+  renderClientes()
+  await reach()
+
+  const collect = await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` })
+  expect(collect).toHaveLength(1)
+  expect(collect[0]).toHaveClass(SLIDING_ROW_ACTION_CLASS)
+  expect(collect[0]).toHaveAttribute('href', pathTo(CUSTOMER_PAYMENT, { id: customerFixture.id }))
+  const card = screen.getByRole('link', { name: new RegExp(`${customerFixture.name}.*owes you since`) })
+  const row = collect[0]!.closest(`[${LIST_ROW_ATTRIBUTE}]`)
+  expect(row).toContainElement(card)
+  // The sliding row holds the link inside its content, so the marker is not the link's own parent.
+  expect(card.parentElement).not.toBe(row)
+  expect(card.querySelector('svg')).toBeNull()
+
+  // Every state but "Owed to you" also lists a customer who owes nothing: marked, and it does not slide.
+  // Its name and number are adjacent spans, so its accessible name has no space between them.
+  const settledName = new RegExp(`^${LU_SETTLED.name}\\+54`)
+  if (!listsSettled) {
+    expect(screen.queryByRole('link', { name: settledName })).not.toBeInTheDocument()
+    return
+  }
+  const settled = screen.getByRole('link', { name: settledName })
+  const item = settled.closest(`[${LIST_ROW_ATTRIBUTE}]`)
+  expect(item).toBe(settled.parentElement)
+  expect(within(item as HTMLElement).getAllByRole('link')).toEqual([settled])
+  expect(settled.querySelector('svg')).not.toBeNull()
+})
+
+test.each(LIST_STATES)('on a computer, $state: the debtor row keeps its visible Collect and does not slide', async ({ failedDebtors, reach }) => {
+  stubViewport('computer')
+  vi.mocked(fetch).mockImplementation(fetchListState(failedDebtors))
+  renderClientes()
+  await reach()
+
+  const collect = await screen.findByRole('link', { name: `Collect from ${customerFixture.name}` })
+  expect(collect).not.toHaveClass(SLIDING_ROW_ACTION_CLASS)
+  for (const link of screen.getAllByRole('link')) expect(link.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
 })
 
 // Opening a customer or a payment from the list (navigation.md, "In-app entries").

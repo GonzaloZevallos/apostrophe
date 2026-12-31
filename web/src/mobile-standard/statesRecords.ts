@@ -34,10 +34,9 @@ import {
   WITHDRAWAL_EDIT,
   WITHDRAWAL_NEW,
 } from '../routes.ts'
-import { AUTH_TEXT } from '../copy/auth.ts'
 import { DETECTED_COUNTRY_BUTTON } from './countryField.ts'
 import { REFUSAL_KEY } from '../i18n/refusalTable.ts'
-import { common, emptyState, expenses, products, refusal, settings } from './copy.ts'
+import { auth, common, emptyState, expenses, products, refusal, settings } from './copy.ts'
 import { CATALOG_TEXT } from '../copy/catalog.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
@@ -147,6 +146,7 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
   archived: false,
   current_price: null,
   unit: GRAM_UNIT,
+  photo_version: null,
 }))
 
 /**
@@ -180,7 +180,7 @@ const TWELVE_TYPES = Array.from({ length: 12 }, (_unused, index) => ({
 }))
 
 /** The one archived Variety `GET /api/products?archived=true` answers on the stock entry sheet. */
-export const ANCIENT_VARIETY = { id: 9999, name: 'Variedad antigua', archived: true, current_price: null, unit: GRAM_UNIT }
+export const ANCIENT_VARIETY = { id: 9999, name: 'Variedad antigua', archived: true, current_price: null, unit: GRAM_UNIT, photo_version: null }
 
 /** Entry 1 pointed at a Variety that is archived: no listed Variety has this id. */
 const ARCHIVED_ENTRY = {
@@ -343,6 +343,34 @@ const EDIT_THE_CATALOG_MESSAGE = [
   { fill: { label: CATALOG_TEXT.comoSeVeEn, value: 'Hi Ana, today only:' } },
 ] as const
 
+const DESCRIPTION_HEAD =
+  'Sweet and earthy, with a hint of vanilla.\n\nGrown indoors in small batches and cured for six weeks. **Ask** before it runs out.\nFull notes: https://example.com/strains/golden-cookies/'
+
+/** A Product description at its 500-character limit: line breaks, a blank line and a last link with no space in it. */
+export const LONG_DESCRIPTION = DESCRIPTION_HEAD + 'labresults'.repeat(50).slice(0, 500 - DESCRIPTION_HEAD.length)
+
+/** The seeded Golden Cookies, by id: the Product the long description is stubbed on. */
+const DESCRIBED_PRODUCT_ID = 2
+
+/** The whole `GET /catalog` answer with that one Product, described. `states.test.ts` holds it to `Catalog`. */
+export const DESCRIBED_CATALOG = {
+  text: null,
+  header: '',
+  footer: '',
+  products: [
+    {
+      product_id: DESCRIBED_PRODUCT_ID,
+      name: 'Golden Cookies',
+      emoji: null,
+      indica_share: 70,
+      aroma: 'Vanilla',
+      description: LONG_DESCRIPTION,
+      shown: true,
+      state: 'in' as const,
+    },
+  ],
+}
+
 export const RECORDS_STATES: readonly WalkState[] = [
   {
     // Twelve reasons, one of 60 characters: the phone list is open and its search shows.
@@ -412,7 +440,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: 'Units take whole numbers only.',
     reads: [
       { path: /^\/api\/withdrawal-reasons$/, status: 200, body: TWELVE_REASONS },
-      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit' }] },
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit', photo_version: null }] },
     ],
   },
   {
@@ -511,7 +539,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     ],
     visible: 'Grams allow up to 2 decimals.',
     reads: [
-      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' }] },
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram', photo_version: null }] },
     ],
   },
   {
@@ -899,6 +927,16 @@ export const RECORDS_STATES: readonly WalkState[] = [
   { screen: 'VariedadUmbral', route: LOW_VARIETY, steps: [{ press: VARIETIES_TEXT.editarAviso }], visible: VARIETIES_TEXT.guardaElAviso },
 
   {
+    // The Product page's "In the catalog" ends with the whole description; only the read is stubbed.
+    screen: 'product/description-long',
+    offendersAs: 'VariedadDetalle',
+    route: pathTo(VARIETY, { id: DESCRIBED_PRODUCT_ID }),
+    steps: [],
+    // The walk matches a whole text node, with its whitespace collapsed.
+    visible: LONG_DESCRIPTION.replace(/\s+/g, ' '),
+    reads: [{ path: /^\/catalog$/, status: 200, body: DESCRIBED_CATALOG }],
+  },
+  {
     screen: 'CatalogoAtributos',
     route: LOW_VARIETY,
     steps: [{ press: VARIETIES_TEXT.editarCatalogo }],
@@ -1111,7 +1149,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     screen: 'ConfiguracionContrasena',
     route: SETTINGS_ACCOUNT,
     steps: [{ click: common('common:changePassword') }],
-    visible: AUTH_TEXT.currentPassword,
+    visible: auth('auth:currentPassword'),
   },
   {
     screen: 'ConfiguracionCuentaCerrarSesionError',

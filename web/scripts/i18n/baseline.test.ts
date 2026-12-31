@@ -7,13 +7,14 @@ import {
   collectEntries,
   driftProblems,
   parseBaseline,
+  renderEntry,
   runBaseline,
   serialize,
   updatedEntries,
   type Modules,
 } from './baseline.ts'
 import { exceptedRows, exceptionProblems, EXCEPTION_ISSUES } from './baselineExceptions.ts'
-import { mappingProblems, type MappingFile } from './baselineKeys.ts'
+import { coverageProblems, mappingProblems, type MappingFile } from './baselineKeys.ts'
 import { pluralProblems } from './plurals.ts'
 import * as sample from './__fixtures__/sample.ts'
 
@@ -85,6 +86,63 @@ describe('collectEntries', () => {
       const mod = { ...moved(), BASELINE_ARGS: { 'OLD.greet': [['Ana']], KEPT: [[]] } }
 
       expect(() => collectEntries({ 'a.ts': mod })).toThrow('a.ts:KEPT: a BASELINE_ARGS row for something that is not a function')
+    })
+  })
+
+  describe('a dotted path in MOVED_TO_KEYS', () => {
+    const mod = (...paths: string[]): Record<string, unknown> => ({
+      MOVED_TO_KEYS: paths,
+      SALES_TEXT: {
+        new: 'New',
+        newSale: 'New sale',
+        list: { title: 'Sales', of: (name: string) => `Sales of ${name}` },
+        steps: ['one', 'two'],
+      },
+      BY_CODE: { 'stock.gone': 'Gone', 'stock.low': 'Low' },
+      BASELINE_ARGS: { 'SALES_TEXT.list.of': [['Ana']] },
+    })
+    const sources = (...paths: string[]): string[] => collectEntries({ 'a.ts': mod(...paths) }).map((entry) => entry.source.slice('a.ts:'.length))
+    const all = sources()
+
+    test('moves that leaf only: a sibling that shares its name prefix stays', () => {
+      expect(sources('SALES_TEXT.new')).toEqual(all.filter((path) => path !== 'SALES_TEXT.new'))
+      expect(sources('SALES_TEXT.new')).toContain('SALES_TEXT.newSale')
+    })
+
+    test('moves everything under it, a function with its args row included', () => {
+      expect(sources('SALES_TEXT.list')).toEqual(all.filter((path) => !path.startsWith('SALES_TEXT.list.')))
+    })
+
+    test('reads quoted keys and indexes, and allows a path under another listed one', () => {
+      expect(sources('BY_CODE["stock.gone"]', 'SALES_TEXT.steps[0]', 'SALES_TEXT', 'SALES_TEXT.new')).toEqual(['BY_CODE["stock.low"]'])
+      expect(sources('SALES_TEXT.steps[0]')).toEqual(all.filter((path) => path !== 'SALES_TEXT.steps[0]'))
+    })
+
+    test('a moved function needs no args row', () => {
+      const bare = { ...mod('SALES_TEXT.list.of'), BASELINE_ARGS: {} }
+
+      expect(collectEntries({ 'a.ts': bare }).map((entry) => entry.source)).not.toContain('a.ts:SALES_TEXT.list.of')
+    })
+
+    test.each(['SALES_TEXT.gone', 'SALES_TEXT.newSal', 'GONE', 'SALES_TEXT.steps[2]', ''])('stops on a path that names nothing: "%s"', (path) => {
+      expect(() => collectEntries({ 'a.ts': mod(path) })).toThrow(new Error(`a.ts:${path}: MOVED_TO_KEYS names nothing the module exports`))
+    })
+
+    test('is not rendered for drift, while its sibling still is', () => {
+      const moved = { 'a.ts': mod('SALES_TEXT.new') }
+
+      expect(renderEntry(moved, { source: 'a.ts:SALES_TEXT.new', args: null, text: 'New' })).toBeUndefined()
+      expect(renderEntry(moved, { source: 'a.ts:SALES_TEXT.newSale', args: null, text: 'New sale' })).toBe('New sale')
+    })
+
+    test('coverage: a mapped source not moved is both, a moved one not mapped is neither', () => {
+      const committed = collectEntries({ 'a.ts': mod() })
+      const files: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:SALES_TEXT.newSale': { key: 'x:newSale' } } }]
+
+      expect(coverageProblems({ 'a.ts': mod('SALES_TEXT.new') }, committed, files)).toEqual([
+        'a.ts:SALES_TEXT.new: neither exported nor mapped',
+        'a.ts:SALES_TEXT.newSale: both exported and mapped',
+      ])
     })
   })
 
@@ -422,6 +480,54 @@ describe('exceptionProblems', () => {
     const problems = check([{ ...entry, reason: '' }, { ...entry, source: 'a.ts:nope', issue: 1 }])
     expect(problems).toEqual([...problems].sort())
     expect(problems).toHaveLength(3)
+  })
+
+  describe('a source not wrapped in counted() that says "1 expenses"', () => {
+    const expenses = (n: number): string => `${n} expenses`
+    const PLAIN: Modules = { 'a.ts': { expenses, BASELINE_ARGS: { expenses: [[0], [1], [2]] } } }
+    const baseline = collectEntries(PLAIN)
+    const mapped: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:expenses': { key: 'x:expenses', params: ['count'] } } }]
+    const fixed = { x: { expenses_one: '{{count}} expense', expenses_other: '{{count}} expenses' } }
+    /** Rows 1 and 2 differ; row 0 takes the zero form and is equal. */
+    const bothDiffer = { x: { expenses_zero: '0 expenses', expenses_one: '{{count}} expense', expenses_other: '{{count}} costs' } }
+    const excuse = { source: 'a.ts:expenses', key: 'x:expenses', issue: 351, reason: 'the singular is now right' }
+    const problemsOf = (en: Record<string, unknown>, modules: Modules = PLAIN, files: MappingFile[] = mapped, committed = baseline): string[] =>
+      exceptionProblems([excuse], committed, files, modules, en)
+    const refused = (rule: string): string[] => [`entry 0 (a.ts:expenses): ${rule}`]
+
+    test('passes the number as count to a plural key, so its entry is valid', () => {
+      expect(problemsOf(fixed)).toEqual([])
+      expect([...exceptedRows([excuse], baseline, mapped, PLAIN, fixed)]).toEqual(['a.ts:expenses\u00001'])
+      expect(mappingProblems(mapped, baseline, fixed, exceptedRows([excuse], baseline, mapped, PLAIN, fixed))).toEqual([])
+    })
+
+    test.each([
+      ['whose rows are plain', PLAIN],
+      ['with no module row at all', {}],
+    ])('%s, excuses its count-1 row only: a differing count-2 row is still reported', (_what, modules: Modules) => {
+      expect(problemsOf(bothDiffer, modules)).toEqual([])
+      const excepted = exceptedRows([excuse], baseline, mapped, modules, bothDiffer)
+      expect([...excepted]).toEqual(['a.ts:expenses\u00001'])
+      expect(mappingProblems(mapped, baseline, bothDiffer, excepted)).toEqual(['a.ts:expenses row 2: renders another text in en'])
+    })
+
+    test('a stale entry, and a key without both forms', () => {
+      const same = { x: { expenses_one: '{{count}} expenses', expenses_other: '{{count}} expenses' } }
+
+      expect(problemsOf(same)).toEqual(refused('every row renders its baseline text, the entry is stale'))
+      expect(problemsOf({ x: { expenses_other: '{{count}} expense' } })).toEqual(refused('key has no _one and _other forms in en'))
+    })
+
+    test.each([
+      ['whose mapping does not pass count', ['amount'], baseline],
+      ['with no mapped row', ['count', 'name'], baseline],
+      ['with a count that is not a number', ['count'], [...baseline, { source: 'a.ts:expenses', args: ['3'], text: '3 expenses' }]],
+    ])('is refused as not counted %s', (_what, params, committed) => {
+      const files: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:expenses': { key: 'x:expenses', params } } }]
+
+      expect(problemsOf(fixed, PLAIN, files, committed)).toEqual(refused('source is not wrapped in counted()'))
+      expect([...exceptedRows([excuse], committed, files, PLAIN, fixed)]).toEqual([])
+    })
   })
 
   describe('with mappingProblems, each row judged by exactly one of the two', () => {

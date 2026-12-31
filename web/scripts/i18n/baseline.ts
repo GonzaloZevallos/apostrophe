@@ -7,6 +7,10 @@
  * Each entry is `{source, args, text}`: `source` is `<file>:<path>`, `args` the tuple a
  * function was called with (null for a string), `text` what it returned. Functions are
  * called with the rows of their file's `BASELINE_ARGS` (`src/copy/baselineArgs.ts`).
+ *
+ * A module's `MOVED_TO_KEYS` names what now lives in locale keys: whole exports or source paths
+ * (`SALES_TEXT.newSale`), each with everything under it. It is not walked and needs no row; a
+ * path that names nothing stops the walk.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -35,14 +39,6 @@ const SKIPPED_EXPORTS: ReadonlySet<string> = new Set([
   'EMPTY_STATE_KEYS',
   'EMPTY_STATE_LIMITS',
 ])
-
-/** The exports a module has moved to keys but still holds (deprecated): the names in its
- * `MOVED_TO_KEYS` array. The keyed check (`baselineKeys.ts`) owns them, so the walker leaves
- * them out; a module without the array moves nothing. */
-export function movedExports(mod: Readonly<Record<string, unknown>>): ReadonlySet<string> {
-  const names: unknown = mod['MOVED_TO_KEYS']
-  return new Set(Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : [])
-}
 
 /** The export a path starts at: `COMMON_TEXT` for `COMMON_TEXT.home` and `LIST` for `LIST[0]`. */
 const exportOf = (path: string): string => path.split(/[.[]/)[0] ?? ''
@@ -85,6 +81,34 @@ function steps(path: string): string[] {
   })
 }
 
+/** The value a path points at, or undefined when some step of it does not exist. */
+function lookup(mod: Readonly<Record<string, unknown>>, path: string): { value: unknown } | undefined {
+  let value: unknown = mod
+  for (const token of steps(path)) {
+    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, token)) return undefined
+    value = (value as Record<string, unknown>)[token]
+  }
+  return { value }
+}
+
+/** The paths a module has moved to keys but still holds (deprecated): its `MOVED_TO_KEYS`
+ * array, each entry a whole export name or a source path (`SALES_TEXT.newSale`). */
+function movedList(mod: Readonly<Record<string, unknown>>): string[] {
+  const names: unknown = mod['MOVED_TO_KEYS']
+  return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
+}
+
+/** Whether a path is one of the moved ones or under one, by whole steps: `SALES_TEXT.new` does
+ * not hold `SALES_TEXT.newSale`. The keyed check (`baselineKeys.ts`) owns what is moved, so the
+ * walker leaves it out; a module without the array moves nothing. */
+function movedPredicate(mod: Readonly<Record<string, unknown>>): (path: string) => boolean {
+  const moved = movedList(mod).map(steps)
+  return (path) => {
+    const at = steps(path)
+    return moved.some((prefix) => prefix.every((step, index) => at[index] === step))
+  }
+}
+
 function isRows(value: unknown): value is Rows {
   return Array.isArray(value) && value.every((row) => Array.isArray(row))
 }
@@ -98,8 +122,13 @@ export function walkModules(modules: Modules): Walked {
     const table: unknown = mod['BASELINE_ARGS'] ?? {}
     if (!isPlainObject(table)) throw new Error(`${file}:BASELINE_ARGS is not a table of rows`)
     const used = new Set<string>()
-    const moved = movedExports(mod)
+    for (const path of movedList(mod)) {
+      // A path with no step would hold every path.
+      if (steps(path).length === 0 || lookup(mod, path) === undefined) throw new Error(`${file}:${path}: MOVED_TO_KEYS names nothing the module exports`)
+    }
+    const isMoved = movedPredicate(mod)
     const visit = (path: string, value: unknown): void => {
+      if (isMoved(path)) return
       const source = `${file}:${path}`
       if (typeof value === 'string') walked.texts.push({ source, text: value })
       else if (typeof value === 'function') {
@@ -115,10 +144,10 @@ export function walkModules(modules: Modules): Walked {
       } else throw new Error(`${source}: an export of kind ${value === null ? 'null' : typeof value} is not copy`)
     }
     for (const [name, value] of Object.entries(mod)) {
-      if (!SKIPPED_EXPORTS.has(name) && !moved.has(name)) visit(name, value)
+      if (!SKIPPED_EXPORTS.has(name)) visit(name, value)
     }
     for (const path of Object.keys(table)) {
-      if (!used.has(path) && !moved.has(exportOf(path))) throw new Error(`${file}:${path}: a BASELINE_ARGS row for something that is not a function`)
+      if (!used.has(path) && !isMoved(path)) throw new Error(`${file}:${path}: a BASELINE_ARGS row for something that is not a function`)
     }
   }
   return walked
@@ -211,12 +240,8 @@ function resolve(modules: Modules, source: string): Found {
   const colon = source.indexOf(':')
   const mod = modules[source.slice(0, colon)]
   const path = source.slice(colon + 1)
-  if (mod === undefined || SKIPPED_EXPORTS.has(exportOf(path)) || movedExports(mod).has(exportOf(path))) return undefined
-  let value: unknown = mod
-  for (const token of steps(path)) {
-    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, token)) return undefined
-    value = (value as Record<string, unknown>)[token]
-  }
+  if (mod === undefined || SKIPPED_EXPORTS.has(exportOf(path)) || movedPredicate(mod)(path)) return undefined
+  const value = lookup(mod, path)?.value
   if (typeof value === 'string') return { kind: 'string', text: value }
   if (typeof value === 'function') return { kind: 'function', fn: value as CopyFunction['fn'] }
   return undefined

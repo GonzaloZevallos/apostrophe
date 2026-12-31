@@ -4,6 +4,8 @@
 
 **Cuando** agrego o reemplazo la foto de un Product con cualquier imagen que tengo en mi dispositivo, **quiero** que la app la tome tal como está, **para** tenerla lista para mandarle a un Customer sin achicar ni convertir nada antes.
 
+**Cuando** agrego o reemplazo la foto de un Product, **quiero** que la app la guarde de forma segura como la única foto de ese Product, **para** tenerla lista para mandarle a un Customer y que la que reemplacé desaparezca de verdad.
+
 La situación principal es una sola persona que vende, con el celular, contestando u ofreciendo **un** Product. No es mantener el Catalog, y el **Pinned catalog** no cambia. La miniatura de la lista es secundaria: ayuda a reconocer el Product y a ver cuáles todavía no tienen foto. Vale para cualquier negocio, venda lo que venda (**Assume nothing**).
 
 Supuesto: antes, la foto estaba en la galería del celular o en un chat viejo, y el precio se tipeaba o se copiaba a mano del Catalog.
@@ -30,21 +32,25 @@ Criterios de éxito:
 6. **Lo que se fue, se fue.** Después de reemplazar o quitar la foto, o de eliminar el Product, la foto anterior y su miniatura no se pueden leer más, con los límites que dice [Almacenamiento y copias](#almacenamiento-y-copias).
 7. **Las reglas se cumplen siempre.** Un Business nunca tiene más de 65 fotos, la foto de un **Archived product** no se puede cambiar y un cambio rechazado deja todo como estaba.
 8. **Cualquier imagen sirve tal como está.** Se acepta toda imagen fija que el navegador del dispositivo pueda abrir, sin achicarla antes ni ver un límite de tamaño. La foto sale entera, derecha y dentro de los límites, y un archivo que no sirve termina siempre en un mensaje simple, nunca en un error sin atrapar ni en una espera sin fin.
+9. **Lo que se guarda vuelve.** Una foto válida y su miniatura, agregadas o reemplazadas, se pueden leer apenas se guardan, en su versión nueva.
+10. **La app sabe cuál es la foto actual.** Toda respuesta de la API sobre un Product dice si tiene foto y qué versión es la actual, y nunca dice que no hay foto porque falló la lectura. Saberlo no hace más lenta la lista de Products a medida que crece.
 
 Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
 - Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`). Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
-- Por HTTP ya se puede servir la foto y su miniatura, y quitarlas ([Las rutas](#las-rutas)). Todavía no hay ninguna ruta para guardar o reemplazar una foto y ninguna pantalla llama a las que existen, así que en la app en marcha la tabla `product_photo` sigue vacía.
+- Por HTTP ya se puede guardar o reemplazar la foto con su miniatura, servirlas y quitarlas ([Las rutas](#las-rutas)). Ninguna pantalla llama todavía a esas rutas, así que con el uso normal de la app la tabla `product_photo` sigue vacía.
+- La ruta que guarda no prepara la imagen: solo acepta un JPEG y una miniatura cuadrada que ya estén dentro de los límites. Que sirva cualquier imagen del dispositivo (criterio 8) depende de las pantallas que faltan.
+- Las respuestas de la API sobre un Product ya llevan `photo_version`, la versión de su foto actual ([La versión en las respuestas de la API](#la-versión-en-las-respuestas-de-la-api)). Como ninguna pantalla guarda fotos todavía, con el uso normal de la app vale `null`, y todavía ninguna pantalla lo lee.
 - Eliminar un Product ya se lleva su foto, si tiene una.
 - En el front, la pieza que achica en el dispositivo la imagen elegida (`web/src/photo/reducePhoto.ts`) ya existe, pero ninguna pantalla la usa todavía.
 - La tabla admite como máximo una foto por Product dentro de su Business, con su miniatura. El Business export y la Business removal ya la incluyen, y funcionan igual cuando está vacía ([Almacenamiento y copias](#almacenamiento-y-copias)).
 - Una foto lista para guardar (`ProductPhoto`, en `app/product_photo/domain/photo.py`) es la foto y su miniatura, las dos ya reescritas sin metadatos por `rewrite_jpeg` (`app/product_photo/domain/jpeg.py`): no se puede representar una con metadatos ni una que pase estos límites. El lado largo de la foto, hasta 1600 px; la miniatura, cuadrada, hasta 256 px de lado y 15.360 bytes; la foto y la miniatura sumadas, hasta 307.200 bytes. Se miden sobre los archivos ya reescritos, y un valor justo en el límite se acepta.
 - Lo que no es un JPEG legible, los bytes que la reescritura cambiaría al armar la foto directamente y una miniatura que no es cuadrada se rechazan con `product_photo.not_an_image`; pasar un límite, con `product_photo.too_big`. Su `checksum` se calcula siempre a partir de sus propios bytes: el SHA-256, en hexadecimal y minúsculas, de la miniatura seguida de la foto.
-- El máximo de 65 fotos por Business ya se aplica al guardar. El de 460.800 bytes para el cuerpo del pedido está solo declarado: todavía nada lo aplica. Los seis límites también están en `web/src/photo/photoLimits.json`, de donde los lee la pieza que achica la imagen.
-- Los textos de los dos rechazos ya existen en el **Copy module**, pero todavía ninguna pantalla los muestra: "This file does not work as a photo. Choose another one." (`photoUnreadable`) y "The limit is 65 photos. Remove another product's photo to add one." (`photoLimit`, que recibe el 65 como `count`).
-- Las fotos se van a guardar en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md). Un test comprueba con el código real que la copia diaria entra en su límite con ese presupuesto completo; cuánto pesa y qué no cubre la prueba está en [daily-copy.md](daily-copy.md).
+- El máximo de 65 fotos por Business se aplica al guardar, y el de 460.800 bytes para el cuerpo del pedido, mientras la ruta que guarda lo recibe ([El límite del cuerpo del pedido](#el-límite-del-cuerpo-del-pedido)). Los seis límites también están en `web/src/photo/photoLimits.json`, de donde los lee la pieza que achica la imagen.
+- Los textos de los dos rechazos ya existen en el **Copy module**, pero todavía ninguna pantalla los muestra: "This file does not work as a photo. Choose another one." (`photoUnreadable`) y "The limit is 65 photos. Remove another product's photo to add one." (`photoLimit`, que recibe el 65 como `count`). Mientras tanto, los tres códigos de rechazo de la ruta que guarda tienen asignado el texto genérico de los rechazos (`refusals:generic`).
+- Las fotos se guardan en el mismo archivo que la base de datos, con un presupuesto de 307.200 bytes entre la foto y su miniatura, para 65 fotos por Business y 4 Businesses: [dónde se guardan las fotos y cuánto pueden pesar](../adr/20261229-product-photos-live-in-the-database-file-within-a-fixed-budget.md). Un test comprueba con el código real que la copia diaria entra en su límite con ese presupuesto completo; cuánto pesa y qué no cubre la prueba está en [daily-copy.md](daily-copy.md).
 - El Restore drill ya comprueba las fotos de una copia: una que falta o está dañada la hace fallar ([restore-drill.md](restore-drill.md)).
 
 ## La foto
@@ -98,13 +104,30 @@ Ningún mensaje de error lleva un id ni un dato guardado.
 
 ### Las rutas
 
-Todas exigen una **Session** y actúan solo sobre el Business del User que la inició. Guardar o reemplazar todavía no tiene ruta.
+Todas exigen una **Session** y actúan solo sobre el Business del User que la inició. Ninguna pantalla las llama todavía.
 
 | Ruta | Si sale bien |
 |---|---|
+| `PUT /api/products/{product_id}/photo` | 200 con `{"version": "..."}`; la foto y su miniatura quedan agregadas, o reemplazan a las que había |
 | `DELETE /api/products/{product_id}/photo` | 204; se borran la foto y su miniatura |
 | `GET /api/products/{product_id}/photo/{version}` | La foto, `image/jpeg` |
 | `GET /api/products/{product_id}/photo/{version}/thumbnail` | La miniatura, `image/jpeg` |
+
+Al guardar, el pedido es un JSON con dos textos en base64, `photo` y `thumbnail`. Solo se guardan los bytes ya reescritos sin metadatos.
+
+Los rechazos al guardar; responde el primero que corresponda, y la foto guardada, si hay una, queda como estaba:
+
+| Orden | Caso | Respuesta |
+|---|---|---|
+| 1 | El cuerpo del pedido pasa los 460.800 bytes | 413 `product_photo.too_big` |
+| 2 | No es JSON, o falta un campo o no es texto | La respuesta de siempre a un pedido mal formado, sin repetir lo que se mandó |
+| 3 | El base64 no es válido, no es un JPEG que sirva o la miniatura no es cuadrada | 422 `product_photo.not_an_image` |
+| 3 | La imagen pasa uno de sus límites | 413 `product_photo.too_big` |
+| 4 | El Product no existe o es de otro Business | 404 `variety.not_found` |
+| 5 | Es un Archived product | 404 `variety.archived` |
+| 6 | Sería la foto 66 del Business | 409 `product_photo.limit_reached` |
+
+La imagen se comprueba antes que el Product: una que no sirve, mandada a un Product desconocido, se rechaza por la imagen.
 
 Los rechazos al quitar, todos 404 y en este orden:
 
@@ -116,8 +139,30 @@ Los rechazos al quitar, todos 404 y en este orden:
 
 - **Al leer hay una sola respuesta para todo lo que no está**: una versión que no es la actual (anterior, quitada, inventada o mal formada), un Product desconocido y uno de otro Business dan el mismo 404 con el mismo cuerpo, `product_photo.not_found`. Así nadie puede saber si otro Business tiene una foto.
 - La foto y la miniatura salen byte por byte como se guardaron, también las de un Archived product, y con `no-store`, para que no queden guardadas en el camino.
-- El `detail` de cada rechazo de estas rutas es un texto fijo, sin id, versión, tamaño ni ningún dato mandado o guardado. Ni los bytes ni la versión quedan en ningún registro.
+- El `detail` de cada rechazo de estas rutas es un texto fijo, sin id, versión, tamaño ni ningún dato mandado o guardado. Ni los bytes, ni el base64, ni la versión quedan en ningún registro.
 - Quitar nombra al Product y no a una versión: borra la foto que esté en ese momento, aunque otro User la acabe de reemplazar.
+
+### El límite del cuerpo del pedido
+
+- Al guardar, el cuerpo del pedido puede tener hasta 460.800 bytes: con 460.800 pasa y con 460.801 no.
+- Se cuentan los bytes que llegan de verdad. Un `Content-Length` falso o ausente no cambia nada.
+- La lectura se corta en el tramo que pasa el límite, y no se pide nada más del cuerpo.
+- Un pedido sin Session que pasa el límite puede recibir el 413. Sin Session nunca se guarda nada.
+
+### La versión en las respuestas de la API
+
+Toda respuesta de la API que describe un Product lleva `photo_version`, que siempre está presente: la versión de su foto actual, o `null` solo cuando no tiene foto. Sirve para que una pantalla nunca muestre como actual una foto reemplazada o quitada.
+
+| Respuesta | `photo_version` |
+|---|---|
+| Lista, lista de archivados y un solo Product | La versión actual de cada uno, o `null` |
+| Crear | `null`, porque un Product nuevo no tiene foto |
+| Editar, archivar y restaurar | La versión actual, que la acción no cambia, o `null` |
+
+- Reemplazar la foto cambia la versión, aunque la imagen sea idéntica. Quitarla la deja en `null`.
+- El Business sale de la **Session**. Ninguna respuesta lleva la versión de una foto de otro Business ni deja saber que existe.
+- Si la lectura de la versión falla, falla la respuesta entera y queda el **Error record** de siempre. Nunca se convierte en `null`, porque eso diría que la foto ya no está.
+- La lista suma una sola consulta, sin importar cuántos Products tenga, y ninguna si está vacía. Ninguna de estas respuestas lee los bytes de la foto ni de la miniatura.
 
 ## En la página de un Product
 
@@ -199,6 +244,7 @@ Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
 
 - No guarda varias fotos por Product, ni las ordena ni las edita.
 - No deja elegir el recorte de la miniatura ni el cuadro de una imagen en movimiento.
+- No achica, convierte, recorta ni endereza imágenes en el servidor: eso pasa en el dispositivo.
 - No manda fotos por el bot.
 - No comparte el texto solo de un Product sin foto.
 - No registra cuántas veces se comparte.
@@ -211,17 +257,22 @@ No se registra ningún dato de uso.
 - **Mandar (criterio 1)**: en un celular real, con Telegram y WhatsApp, antes de publicar Share: menos de 30 segundos y sin perder el texto. Si una de las dos pierde el texto, el criterio no se cumple.
 - **Texto correcto (criterio 2)**: tests que comparan el texto compartido con el bloque actual del Catalog, también con un cambio de precio o de Stock después de abrir la página: 100 % igual, con 0 precios viejos y 0 VIP prices.
 - **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
-- **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0.
+- **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0. En la ruta que guarda, un test manda un JPEG con metadatos, ubicación incluida, y las dos imágenes vuelven sin ellos.
 - **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
 - **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
 - **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
-- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, reemplazadas o quitadas desde otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección.
+- **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, guardadas, reemplazadas o quitadas desde otro Business: 0; fotos guardadas sin Session: 0; respuestas de la API con la versión de una foto de otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección y, al guardar, si la imagen mandada es válida.
 - **Fotos servidas enteras (criterio 5)**: tests en las rutas: 100 % de los bytes de la foto y de la miniatura iguales a los guardados, también los de un Archived product.
-- **Fotos anteriores (criterio 6)**: tests en los dos drivers: 0 fotos reemplazadas, quitadas o de un Product eliminado que se puedan leer. En las rutas, el primer pedido a la dirección anterior de cualquiera de las dos imágenes ya responde 404.
+- **Fotos anteriores (criterio 6)**: tests en los dos drivers: 0 fotos reemplazadas, quitadas o de un Product eliminado que se puedan leer. En las rutas, el primer pedido a la dirección anterior de cualquiera de las dos imágenes ya responde 404, también justo después de reemplazarla por HTTP.
 - **Borrado de verdad (criterio 6)**: tests de que `secure_delete` está activado en los motores `pysqlite`, en archivo y en memoria, y de que en un archivo `pysqlite` quedan 0 marcas de la foto anterior y de su miniatura después de reemplazar o quitar, y 0 de la foto después de eliminar el Product.
-- **Límite (criterio 7)**: tests con dos guardados a la vez a partir de 64 fotos: quedan exactamente 65.
+- **Límite (criterio 7)**: tests con dos guardados a la vez a partir de 64 fotos: quedan exactamente 65. En la ruta, la foto 66 responde 409 y un reemplazo con 65 sale bien.
+- **Rechazos al guardar (criterio 7)**: tests en la ruta de cada rechazo, con su código y en su orden: 0 fotos cambiadas y 0 respuestas con un id, la versión, un tamaño o algo de lo que se mandó.
+- **Límite del cuerpo (criterio 7)**: tests justo en el límite, un byte por encima, con un `Content-Length` falso y sin ninguno: 0 pedidos por encima del límite aceptados y 0 tramos pedidos después del que lo pasa.
 - **Rechazos al quitar (criterio 7)**: tests en la ruta de cada rechazo: 0 fotos cambiadas y 0 respuestas con un id, la versión o un dato guardado.
 - **Eliminar un Product**: eliminaciones frenadas o convertidas en archivado por tener una foto: 0.
 - **Cualquier imagen sirve (criterio 8)**: tests con imágenes grandes, chicas, muy altas, rotadas, transparentes y pesadas: 0 resultados fuera de un límite, medidos en bytes, y 0 errores sin atrapar o búsquedas sin fin con un archivo que no sirve.
 - **Aspecto de la foto achicada (criterio 8)**: a ojo, con imágenes reales y en un celular real, cuando exista el formulario: derecha, con fondo blanco donde era transparente y limpia al verla en un chat.
+- **Guardar y volver a leer (criterio 9)**: tests en la ruta: el 100 % de las fotos y miniaturas válidas se leen en la versión que devolvió el guardado, y una imagen idéntica recibe una versión nueva.
+- **Versión actual (criterio 10)**: tests de las siete respuestas de la API sobre un Product: 100 % con la versión actual, y 0 `null` en un Product con foto o por una lectura que falló.
+- **Costo de la versión (criterio 10)**: tests que cuentan consultas: exactamente una sobre `product_photo` por lista con Products, el mismo total con uno que con tres, ninguna al crear, y 0 lecturas de los bytes de una foto o de su miniatura.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.

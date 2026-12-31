@@ -100,10 +100,19 @@ class ProductOut(BaseModel):
     archived: bool
     # True once the unit can no longer change: the product has history or is archived.
     unit_locked: bool
+    # The version of the current photo; it changes on every write. `null` only when the
+    # product has no photo.
+    photo_version: str | None
 
     @classmethod
     def of(
-        cls, product: Product, day: date, vip_type_id: int | None, *, unit_locked: bool
+        cls,
+        product: Product,
+        day: date,
+        vip_type_id: int | None,
+        *,
+        unit_locked: bool,
+        photo_version: str | None,
     ) -> "ProductOut":
         assert product.id is not None, "only stored products go out"
         price = product.current_price(day)
@@ -114,6 +123,7 @@ class ProductOut(BaseModel):
             current_price=None if price is None else CurrentPriceOut.with_types(price, vip_type_id),
             archived=product.is_archived,
             unit_locked=unit_locked,
+            photo_version=photo_version,
         )
 
 

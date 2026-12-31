@@ -4,7 +4,7 @@
  * Every case reads the screen by role, accessible name or visible text.
  */
 
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager, useQueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from 'react-router'
@@ -143,6 +143,13 @@ function renderProducts() {
 const button = () => screen.getByRole('button', { name: /^Publish/ })
 const location = () => screen.getByRole('region', { name: 'Location' }).textContent
 
+/** The button after a tap has ended: idle label, not busy, not disabled. */
+function expectFreeButton() {
+  const free = screen.getByRole('button', { name: 'Publish catalog' })
+  expect(free.getAttribute('aria-busy')).toBe('false')
+  expect(free.hasAttribute('disabled')).toBe(false)
+}
+
 /** Lets the mount read of the readiness settle before a test changes what the next one answers. */
 async function readinessSettled(server: Server) {
   await waitFor(() => expect(server.count('GET', READINESS_PATH)).toBe(1))
@@ -159,8 +166,20 @@ function expectNoSecrets() {
   for (const secret of SECRETS) expect(document.body.textContent).not.toContain(secret)
 }
 
+const realSetTimeout = globalThis.setTimeout
+
+/** Lets pending promises settle on the real clock, so a faked clock does not move. */
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => realSetTimeout(resolve, 20))
+  })
+}
+
+const networkFailure = () => new TypeError('Failed to fetch')
+
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -470,6 +489,82 @@ describe('Publish catalog on Products', () => {
   })
 })
 
+describe('An offline tap on Publish catalog never publishes later', () => {
+  test('offline from the start: the read is attempted, the tap ends at once and reconnecting never publishes', async () => {
+    const server = startServer()
+    server.readiness = networkFailure
+    server.firstRun = networkFailure
+    onlineManager.setOnline(false)
+    renderProducts()
+    await flush()
+    expect(server.count('GET', READINESS_PATH)).toBeGreaterThanOrEqual(1)
+
+    tapOnce()
+    await flush()
+
+    expect(screen.getAllByText("You're offline")).toHaveLength(1)
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(location()).toBe('/products')
+    expectFreeButton()
+
+    server.readiness = () => json(200, readiness())
+    server.firstRun = () => json(200, firstRun())
+    const readsWhileOffline = server.count('GET', READINESS_PATH)
+    act(() => onlineManager.setOnline(true))
+    await waitFor(() => expect(server.count('GET', READINESS_PATH)).toBeGreaterThan(readsWhileOffline))
+    await flush()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+
+    tapOnce()
+
+    expect(await screen.findByText('Catalog published')).toBeTruthy()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(1)
+  })
+
+  test('a tap does not join a mount read that started before it, and that read never publishes', async () => {
+    const server = startServer()
+    const held = deferred()
+    server.readiness = () => held.reply
+    renderProducts()
+    await readinessSettled(server)
+    server.readiness = networkFailure
+    server.firstRun = networkFailure
+    onlineManager.setOnline(false)
+
+    tapOnce()
+    await flush()
+
+    expect(screen.getAllByText("You're offline")).toHaveLength(1)
+    expectFreeButton()
+
+    await act(async () => {
+      held.resolve(json(200, readiness()))
+    })
+    await flush()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(location()).toBe('/products')
+  })
+
+  test('the last read said not ready: an offline tap keeps that line, with no Offline notice', async () => {
+    const server = startServer()
+    server.readiness = () => json(200, NOT_TESTED)
+    renderProducts()
+    await screen.findByRole('status')
+    server.readiness = networkFailure
+    server.firstRun = networkFailure
+    onlineManager.setOnline(false)
+
+    tapOnce()
+    await flush()
+
+    expect(screen.getByRole('status').textContent).toBe('No bot is set up for the catalog: add it in Integrations.')
+    expect(screen.queryByText("You're offline")).toBeNull()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(location()).toBe('/products')
+    expectFreeButton()
+  })
+})
+
 /** Products (`Variedades`) over the app's route table: what the content area does while the readiness read is out. */
 describe('Products waits for the publish readiness read, at most READINESS_WAIT_MS', () => {
   const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
@@ -480,15 +575,6 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
     entries: [],
   }
   const CATALOG = { text: '', header: '', footer: '', products: [] }
-
-  const realSetTimeout = globalThis.setTimeout
-
-  /** Lets pending promises settle on the real clock, so a faked clock does not move. */
-  async function flush() {
-    await act(async () => {
-      await new Promise((resolve) => realSetTimeout(resolve, 20))
-    })
-  }
 
   /** `findByRole` waits on a timer that a faked clock never fires: poll on the real clock instead. */
   async function drawn(role: 'button' | 'status') {
@@ -718,5 +804,36 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
 
     expect((await screen.findByRole('status')).textContent).toBe('Add a product with a price and its stock')
     expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+  })
+
+  test('offline after the rows are drawn: the tap ends, the rows stay and only a new tap publishes', async () => {
+    const { server } = open()
+    await screen.findByText('Sir Jack')
+    server.readiness = networkFailure
+    server.firstRun = networkFailure
+    onlineManager.setOnline(false)
+
+    fireEvent.click(button())
+    await flush()
+    expect(screen.getAllByText("You're offline")).toHaveLength(1)
+    expectFreeButton()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(rows()).toBeTruthy()
+    expect(busy()).toBe(false)
+
+    server.readiness = () => json(200, readiness())
+    server.firstRun = () => json(200, firstRun())
+    const readsWhileOffline = server.count('GET', READINESS_PATH)
+    act(() => onlineManager.setOnline(true))
+    await waitFor(() => expect(server.count('GET', READINESS_PATH)).toBeGreaterThan(readsWhileOffline))
+    await flush()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+    expect(rows()).toBeTruthy()
+    expect(busy()).toBe(false)
+
+    fireEvent.click(button())
+
+    expect(await screen.findByText('Catalog published')).toBeTruthy()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(1)
   })
 })

@@ -9,6 +9,7 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import {
@@ -47,6 +48,7 @@ import {
 } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
+import { bringRowIntoView, slideAndCollect } from './helpers/slideRow.js'
 
 const TOP = 47
 const BOTTOM = 34
@@ -206,6 +208,7 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     expect(bar.bottom, where('the Collect button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
     await openCollect(page)
+    await settleFocusScroll(page)
     await saveSaleButton(page).scrollIntoViewIfNeeded()
     const confirm = await boxOf(saveSaleButton(page))
     expect(confirm.bottom, where('the confirm button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
@@ -215,14 +218,27 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     if (!viewport.wide) {
       await changeCustomerButton(page).click()
       const sheetButton = customerSearchSheet(page).getByRole('button').last()
+      // The sheet focuses its search field itself.
+      await expect(customerSearchSheet(page).getByRole('searchbox')).toBeFocused()
+      await settleFocusScroll(page)
       await sheetButton.scrollIntoViewIfNeeded()
       expectInside(where('customer sheet button'), await boxOf(sheetButton), viewport)
     }
 
     // Registrar cobro, opened from Clientes' "Cobrar a": a form screen, a modal on a computer.
     await page.goto(CUSTOMERS)
-    await page.getByRole('link', { name: 'Collect from Lucía Borde' }).first().click()
+    if (viewport.wide) await page.getByRole('link', { name: 'Collect from Lucía Borde' }).first().click()
+    else {
+      // Below 900 px "Collect" is behind the row's slide, and in landscape the row may start below the fold.
+      await bringRowIntoView(page.getByRole('link', { name: /^Lucía Borde/ }))
+      await slideAndCollect(page, 'Lucía Borde')
+    }
     await setInsets(page, true)
+    if (!viewport.wide) {
+      // The phone's sheet focuses its first field itself.
+      await expect(page.getByLabel('Amount', { exact: true })).toBeFocused()
+      await settleFocusScroll(page)
+    }
     await page.getByRole('button', { name: 'Save' }).evaluate((button) => {
       for (let el: Element | null = button; el; el = el.parentElement) el.scrollTop = el.scrollHeight
     })
