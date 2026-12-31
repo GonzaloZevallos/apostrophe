@@ -24,6 +24,8 @@ classDiagram
   }
   class photo {
   }
+  class photo_versions {
+  }
   class ports {
   }
   class product_photo {
@@ -39,6 +41,7 @@ classDiagram
   manage_photo --> photo
   manage_photo --> ports
   photo --> jpeg
+  photo_versions --> tables
   ports --> photo
   router --> application
   router --> errors
@@ -123,6 +126,9 @@ classDiagram
   }
   class SavedPhoto {
     version : str
+  }
+  class SqlPhotoVersions {
+    versions_of(product_ids: Sequence~int~) dict~int, str~
   }
   class SqlProductPhotoLeaving {
     leaving(variety_id: int) None
