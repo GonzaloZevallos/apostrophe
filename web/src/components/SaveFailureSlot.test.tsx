@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { flipViewport, stubViewport } from '../test-viewport'
 import SaveFailureSlot, { type SaveFailure } from './SaveFailureSlot'
 
 const MESSAGES: SaveFailure[] = [
@@ -84,4 +85,67 @@ test('two refusals shown in two slots do not share an id', () => {
   const [first, second] = screen.getAllByRole('alert')
   expect(first?.id).toBeTruthy()
   expect(first?.id).not.toBe(second?.id)
+})
+
+const HEIGHT = '--save-failure-height'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** The slot as a phone sheet holds it: inside `.sheet__body`, with its box `height()` px tall. */
+function drawInSheet(height: () => number) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ height: height() }) as DOMRect,
+  )
+  const sheet = (held: boolean) => (
+    <div className="sheet__body" data-testid="body">
+      <div>{held && <SaveFailureSlot messages={MESSAGES} current={null} />}</div>
+    </div>
+  )
+  const view = render(sheet(true))
+  const body = screen.getByTestId('body')
+  return { published: () => body.style.getPropertyValue(HEIGHT), unmountSlot: () => view.rerender(sheet(false)) }
+}
+
+test('on a phone it publishes its height on the nearest sheet body, rounded up, and removes it on unmount', () => {
+  const { published, unmountSlot } = drawInSheet(() => 40.2)
+  expect(published()).toBe('41px')
+
+  unmountSlot()
+  expect(published()).toBe('')
+})
+
+test('where the browser has a ResizeObserver, a taller slot republishes its height', () => {
+  let resized: () => void = () => undefined
+  const disconnect = vi.fn()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized = callback
+      }
+      observe(): void {}
+      disconnect = disconnect
+    },
+  )
+  let height = 20
+  const { published, unmountSlot } = drawInSheet(() => height)
+
+  height = 56
+  resized()
+  expect(published()).toBe('56px')
+
+  unmountSlot()
+  expect(disconnect).toHaveBeenCalled()
+})
+
+test('it publishes nothing on a computer, and removes the height when the layout becomes one', () => {
+  stubViewport('phone')
+  const { published } = drawInSheet(() => 40)
+  expect(published()).toBe('40px')
+
+  flipViewport('computer')
+  expect(published()).toBe('')
 })

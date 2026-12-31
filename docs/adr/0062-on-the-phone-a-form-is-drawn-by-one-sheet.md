@@ -20,6 +20,9 @@ their DOM, CSS and backdrop behaviour.
 3. **A pinned action.** The main action stays inside its `<form>`, in `.sheet__actions` (the form's last
    child, `margin-top: auto; position: sticky; bottom: 0`). Errors and destructive actions sit above it;
    nothing renders below it. On a computer the container is `display: contents`.
+
+   *Amended 2026-12-31 (GH-2260):* in a sheet with a reserved failure place (`SaveFailureSlot`), while the
+   keyboard is open its errors show at the top of the sheet, over the content, instead of above the action.
 4. **Focus** goes to `initialFocus`, or to the first enabled, visible control of the form in DOM order
    (a choice group's first radio included). Collect's focus moves from its title to its first field on a
    phone; its computer modal still focuses the title. Collect drops its handle and peek.

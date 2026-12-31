@@ -2,6 +2,10 @@
 
 **Cuando** un Customer me pregunta por un Product, o se lo quiero ofrecer, **quiero** mandarle su foto junto con su descripción y los precios de hoy directo desde la app, **para** contestarle en el momento sin buscar en mi galería ni escribir un precio de memoria.
 
+**Cuando** un Customer me pregunta por un Product, o estoy por ofrecérselo, **quiero** abrir su página y ver su foto entera junto con los precios de hoy y su Stock, **para** comprobar que es el Product correcto y la foto correcta y contestar con lo que veo, sin buscar en mi galería.
+
+Este está dentro del job de arriba y no lo reemplaza (GH-2329, parte 1): lo sirve la sección "Photo" de la página de un Product, que por ahora solo muestra la foto.
+
 **Cuando** agrego o reemplazo la foto de un Product con cualquier imagen que tengo en mi dispositivo, **quiero** que la app la tome tal como está, **para** tenerla lista para mandarle a un Customer sin achicar ni convertir nada antes.
 
 **Cuando** agrego o reemplazo la foto de un Product, **quiero** que la app la guarde de forma segura como la única foto de ese Product, **para** tenerla lista para mandarle a un Customer y que la que reemplacé desaparezca de verdad.
@@ -34,15 +38,17 @@ Criterios de éxito:
 8. **Cualquier imagen sirve tal como está.** Se acepta toda imagen fija que el navegador del dispositivo pueda abrir, sin achicarla antes ni ver un límite de tamaño. La foto sale entera, derecha y dentro de los límites, y un archivo que no sirve termina siempre en un mensaje simple, nunca en un error sin atrapar ni en una espera sin fin.
 9. **Lo que se guarda vuelve.** Una foto válida y su miniatura, agregadas o reemplazadas, se pueden leer apenas se guardan, en su versión nueva.
 10. **La app sabe cuál es la foto actual.** Toda respuesta de la API sobre un Product dice si tiene foto y qué versión es la actual, y nunca dice que no hay foto porque falló la lectura. Saberlo no hace más lenta la lista de Products a medida que crece.
+11. **La foto se ve entera en su página, y solo la suya.** Un Product con foto, activo o archivado, la muestra sin recortes entre Today's prices y Prices. Al pasar de un Product a otro nunca se ve la foto ni el mensaje de falla del anterior. El área mide lo mismo mientras carga, cargada y fallida, y en el celular nada se superpone ni se recorta a 320 px ni con el texto al 130 %.
 
 Los tiempos se juzgan en un celular real, no con tests automáticos.
 
 ## Estado actual
 
-- Todavía no se ve en la app nada de lo que describe esta página: quien vende no puede agregar una foto. El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`). Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
-- Por HTTP ya se puede guardar o reemplazar la foto con su miniatura, servirlas y quitarlas ([Las rutas](#las-rutas)). Ninguna pantalla llama todavía a esas rutas, así que con el uso normal de la app la tabla `product_photo` sigue vacía.
+- La página de un Product, activo o archivado, ya muestra su foto cuando tiene una ([Lo que la sección ya muestra](#lo-que-la-sección-ya-muestra)). Es lo único de esta página que ya se ve en la app: quien vende todavía no puede agregar una foto, así que con el uso normal la sección no aparece.
+- El código ya sabe guardar, reemplazar, quitar y leer la foto de un Product para un Business (`SqlProductPhotos`, en `app/product_photo/adapters/sql_product_photos.py`). Las reglas que ya cumple están en [Guardar, quitar y leer](#guardar-quitar-y-leer).
+- Por HTTP ya se puede guardar o reemplazar la foto con su miniatura, servirlas y quitarlas ([Las rutas](#las-rutas)). La página de un Product pide la foto; ninguna pantalla llama todavía a las rutas que la guardan, la quitan o sirven su miniatura, así que con el uso normal de la app la tabla `product_photo` sigue vacía.
 - La ruta que guarda no prepara la imagen: solo acepta un JPEG y una miniatura cuadrada que ya estén dentro de los límites. Que sirva cualquier imagen del dispositivo (criterio 8) depende de las pantallas que faltan.
-- Las respuestas de la API sobre un Product ya llevan `photo_version`, la versión de su foto actual ([La versión en las respuestas de la API](#la-versión-en-las-respuestas-de-la-api)). Como ninguna pantalla guarda fotos todavía, con el uso normal de la app vale `null`, y todavía ninguna pantalla lo lee.
+- Las respuestas de la API sobre un Product ya llevan `photo_version`, la versión de su foto actual ([La versión en las respuestas de la API](#la-versión-en-las-respuestas-de-la-api)). La lee la página de un Product para decidir si muestra la sección "Photo" y qué versión pide. Como ninguna pantalla guarda fotos todavía, con el uso normal de la app vale `null`.
 - Eliminar un Product ya se lleva su foto, si tiene una.
 - En el front, la pieza que achica en el dispositivo la imagen elegida (`web/src/photo/reducePhoto.ts`) ya existe, pero ninguna pantalla la usa todavía.
 - La tabla admite como máximo una foto por Product dentro de su Business, con su miniatura. El Business export y la Business removal ya la incluyen, y funcionan igual cuando está vacía ([Almacenamiento y copias](#almacenamiento-y-copias)).
@@ -104,7 +110,7 @@ Ningún mensaje de error lleva un id ni un dato guardado.
 
 ### Las rutas
 
-Todas exigen una **Session** y actúan solo sobre el Business del User que la inició. Ninguna pantalla las llama todavía.
+Todas exigen una **Session** y actúan solo sobre el Business del User que la inició. De las cuatro, la página de un Product usa la que sirve la foto; ninguna pantalla llama todavía a las otras tres.
 
 | Ruta | Si sale bien |
 |---|---|
@@ -168,6 +174,29 @@ Toda respuesta de la API que describe un Product lleva `photo_version`, que siem
 
 La sección "Photo" va debajo del bloque de estado y de las acciones, después de Today's prices y antes de Prices (decisión del dueño del 2026-12-28 sobre dejarla debajo del estado y las acciones). No se agrega nada arriba: la cabecera, el bloque de estado y las acciones se siguen viendo en el celular sin desplazarse.
 
+### Lo que la sección ya muestra
+
+Por ahora la sección solo muestra la foto (GH-2329, parte 1), igual en la página de un Product activo y en la de un Archived product:
+
+| Caso | Qué se ve |
+|---|---|
+| Sin foto (`photo_version` en `null`) | No hay sección, ni un lugar reservado para ella |
+| La foto está cargando | El título "Photo" y el área, sin ningún texto de carga |
+| La foto cargó | La foto entera, sin recortes, centrada sobre un fondo liso |
+| La foto no cargó | El **Attention icon** y "The photo did not load." en el área, en lugar de la imagen; el resto de la página no cambia |
+
+- **El área** ocupa todo el ancho de la tarjeta, dentro de su margen interno, y mide 240 px de alto (decisión del dueño), igual mientras carga, cargada y fallida, así que lo que está debajo no salta. En la computadora es la misma, sin pulido dedicado (**Phone first**).
+- **La foto** se ajusta al área conservando sus proporciones, hasta tocar dos de sus bordes; una más chica que el área se ve agrandada.
+- **Los precios y el Stock** nunca esperan a la foto, y la foto nunca los tapa ni los reemplaza. Se ven siempre en la página, pero no quedan fijos al desplazarse.
+- **El nombre accesible** de la imagen es "Photo of {product}".
+- **Una falla es de una sola versión de la foto de un solo Product**: no pasa a una versión nueva ni a otro Product. Hasta que exista "Try again", la foto se vuelve a pedir recargando la página.
+- La imagen se pide siempre a `/api/products/{id}/photo/{version}`, nunca a una dirección `blob:` ni `data:`.
+- No hay ningún control, ni ningún texto que anuncie los que faltan.
+
+### La sección completa
+
+Lo que va a mostrar cuando estén las partes que agregan, reemplazan, quitan y comparten:
+
 | Caso | Qué muestra la sección |
 |---|---|
 | Sin foto | Cómo agregar una, sin acciones de compartir |
@@ -228,7 +257,7 @@ Ninguna de estas situaciones tapa ni frena los precios ni el Stock.
 | La subida falla | La página dice que la foto no está guardada. La foto elegida se conserva mientras se siga en la página, con "Try again". La anterior, si había, sigue siendo la del Product |
 | La subida falla por falta de red | Lo mismo, más el **Offline notice** de siempre, sin cambios y sin ninguna acción adentro |
 | Se sale antes de que se guarde | La foto elegida se descarta, sin confirmación, porque la página ya dice que no está guardada |
-| Una foto guardada no carga | El área de la foto lo dice y ofrece "Try again". Share y "Save photo" esperan a que cargue; "Copy text", donde se ofrece, Replace y Remove siguen disponibles |
+| Una foto guardada no carga | El área de la foto lo dice ("The photo did not load.") y ofrece "Try again", que todavía no existe: por ahora solo está el mensaje. Share y "Save photo" esperan a que cargue; "Copy text", donde se ofrece, Replace y Remove siguen disponibles |
 
 ## Almacenamiento y copias
 
@@ -258,7 +287,7 @@ No se registra ningún dato de uso.
 - **Texto correcto (criterio 2)**: tests que comparan el texto compartido con el bloque actual del Catalog, también con un cambio de precio o de Stock después de abrir la página: 100 % igual, con 0 precios viejos y 0 VIP prices.
 - **Agregar o reemplazar (criterio 3)**: en un celular real con una conexión normal, menos de 1 minuto.
 - **Metadatos (criterio 4)**: fotos guardadas con ubicación u otro metadato: 0. En la ruta que guarda, un test manda un JPEG con metadatos, ubicación incluida, y las dos imágenes vuelven sin ellos.
-- **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto.
+- **Precios y Stock a la vista (criterio 4)**: tests de cada estado sin foto, lento o fallido: siempre visibles, y la fila de la lista con el mismo alto. En la página de un Product, los tests cubren la foto cargada, lenta y fallida, y el Product sin foto, en uno activo y en uno archivado.
 - **Export y removal (criterio 5)**: tests con una foto en cada uno de dos Businesses: 100 % de los bytes iguales en el export, 0 fotos del Business borrado que quedan en la base y 0 fotos del otro borradas o presentes en el archivo.
 - **Volver a una versión anterior (criterio 5)**: tests en los dos drivers: 0 fotos perdidas.
 - **Aislamiento (criterio 5)**: fotos servidas a otro Business, sin Session o después de quitarlas: 0; fotos leídas, guardadas, reemplazadas o quitadas desde otro Business: 0; fotos guardadas sin Session: 0; respuestas de la API con la versión de una foto de otro Business: 0. En las rutas, el test vale solo si el Business dueño recibe 200 en la misma dirección y, al guardar, si la imagen mandada es válida.
@@ -275,4 +304,5 @@ No se registra ningún dato de uso.
 - **Guardar y volver a leer (criterio 9)**: tests en la ruta: el 100 % de las fotos y miniaturas válidas se leen en la versión que devolvió el guardado, y una imagen idéntica recibe una versión nueva.
 - **Versión actual (criterio 10)**: tests de las siete respuestas de la API sobre un Product: 100 % con la versión actual, y 0 `null` en un Product con foto o por una lectura que falló.
 - **Costo de la versión (criterio 10)**: tests que cuentan consultas: exactamente una sobre `product_photo` por lista con Products, el mismo total con uno que con tres, ninguna al crear, y 0 lecturas de los bytes de una foto o de su miniatura.
+- **La foto en su página (criterio 11)**: tests de la página de un Product con una foto que ponen los propios tests (`VarietyPage.photo.test.tsx`): la sección está entre Today's prices y Prices en el 100 % de los casos con foto, activos y archivados, y en 0 sin foto; 0 fallas que pasan de un Product a otro o a una versión nueva. En un navegador real (`web/e2e/productPage.spec.ts`), con una foto muy ancha, una muy alta y una que falla: el área mide 240 px de alto y el ancho del contenido de la tarjeta antes y después de la respuesta, Prices no se mueve, y a 320 px, también con el texto al 130 %, la página no se desplaza de costado y el aviso de falla queda dentro del área. El aspecto de la foto se mira a ojo en la página dibujada.
 - **Copias**: la copia diaria y el Restore drill pasan con cuatro Businesses en su límite, y una foto que falta o está dañada en la copia hace fallar el Restore drill.
