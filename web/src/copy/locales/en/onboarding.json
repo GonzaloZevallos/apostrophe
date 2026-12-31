@@ -27,5 +27,15 @@
   "discardDetail": "What you typed is lost: nothing has been saved yet.",
   "partlySavedDetail": "The product is already saved; the price you typed is lost.",
   "missing": "Missing: {{name}}",
-  "goOnToTheSetup": "Go on to the setup"
+  "goOnToTheSetup": "Go on to the setup",
+  "stepsCount": "{{step}} of {{steps}} steps",
+  "thisIsWhatGotSetUp": "This is what got set up in your business.",
+  "addMyFirstSale": "Add my first sale",
+  "goToHome": "Go to Home",
+  "forLaterIn": "For later — in {{name}}",
+  "doneWith": "Done · {{items}}",
+  "varieties_one": "{{count}} product",
+  "varieties_other": "{{count}} products",
+  "entries_one": "{{count}} entry",
+  "entries_other": "{{count}} entries"
 }

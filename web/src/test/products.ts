@@ -12,6 +12,7 @@ export function aProduct(overrides: Partial<Variety> = {}): Variety {
     archived: false,
     current_price: null,
     unit: 'gram',
+    photo_version: null,
     ...overrides,
   }
 }

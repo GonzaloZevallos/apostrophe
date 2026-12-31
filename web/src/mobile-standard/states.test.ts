@@ -600,9 +600,19 @@ describe('the walked state of the Stock entry quantity refusal', () => {
 
   it('stubs the Product with its Unit written out, and leaves the field with a figure gram refuses', () => {
     expect(state?.reads?.find((stub) => stub.path.test('/api/products'))?.body).toEqual([
-      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' },
+      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram', photo_version: null },
     ])
     expect(state?.steps).toContainEqual({ fill: { label: 'Quantity of Plantín in grams', value: '1,234' } })
     expect(state?.steps.at(-1)).toEqual({ click: common('common:note') })
+  })
+})
+
+describe('the walked state of the Withdrawal line quantity refusal', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'withdrawal/line-quantity-refused')
+
+  it('stubs the Product with its Unit and no photo written out', () => {
+    expect(state?.reads?.find((stub) => stub.path.test('/api/products'))?.body).toEqual([
+      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit', photo_version: null },
+    ])
   })
 })

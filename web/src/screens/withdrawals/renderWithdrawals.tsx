@@ -33,8 +33,8 @@ export function jsonResponse(status: number, body: unknown): Response {
 export type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>
 
 export const VARIETIES = [
-  { id: 1, name: 'Zkittlez', archived: false, current_price: null, unit: 'gram' },
-  { id: 2, name: 'Gelato', archived: false, current_price: null, unit: 'gram' },
+  { id: 1, name: 'Zkittlez', archived: false, current_price: null, unit: 'gram', photo_version: null },
+  { id: 2, name: 'Gelato', archived: false, current_price: null, unit: 'gram', photo_version: null },
 ] satisfies Variety[]
 
 /** The business's reasons as `GET /api/withdrawal-reasons` answers them, in its order. */
