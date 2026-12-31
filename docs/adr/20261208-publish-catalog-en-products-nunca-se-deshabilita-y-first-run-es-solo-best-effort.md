@@ -52,3 +52,16 @@ el código, los docs y los tests hablen de lo mismo.
   del Shell, sigue como estaba, y ADR-0081 conserva `status: accepted`.
 - **ADR-0046:** no se edita. Su texto no contiene ninguna regla de deshabilitado: solo cubre la tabla
   `first_run` y sus marcas, que siguen sin cambios.
+
+## Agregado (2026-12-30): sin conexión, la lectura de disponibilidad falla y no se pausa
+
+Aclara la decisión 1.
+
+- La lectura de disponibilidad no se pausa sin conexión: se intenta y falla. Pausada, se reanudaba al volver la
+  conexión y el toque que la esperaba terminaba publicando.
+- Un toque empieza su propia lectura y descarta cualquier otra anterior. La "lectura pendiente" que devuelve la
+  misma promesa es, entonces, una que empezó un toque.
+- Una reconexión puede releer la disponibilidad, pero nunca publica por sí sola.
+
+Queda sin cubrir, y aceptado: una lectura del propio toque que empieza con conexión, se cuelga durante un corte y
+responde tarde todavía publica.

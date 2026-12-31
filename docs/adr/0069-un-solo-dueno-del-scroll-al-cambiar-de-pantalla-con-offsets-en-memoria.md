@@ -59,3 +59,28 @@ Una Sale guardada desde la ficha deja la misma nota (GH-1946, parte 3).
 - **Los ids viven solo en memoria**, nunca en una URL, en el estado del historial ni en el almacenamiento.
 - Si la espera del reveal termina en esa ficha (reveal, toque o tope), se recuerda el offset donde quedó
   la página. `top`, `restore`, `keep` y `none` no cambian. Regla completa: `docs/product/payment-reveal.md`.
+
+## Addendum 2026-12-30 (GH-2484): avisar que la página está quieta y moverla a pedido
+
+La segunda excepción a la tabla de `decideScroll`: una pantalla puede pedir, por
+`web/src/shell/pageScrollRequest.ts`, que le avisen cuando la página está quieta (`whenPageSettled`) y
+que se la mueva a un offset (`movePageTo`).
+
+- **`ScrollSync` sigue siendo el único dueño** del scroll. El módulo de pedidos no importa nada y solo
+  guarda en memoria callbacks y un movimiento; `web/src/shell/pageScrollServer.ts` los atiende sobre el
+  `Scroller` que `ScrollSync` le pasa, sin tocar `window`. Con otro dueño, dos movimientos competirían y
+  el offset recordado dejaría de ser el de la página.
+- **Quieta** es ningún dedo en la pantalla (`event.touches.length` en 0) y ningún evento `scroll` durante
+  150 ms (`SETTLED_MS`, `web/src/shell/scroller.ts`). No se usa `scrollend` ni se clasifica quién causó
+  un scroll.
+- **El movimiento** es suave, e instantáneo con `prefers-reduced-motion`. Un toque, una rueda o una tecla
+  lo frenan donde esté. Gana el último pedido. Un cambio de entrada del historial frena el que corre y
+  descarta el que espera; los callbacks se conservan.
+- **Una espera pendiente gana:** con un restore, un keep o un reveal en curso, el movimiento pedido se
+  descarta y los callbacks se atienden cuando la espera termina.
+- **Contrato de quien llama:** si el offset sale del layout actual, `movePageTo` se llama DENTRO del
+  callback de `whenPageSettled`; pedido afuera, corre cuando la página se aquieta, esté donde esté. El
+  espacio extra al final de la página tiene que estar en el DOM antes de `movePageTo`, porque el offset se
+  recorta a `maxY()` al arrancar.
+- **Límite aceptado:** un hilo principal bloqueado más de 150 ms puede dar la página por quieta antes de
+  un `scroll` que llega tarde.

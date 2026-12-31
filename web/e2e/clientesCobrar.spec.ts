@@ -2,7 +2,8 @@
  * Clientes as redesigned, phone and computer, against the real backend through the built front
  * (customers.md, "On screen (Clientes)"; payments.md, "Owed to you"): the screen opens on "Owed to you"
  * (total, debtors oldest owing-since first, then the larger balance), with everyone A–Z one tap away on "All";
- * "Collect from <name>" on a row opens Registrar cobro with that customer chosen, "All" fills the
+ * "Collect from <name>" on a row (a tap on a computer, a slide and a tap on the phone, where a closed
+ * row shows nothing of it) opens Registrar cobro with that customer chosen, "All" fills the
  * whole balance in one tap, a payment is saved, and one move back returns to Clientes; the
  * customer's card offers "Nueva venta a <name>" with that customer already chosen.
  *
@@ -15,6 +16,7 @@ import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, VARIETIES, pathTo 
 import { watchConsole } from './console.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
+import { expectRowClosed, slideAndCollect } from './helpers/slideRow.js'
 import { OWING, businessToday, idAt, seedSale } from './helpers/seed.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -61,7 +63,7 @@ async function debtorOrder(page: Page): Promise<(string | null)[]> {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`Clientes opens on Te deben, Cobrar collects in one tap and back returns to Clientes (${viewport.name})`, async ({
+  test(`Clientes opens on Te deben, Cobrar collects from the row and back returns to Clientes (${viewport.name})`, async ({
     page,
   }) => {
     test.setTimeout(160_000)
@@ -94,6 +96,21 @@ for (const viewport of VIEWPORTS) {
     const zoe = await registerCustomer(page, 'Zoe Vieja')
     await sellOnCredit(page, zoe, '3', true)
 
+    const phone = viewport.name === 'phone'
+    /** Opens Record payment from the debtor's row: a click on a computer, a real slide and tap on the phone. */
+    const collectFrom = async (name: string, beforeTap?: () => Promise<void>): Promise<void> => {
+      if (phone) return slideAndCollect(page, name, beforeTap)
+      await page.getByRole('link', { name: `Collect from ${name}` }).click()
+    }
+    /** On the phone, at its two narrowest widths, nothing of "Collect" shows on a closed row. */
+    const expectClosedRows = async (names: string[]): Promise<void> => {
+      if (!phone) return
+      for (const width of [320, viewport.width]) {
+        await page.setViewportSize({ width, height: viewport.height })
+        for (const name of names) await expectRowClosed(page, name)
+      }
+    }
+
     // Te deben first: the total, the debtors' count on its segment and the debtors oldest first, ties by larger balance.
     await page.goto(CUSTOMERS)
     const owing = page.getByRole('region', { name: 'Owed to you' })
@@ -104,15 +121,30 @@ for (const viewport of VIEWPORTS) {
     expect(await debtorOrder(page)).toEqual(['Collect from Zoe Vieja', 'Collect from Carla Deudora', 'Collect from Beto Deudor'])
     // Whoever owes nothing is not on it.
     await expect(owing.getByRole('link', { name: /Ana AlDia/ })).toHaveCount(0)
+    await expectClosedRows(['Zoe Vieja', 'Carla Deudora', 'Beto Deudor'])
     // She is only on "All", with no "Collect".
     await openAllCustomers(page)
     await expect(page.getByRole('link', { name: 'Collect from Ana AlDia' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: /^Ana AlDia/ })).toBeVisible()
+    await expectClosedRows(['Zoe Vieja', 'Carla Deudora', 'Beto Deudor'])
+    if (phone) {
+      // "All" rows slide too.
+      await collectFrom('Carla Deudora')
+      await expectPath(page, CUSTOMER_PAYMENT)
+      await expect(page.getByRole('dialog', { name: 'Record payment' }).getByText(/Carla Deudora · owes you \$ 5\.000/)).toBeVisible()
+      // Out of that entry first, so the "one move back" below cannot land on it.
+      await page.goBack()
+      await expectPath(page, CUSTOMERS)
+      await page.goto(CUSTOMERS)
+    }
     await owedSegment.click()
     await expect(owedSegment).toBeChecked()
 
-    // One tap on "Collect from Carla Deudora": Registrar cobro with her chosen.
-    await owing.getByRole('link', { name: 'Collect from Carla Deudora' }).click()
+    // "Collect from Carla Deudora": Registrar cobro with her chosen. The slide alone opens nothing.
+    await collectFrom('Carla Deudora', async () => {
+      await expectPath(page, CUSTOMERS)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    })
     await expectPath(page, CUSTOMER_PAYMENT)
     await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
     await expect(page.getByRole('dialog', { name: 'Record payment' }).getByText(/Carla Deudora · owes you \$ 5\.000/)).toBeVisible()
@@ -135,14 +167,14 @@ for (const viewport of VIEWPORTS) {
     await page.goto(CUSTOMERS)
 
     // "Close" returns to Clientes in one move, with the balance untouched.
-    await page.getByRole('region', { name: 'Owed to you' }).getByRole('link', { name: 'Collect from Beto Deudor' }).click()
+    await collectFrom('Beto Deudor')
     await expectPath(page, CUSTOMER_PAYMENT)
     await page.getByRole('button', { name: 'Close' }).click()
     await expectPath(page, CUSTOMERS)
     await expect(owing.getByRole('group', { name: 'Total owed' }).getByText('$ 5.000', { exact: true })).toBeVisible()
 
     // The browser's own back does the same.
-    await page.getByRole('region', { name: 'Owed to you' }).getByRole('link', { name: 'Collect from Beto Deudor' }).click()
+    await collectFrom('Beto Deudor')
     await expectPath(page, CUSTOMER_PAYMENT)
     await page.goBack()
     await expectPath(page, CUSTOMERS)
