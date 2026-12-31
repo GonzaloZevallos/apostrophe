@@ -45,6 +45,7 @@ function product(id: number, over: Partial<Variety> = {}, price: Partial<NonNull
       vip_price: null,
       ...price,
     },
+    photo_version: null,
     ...over,
   }
 }

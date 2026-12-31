@@ -55,6 +55,7 @@ export const VARIETY_ROW = {
   archived: false,
   current_price: { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 10, vip_price: 9000 },
   unit: 'gram',
+  photo_version: null,
 } satisfies Variety
 
 export const HISTORY = [
