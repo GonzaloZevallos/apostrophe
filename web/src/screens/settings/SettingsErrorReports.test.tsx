@@ -85,7 +85,7 @@ function readAnswer(url: string): unknown {
       status: null,
     }
   }
-  if (url === '/catalog') return { text: null, header: 'Catalog', footer: '', products: [] }
+  if (url === '/catalog') return { text: null, header: 'Catalog', footer: '', catalog_language: 'english', products: [] }
   if (url === '/pricing-settings') return { is_bulk_pricing: true, is_vip_customers: false }
   if (url === '/api/customer-types') return []
   return {}
@@ -166,7 +166,7 @@ const actions: { action: string; screenUnderTest: ReactElement; act: () => Promi
   },
   {
     action: 'saving the catalog message',
-    screenUnderTest: <CatalogMessageForm onDirtyChange={() => undefined} actions="inline" />,
+    screenUnderTest: <CatalogMessageForm onDirtyChange={() => undefined} actions="inline" showsLanguage={true} />,
     act: () => tap(SETTINGS_TEXT.saveTheMessage),
     message: GENERIC_ERROR,
   },

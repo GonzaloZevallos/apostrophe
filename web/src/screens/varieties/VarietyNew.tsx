@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import LeaveConfirm from '../../components/LeaveConfirm'
 import Sheet from '../../components/Sheet'
@@ -20,13 +21,13 @@ import Boton from '../../components/Boton'
 import VarietyNameForm from './VarietyNameForm'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
-import { DISCARD_DETAIL } from '../../copy/onboarding'
 
 export default function VarietyNew() {
   const navigate = useNavigate()
   const location = useLocation()
   const flash = useFlash()
   const computer = useViewport() === 'computer'
+  const { t } = useTranslation()
   const [dirty, setDirty] = useState(false)
   const { blocker, disarm } = useLeaveGuard(dirty)
 
@@ -54,7 +55,7 @@ export default function VarietyNew() {
           <LeaveConfirm
             blocker={blocker}
             question={VARIETIES_TEXT.descartasLaVariedad}
-            detail={DISCARD_DETAIL}
+            detail={t('onboarding:discardDetail')}
             keepLabel={COMMON_TEXT.noKeepTyping}
             discardLabel={COMMON_TEXT.yesDiscard}
           />
