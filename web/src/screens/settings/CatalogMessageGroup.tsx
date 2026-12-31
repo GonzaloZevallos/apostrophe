@@ -1,6 +1,7 @@
 /**
  * The "Mensaje del catálogo" group of Configuración (`ConfiguracionMensaje.dc.html`,
- * `ConfiguracionMensajeCompu.dc.html`; `catalog.md`): the catalog's header and footer, two
+ * `ConfiguracionMensajeCompu.dc.html`; `catalog.md`): the Catalog language choice and the
+ * catalog's header and footer, two
  * multi-line fields, up to 500 characters each (the backend counts; the inputs carry no
  * `maxLength`), blank allowed.
  *
@@ -29,8 +30,8 @@ const LEAVE = {
 export default function CatalogMessageGroup() {
   const [dirty, setDirty] = useState(false)
   return (
-    <SettingsGroup title={TITLE} dirty={dirty} leave={LEAVE}>
-      <CatalogMessageForm onDirtyChange={setDirty} actions="pinned" />
+    <SettingsGroup title={TITLE} dirty={dirty} leave={LEAVE} className="catalog-message-settings">
+      <CatalogMessageForm onDirtyChange={setDirty} actions="pinned" showsLanguage={true} />
     </SettingsGroup>
   )
 }

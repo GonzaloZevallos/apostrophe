@@ -19,13 +19,15 @@ setsid scripts/design/sample-app.sh --dir "$work/app" > "$log" 2>&1 &
 pid=$!
 trap 'kill -- -"$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 facts=""
-for _ in $(seq 1 240); do
+# The wait covers the front's build too, which alone takes close to two minutes on a loaded
+# machine. A sample app that dies ends the wait at once, so the long limit only catches a hang.
+for _ in $(seq 1 1800); do
   facts="$(sed -n 's/^facts: //p' "$log" | head -1)"
   [ -n "$facts" ] && break
   kill -0 "$pid" 2>/dev/null || { cat "$log" >&2; echo "compare: the sample app stopped before it was ready" >&2; exit 1; }
   sleep 0.5
 done
-[ -n "$facts" ] || { cat "$log" >&2; echo "compare: the sample app was not ready in 120 s" >&2; exit 1; }
+[ -n "$facts" ] || { cat "$log" >&2; echo "compare: the sample app was not ready in 900 s" >&2; exit 1; }
 node scripts/design/comparisons.mjs --facts "$facts" --out "$out" "$@"
 echo "comparisons: $out (one PNG per screen; index.json lists each and any step that failed)"
 node scripts/design/mobile-offenders.mjs
