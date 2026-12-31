@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.catalog.application.read_archived import ArchivedCatalogVarietyView
 from app.catalog.application.read_catalog import CatalogVarietyView, CatalogView
@@ -14,6 +14,22 @@ class CatalogAttributesIn(BaseModel):
     emoji: str | None
     indica_share: int | None
     aroma: str | None
+    # No length rule here: `ProductDescription` owns it. Omitted is told apart from
+    # `null` through `model_fields_set`.
+    description: str | None = None
+
+    @field_validator("description")
+    @classmethod
+    def _encodable(cls, value: str | None) -> str | None:
+        """Refuses a lone surrogate. `UnicodeEncodeError` is a `ValueError` whose text
+        quotes the character and `app/main.py` returns `msg`, hence the fixed text and
+        `from None`."""
+        if value is not None:
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("the text is not valid Unicode") from None
+        return value
 
 
 class HeaderFooterIn(BaseModel):

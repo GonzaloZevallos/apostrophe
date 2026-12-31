@@ -18,9 +18,13 @@ classDiagram
   }
   class leaving {
   }
+  class limited_body_route {
+  }
   class manage_photo {
   }
   class photo {
+  }
+  class photo_versions {
   }
   class ports {
   }
@@ -33,12 +37,16 @@ classDiagram
   class tables {
   }
   leaving --> tables
+  limited_body_route --> photo
   manage_photo --> photo
   manage_photo --> ports
   photo --> jpeg
+  photo_versions --> tables
   ports --> photo
   router --> application
   router --> errors
+  router --> jpeg
+  router --> limited_body_route
   router --> photo
   router --> sql_product_photos
   sql_product_photos --> errors
@@ -100,6 +108,13 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class LimitedBodyRoute {
+    get_route_handler() Callable~~Request~, Coroutine~Any, Any, Response~~
+  }
+  class PhotoUpload {
+    photo : str
+    thumbnail : str
+  }
   class ProductPhotoRow {
     business_id : Mapped~int~
     checksum : Mapped~str~
@@ -109,6 +124,12 @@ classDiagram
     variety_id : Mapped~int~
     version : Mapped~str~
   }
+  class SavedPhoto {
+    version : str
+  }
+  class SqlPhotoVersions {
+    versions_of(product_ids: Sequence~int~) dict~int, str~
+  }
   class SqlProductPhotoLeaving {
     leaving(variety_id: int) None
   }
@@ -117,5 +138,8 @@ classDiagram
     remove(product_id: int) None
     save(product_id: int, photo: ProductPhoto) str
     thumbnail(product_id: int, version: str) bytes #124; None
+  }
+  class _LimitedBodyRequest {
+    stream() AsyncGenerator~bytes~
   }
 ```

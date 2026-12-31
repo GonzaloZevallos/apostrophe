@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -614,3 +615,110 @@ def test_a_pin_posted_with_the_old_english_price_line_gets_one_edit_and_no_new_p
     assert [call[0] for call in telegram.calls] == ["edit"]
     with Session(engine) as session:
         assert session.scalars(select(PinnedCatalogRow)).one().last_published_text == new_text
+
+
+def _save_description(
+    client: TestClient, variety_id: int, description: str | None, *, shown: bool = True
+) -> None:
+    """A save that changes the description alone: the other values are the stored ones."""
+    saved = client.put(
+        f"/catalog/products/{variety_id}",
+        json={
+            "shown": shown,
+            "emoji": None,
+            "indica_share": None,
+            "aroma": None,
+            "description": description,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+
+
+def _stored_description(client: TestClient, variety_id: int) -> str | None:
+    rows = client.get("/catalog").json()["products"]
+    (row,) = [r for r in rows if r["product_id"] == variety_id]
+    description: str | None = row["description"]
+    return description
+
+
+def test_saving_changing_and_clearing_a_description_edit_the_pin_once_each(
+    client: TestClient, telegram: FakeTelegram
+) -> None:
+    variety = _register_qualifying_variety(client, "V1")
+    _publish(client)
+
+    for description in ("first note", "second note", None):
+        previous = _stored_description(client, variety["id"])
+        telegram.calls.clear()
+
+        _save_description(client, variety["id"], description)
+
+        assert [call[0] for call in telegram.calls] == ["edit"]
+        if description is not None:
+            assert description in _pinned_text(telegram)
+        if previous is not None:
+            assert previous not in _pinned_text(telegram)
+
+
+@pytest.mark.parametrize("case", ["hidden", "no_stock", "no_price", "spanish"])
+def test_a_description_that_is_not_published_sends_nothing(
+    client: TestClient, telegram: FakeTelegram, case: str
+) -> None:
+    shown = case != "hidden"
+    if case == "no_stock":
+        variety = _register_priced_variety(client, "Quiet")
+    elif case == "no_price":
+        variety = client.post("/api/products", json={"name": "Quiet"}).json()
+        _add_stock_entry(client, variety["id"])
+    else:
+        variety = _register_qualifying_variety(client, "Quiet")
+    if case == "hidden":
+        _save_description(client, variety["id"], None, shown=False)
+    if case == "spanish":
+        language = client.put(
+            "/catalog/header-footer",
+            json={"header": "", "footer": "", "catalog_language": "spanish"},
+        )
+        assert language.status_code == 200, language.text
+    else:
+        _register_qualifying_variety(client, "On offer")
+    _publish(client)
+    status = _status(client)
+    assert status is not None and status["state"] == "up_to_date"
+    telegram.calls.clear()
+
+    _save_description(client, variety["id"], "a quiet note", shown=shown)
+
+    assert telegram.calls == []
+    status = _status(client)
+    assert status is not None and status["state"] == "up_to_date"
+    assert _stored_description(client, variety["id"]) == "a quiet note"
+
+
+def test_a_description_that_takes_the_catalog_over_the_limit_is_saved_and_not_sent(
+    client: TestClient, telegram: FakeTelegram
+) -> None:
+    variety = _register_qualifying_variety(client, "V1")
+    for i in range(15):
+        filler = _register_qualifying_variety(client, f"Filler{i}")
+        saved = client.put(
+            f"/catalog/products/{filler['id']}",
+            json={"shown": True, "emoji": None, "indica_share": None, "aroma": "a" * 200},
+        )
+        assert saved.status_code == 200, saved.text
+    _publish(client)
+    message_id = telegram.stored_message_id(TOKEN, "@canal")
+    assert message_id is not None
+    published = telegram.text_of(TOKEN, "@canal", message_id)
+    telegram.calls.clear()
+    status = _status(client)
+    assert status is not None and status["state"] == "up_to_date"
+
+    _save_description(client, variety["id"], "d" * 500)
+
+    assert _stored_description(client, variety["id"]) == "d" * 500
+    assert telegram.calls == []
+    status = _status(client)
+    assert status is not None
+    assert (status["state"], status["reason"]) == ("out_of_date", "too_long")
+    assert telegram.text_of(TOKEN, "@canal", message_id) == published

@@ -1294,9 +1294,15 @@ function findPathLiterals(files: Source[]): string[] {
   );
 }
 
-/** The modules allowed to call `matchMedia`: the viewport query, the system theme, and the e2e
- * sale helper, which asks the browser which New sale layout is showing. */
-const MATCH_MEDIA_MODULES = ["src/shell/useViewport.ts", "src/theme/systemTheme.ts", "e2e/helpers/sale.ts"];
+/** The modules allowed to call `matchMedia`: the viewport query, the system theme, the scroll
+ * owner, which reads the reduced-motion query when it moves the page (ADR-0069), and the e2e sale
+ * helper, which asks the browser which New sale layout is showing. */
+const MATCH_MEDIA_MODULES = [
+  "src/shell/useViewport.ts",
+  "src/theme/systemTheme.ts",
+  "src/shell/ScrollSync.tsx",
+  "e2e/helpers/sale.ts",
+];
 
 /** Files that call `matchMedia`, other than the modules allowed to. */
 function findMatchMediaCalls(files: Source[]): string[] {
@@ -1451,6 +1457,17 @@ describe("source scan for path literals", () => {
         },
       ]),
     ).toEqual(["src/theme.ts", "src/screens/settings/AppearanceGroup.tsx"]);
+  });
+
+  test("lets ScrollSync.tsx read the reduced-motion query and flags the module that serves it", () => {
+    const content = "window.matchMedia('(prefers-reduced-motion: reduce)').matches";
+
+    expect(
+      findMatchMediaCalls([
+        { path: "src/shell/ScrollSync.tsx", content },
+        { path: "src/shell/pageScrollServer.ts", content },
+      ]),
+    ).toEqual(["src/shell/pageScrollServer.ts"]);
   });
 
   test("lets the e2e sale helper ask the browser for the computer layout and flags any other spec or helper", () => {

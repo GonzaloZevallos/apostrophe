@@ -352,6 +352,7 @@ test('at 320 px a header and then a footer refusal of the Catalog message end ab
 
   // The refused field is out of view when the answer arrives: below it first, then above it.
   await header.fill('x'.repeat(501))
+  await settleFocusScroll(page)
   await scrollToEnd(page)
   await expect(header).not.toBeInViewport({ ratio: 1 })
   await save.click()
@@ -359,6 +360,7 @@ test('at 320 px a header and then a footer refusal of the Catalog message end ab
 
   await header.fill('Hola')
   await footer.fill('x'.repeat(501))
+  await settleFocusScroll(page)
   await page.evaluate(() => window.scrollTo(0, 0))
   // The refusal is drawn under this field, so it too starts out of view.
   await expect(footer).not.toBeInViewport({ ratio: 1 })
@@ -382,3 +384,5 @@ test('with the keyboard open on a Catalog message field, Save the message is unp
   await expectToast(page, 'Catalog saved', () => save.click())
   expect(saves).toBe(1)
 })
+// Down here so the lines the toast rule (`e2eToastRule.test.ts`) pins do not move.
+import { settleFocusScroll } from './helpers/focusScroll.js'

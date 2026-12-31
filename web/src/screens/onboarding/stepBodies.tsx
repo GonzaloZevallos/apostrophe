@@ -18,7 +18,7 @@ export interface StepBodyProps {
   me: Me
   progress: OnboardingProgress
   /** `partlySaved` says part of the work is already saved (step 1's variety, before its
-   * price), so leaving asks `PARTLY_SAVED_DETAIL` instead of "nothing was saved". */
+   * price), so leaving asks `onboarding:partlySavedDetail` instead of "nothing was saved". */
   onDirtyChange: (dirty: boolean, partlySaved?: boolean) => void
   /** `to` names where a not-over answer leads, instead of the resume step. */
   onProgress: (answer: OnboardingProgress, to?: string) => void

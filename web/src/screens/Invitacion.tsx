@@ -17,6 +17,7 @@
 
 import { type FormEvent, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, NetworkError, UNKNOWN_CODE } from '../api/client'
 import { kindOf, isGone, resolveOverride, type RefusalCode } from '../api/refusals'
@@ -26,33 +27,32 @@ import Boton from '../components/Boton'
 import Loading from '../components/Loading'
 import PasswordField from '../components/PasswordField'
 import SinConexion from '../components/SinConexion'
-import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
+import ErrorGenerico from '../components/ErrorGenerico'
 import { formatDateShort } from '../format/dates'
-import { expiryLine, NOT_USABLE_DETAIL, NOT_USABLE_TITLE, WEAK_PASSWORD_MESSAGE, AUTH_TEXT } from '../copy/auth'
-import { COMMON_TEXT } from '../copy/common'
-import { GENERIC_REFUSAL_MESSAGE as COPY_GENERIC_REFUSAL_MESSAGE, BUSINESS_NAME_INVALID_MESSAGE as COPY_BUSINESS_NAME_INVALID_MESSAGE } from '../copy/settings'
+import { BUSINESS_NAME_INVALID_MESSAGE } from '../copy/settings'
+import { type Label, useLabel } from '../i18n/label'
 
-export { NOT_USABLE_DETAIL, NOT_USABLE_TITLE }
-export const GENERIC_REFUSAL_MESSAGE = COPY_GENERIC_REFUSAL_MESSAGE
-export { ERROR_GENERICO_MENSAJE as RETRY_MESSAGE }
-export const EMAIL_TAKEN_MESSAGE = AUTH_TEXT.emailTaken
-export { WEAK_PASSWORD_MESSAGE }
-export const EMAIL_INVALID_MESSAGE = AUTH_TEXT.enterValidEmail
-export const BUSINESS_NAME_INVALID_MESSAGE = COPY_BUSINESS_NAME_INVALID_MESSAGE
-
-type AcceptAction = { kind: 'inline'; message: string } | { kind: 'not_usable' }
+type AcceptAction = { kind: 'inline'; message: Label } | { kind: 'not_usable' }
 
 const ACCEPT_OVERRIDES: Partial<Record<RefusalCode, AcceptAction>> = {
   'account.invitation_not_usable': { kind: 'not_usable' },
-  'account.email_taken': { kind: 'inline', message: EMAIL_TAKEN_MESSAGE },
-  'account.password_weak': { kind: 'inline', message: WEAK_PASSWORD_MESSAGE },
-  'account.email_invalid': { kind: 'inline', message: EMAIL_INVALID_MESSAGE },
-  'account.business_name_invalid': { kind: 'inline', message: BUSINESS_NAME_INVALID_MESSAGE },
+  'account.email_taken': { kind: 'inline', message: { kind: 'key', key: 'auth:emailTaken' } },
+  'account.password_weak': { kind: 'inline', message: { kind: 'key', key: 'auth:weakPasswordMessage' } },
+  'account.email_invalid': { kind: 'inline', message: { kind: 'key', key: 'auth:enterValidEmail' } },
+  // The sentence belongs to Settings and has no locale key yet.
+  'account.business_name_invalid': {
+    kind: 'inline',
+    message: { kind: 'text', text: BUSINESS_NAME_INVALID_MESSAGE },
+  },
 }
+
+const GENERIC_ERROR: Label = { kind: 'key', key: 'common:genericError' }
 
 type Status = 'loading' | 'not_usable' | 'offline' | 'error' | 'ready'
 
 export default function Invitacion() {
+  const { t } = useTranslation()
+  const label = useLabel()
   const { token } = useParams<{ token: string }>()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -61,7 +61,7 @@ export default function Invitacion() {
   const [businessName, setBusinessName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Label | null>(null)
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
@@ -110,14 +110,14 @@ export default function Invitacion() {
         } else if (action?.kind === 'inline') {
           setError(action.message)
         } else if (caught.code !== UNKNOWN_CODE && kindOf(caught.code) === 'refusal') {
-          setError(GENERIC_REFUSAL_MESSAGE)
+          setError({ kind: 'key', key: 'refusals:generic' })
         } else {
-          setError(ERROR_GENERICO_MENSAJE)
+          setError(GENERIC_ERROR)
         }
       } else if (caught instanceof NetworkError) {
         setStatus('offline')
       } else {
-        setError(ERROR_GENERICO_MENSAJE)
+        setError(GENERIC_ERROR)
       }
     } finally {
       setSending(false)
@@ -125,7 +125,7 @@ export default function Invitacion() {
   }
 
   if (status === 'not_usable') {
-    return <AuthPage brand title={NOT_USABLE_TITLE} subtitle={NOT_USABLE_DETAIL} />
+    return <AuthPage brand title={t('auth:notUsableTitle')} subtitle={t('auth:notUsableDetail')} />
   }
 
   if (status === 'offline') {
@@ -159,18 +159,14 @@ export default function Invitacion() {
     <AuthPage
       brand
       titleClass="invitacion__titulo"
-      eyebrow={isNewBusiness ? AUTH_TEXT.validInvitation : AUTH_TEXT.youWereInvitedTo}
-      title={isNewBusiness ? AUTH_TEXT.setUpYourBusiness : (view.business_name ?? undefined)}
-      subtitle={
-        isNewBusiness
-          ? AUTH_TEXT.nameItAndCreate
-          : AUTH_TEXT.createYourUser
-      }
+      eyebrow={isNewBusiness ? t('auth:validInvitation') : t('auth:youWereInvitedTo')}
+      title={isNewBusiness ? t('auth:setUpYourBusiness') : (view.business_name ?? undefined)}
+      subtitle={isNewBusiness ? t('auth:nameItAndCreate') : t('auth:createYourUser')}
     >
       <form className="formulario" onSubmit={onSubmit}>
         {isNewBusiness && (
           <label className="campo">
-            <span className="campo__rotulo">{COMMON_TEXT.businessName}</span>
+            <span className="campo__rotulo">{t('common:businessName')}</span>
             <input
               className="campo__input"
               type="text"
@@ -181,7 +177,7 @@ export default function Invitacion() {
           </label>
         )}
         <label className="campo">
-          <span className="campo__rotulo">{AUTH_TEXT.emailAddress}</span>
+          <span className="campo__rotulo">{t('auth:emailAddress')}</span>
           <input
             className="campo__input"
             type="email"
@@ -190,13 +186,15 @@ export default function Invitacion() {
             required
           />
         </label>
-        <PasswordField label={AUTH_TEXT.password} value={password} onChange={setPassword} error={error} />
+        <PasswordField label={t('auth:password')} value={password} onChange={setPassword} error={error === null ? null : label(error)} />
         <Boton textOnly="submit" type="submit" disabled={sending}>
-          {isNewBusiness ? AUTH_TEXT.createTheBusiness : AUTH_TEXT.joinBusiness(view.business_name)}
+          {isNewBusiness
+            ? t('auth:createTheBusiness')
+            : t('auth:joinBusiness', { business: String(view.business_name) })}
         </Boton>
       </form>
       <div className="pie">
-        {expiryLine(isNewBusiness, expiry)}
+        {t(isNewBusiness ? 'auth:expiryNewBusiness' : 'auth:expiryJoin', { date: expiry })}
       </div>
     </AuthPage>
   )
