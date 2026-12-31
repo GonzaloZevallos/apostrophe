@@ -4,6 +4,8 @@
 
 **Cuando** abro Customers en el celular, entre pedidos o en medio de un chat, **quiero** ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, **para** decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Esta capacidad cubre la vuelta: la lista queda en su lugar y con todas las filas cerradas.)
 
+**Cuando** recorro Customers en el celular y presiono una fila, **quiero** que se vea un relleno suave y redondeado alrededor de toda la fila, con aire alrededor de las cifras, **para** saber sobre qué Customer tengo el dedo y seguir leyendo lo que debe. (Parte 3 de GH-2497. Afina el job de saber quién debe y cuánto; no es un trabajo nuevo. Esta capacidad cubre cómo convive ese relleno con el de la fila con foco.)
+
 # Volver de Record payment
 
 La regla sobre qué elemento recibe el foco al volver de **Record payment** a la pantalla desde la que se abrió, y cómo se ve en el teléfono la fila de Customers que lo tiene. La posición de la página no es parte de esta regla: la define navigation.md, "Scroll al cambiar de pantalla (GH-480)", y su excepción es el **Payment reveal** (payment-reveal.md).
@@ -18,6 +20,7 @@ Antes, en Customers el foco volvía siempre al "Collect" de la fila. En el telé
 4. **Lo demás, igual.** La computadora, Home y la ficha del Customer no cambian.
 5. **Se ve en qué Customer estaba.** En el teléfono, la fila de Customers que tiene el foco se distingue de un vistazo por un relleno verde suave, en claro y en oscuro.
 6. **Todas cerradas.** En el teléfono, al volver a Customers no queda ninguna fila abierta.
+7. **Presionada, la misma forma.** En el teléfono, la fila presionada muestra su relleno gris con la forma del relleno de foco y con aire alrededor de las cifras, y nunca los dos rellenos a la vez.
 
 ## Comportamiento
 
@@ -46,7 +49,8 @@ Decisión del humano en GH-2344 (Design 1: B).
 - El relleno tiene las esquinas redondeadas (`--radio-campo`) y pasa 8 px a cada lado del contenido. Cubre el link de la fila, que con la fila cerrada es todo lo que se ve de ella, y deslizarla no lo recorta: se ve entero.
 - El tamaño y el lugar de la fila no cambian.
 - El relleno sale de un único token compartido, `--fondo-foco`, que toma el valor de `--acento-suave` en cada tema. Es el mismo que #2246 va a usar en las demás listas, así el resaltado es igual en todas.
-- El relleno de la fila presionada queda como estaba. Mientras se presiona una fila con foco, se ve solo el relleno de presionada.
+- La fila cerrada que se presiona sin moverla muestra un relleno gris (`--superficie`) con esta misma forma: esquinas redondeadas y `--espacio-sm` (8 px) a cada lado, medidos antes de que se achique. Vale para toda fila de la lista, se deslice o no, y el borde pintado nunca toca las cifras (parte 3 de GH-2497; la regla completa está en [sliding-row.md](sliding-row.md), "La fila presionada").
+- Mientras se presiona una fila con foco, se ve solo el relleno de presionada: nada del relleno de foco asoma detrás ni alrededor.
 - "Collect" con su propio foco abre su fila y muestra el contorno que define [sliding-row.md](sliding-row.md), "Uso sin el gesto", nunca este relleno.
 - Con los colores forzados del sistema, el foco se marca con un contorno, que en los demás casos es transparente.
 - En la computadora, la fila con foco se ve como antes, con el contorno del navegador.
@@ -85,13 +89,14 @@ Si en la pregunta de descarte se elige seguir en el formulario, todavía no hay 
 ## Fuera de esta capacidad
 
 - Cómo se desliza la fila y el aspecto de "Collect" ([sliding-row.md](sliding-row.md)).
+- Qué pasa con el relleno de presionada una vez que la fila se mueve.
 - Llevar el resaltado de la fila con foco a las demás listas (#2246), o a la computadora.
 - El lugar de la página al volver (navigation.md) y el Payment reveal (payment-reveal.md).
 - Qué muestra cada vista de Customers (customers.md) y cómo se registra un Payment (payments.md).
 
 ## Métricas
 
-El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate. Los tests de componente no ven el relleno: lo comprueba `web/e2e/cobroHoja.spec.ts` en el navegador, sobre una fila de deudor, y se mira a ojo en la app en marcha.
+El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate. Los tests de componente no ven los rellenos: el de foco lo comprueba `web/e2e/cobroHoja.spec.ts` en el navegador, sobre una fila de deudor, y el de presionada `web/e2e/customerRowPress.spec.ts`, con un toque real; los dos se miran además a ojo en la app en marcha.
 
 - **Teléfono (criterios 1 y 2)**: en los cuatro estados de la lista ("Owed to you", "All", búsqueda tipeada y lectura de deudores fallida), el foco queda en el link de la fila en 4 de 4 y en "Collect" en 0.
 - **Pagó todo y sigue en la lista (criterio 1)**: el foco queda en el link de su fila.
@@ -100,6 +105,7 @@ El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroRe
 - **Computadora (criterio 4)**: en los mismos cuatro estados, el foco queda en "Collect". Cambios en el aspecto de la fila con foco: 0.
 - **Home y la ficha (criterio 4)**: sus destinos esperados en los tests de vuelta no cambian.
 - **Fila con foco en el teléfono (criterio 5)**: en claro y en oscuro, muestra el relleno del token compartido y 0 contornos visibles. Diferencias de ancho o de alto entre la fila con foco y sin foco: 0 px. Que la fila no cambie de lugar y que el relleno no se corte, tampoco dentro de la fila que se desliza ni en pantallas angostas, se mira a ojo.
+- **Fila presionada en el teléfono (criterio 7)**: en claro y en oscuro, a 320, 390 y 430 px, la fila de un deudor y la de quien no debe nada muestran el relleno gris, las esquinas redondeadas y la extensión a cada lado en 6 de 6 combinaciones; veces en que el borde pintado toca o corta las cifras: 0. Lo comprueba `web/e2e/customerRowPress.spec.ts`.
 - **Todas cerradas (criterio 6)**: filas abiertas en Customers en el teléfono al volver de Record payment: 0. `web/e2e/cobroHoja.spec.ts` lo comprueba también con "Close" activado desde el teclado.
 - **Contraste (criterio 5)**: pares de texto o de ícono con significado de la fila por debajo de 4.5:1 sobre el relleno, en los dos temas: 0. El e2e mide el nombre, el monto y la línea "owes you since"; `tests/test_design_contrast.py` mide los tokens de texto sobre `--acento-suave`.
 - **Un solo token (criterio 5)**: tokens que definen el relleno de la fila con foco: 1.
