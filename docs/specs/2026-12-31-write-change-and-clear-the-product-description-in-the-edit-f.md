@@ -70,3 +70,28 @@ The screens come from the design stage.
 #### Risks
 
 - none
+## Look at the open form
+
+Looked at on 2026-12-31 by the Developer of this task, in the running app (Vite build and the end-to-end backend, headless Chromium, screen captures viewed one by one). It was not a physical phone or a person's own computer. Sizes: 320x640, 390x844, 1024x768, 1280x800 and 1440x900, each in light and dark.
+
+States seen at every size and theme:
+
+- Loading: the page was reloaded with the form open and the catalog read held. The Product page shows its placeholders and no form; the form appears once the read answers.
+- Empty, then the Description field focused (accent line shows). The focus line on the other controls was not captured in this look; `web/e2e/varietySheet.spec.ts` asserts it.
+- Written (500 characters with line breaks, emoji and a long address with no spaces), then read on the Product page and reopened focused: the text wraps, with no sideways scroll.
+- Saving (button disabled), then over the limit (501 characters): "The description is too long" shows under the field, above "Save the catalog", and the typed text stays.
+- Changed, then cleared, each read back on the Product page.
+
+No fault was found in how the open form is drawn.
+
+### In view after clicking the edit icon of "In the catalog", at 1024, 1280 and 1440 px
+
+**Not always.** On a computer the form opens near the top of the Product page, not where the icon is, so it depends on how far the page was scrolled at the click:
+
+| Edit icon at the click | 1024x768 | 1280x800 | 1440x900 |
+| --- | --- | --- | --- |
+| Page not scrolled | In view except "Save the catalog", just below the bottom edge | "Save the catalog" cut by the bottom edge | All in view |
+| Middle of the window | Title and Close above the top edge | All in view | All in view |
+| Top of the window | Nothing of the form in view | Only Description and "Save the catalog" | Title and Close above the top edge |
+
+Where the form opens is not changed by this task, and the other edit forms of the Product page open in the same place. The Description field makes this form one field taller. It was not changed here.
