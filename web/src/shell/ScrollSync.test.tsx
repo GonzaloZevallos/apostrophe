@@ -10,107 +10,10 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { setJustRecorded, takeJustRecorded, type JustRecorded } from '../justRecorded'
 import { CUSTOMER, CUSTOMER_PAYMENT, CUSTOMERS, HOME, LOGIN, pathTo } from '../routes'
-import { revealOffset } from './revealPlan'
 import ScrollSync from './ScrollSync'
-import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
+import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES } from './scroller'
 import { accountRowKey } from '../screens/clientes/accountRows'
-
-const VIEWPORT_HEIGHT = 800
-
-/** A scroller whose frames, timers and events are stepped by the test. */
-function fakeScroller(initialHeight = 2000) {
-  const state = { y: 0, height: initialHeight }
-  const scrollListeners = new Set<() => void>()
-  const inputListeners = new Set<() => void>()
-  let frames: (() => void)[] = []
-  const timers = new Map<number, { at: number; run: () => void }>()
-  let clock = 0
-  let nextTimer = 0
-  const scrolls: number[] = []
-  const maxY = () => Math.max(0, state.height - VIEWPORT_HEIGHT)
-
-  const scroller: Scroller = {
-    y: () => state.y,
-    maxY,
-    height: () => state.height,
-    setY: (top) => {
-      scrolls.push(top)
-      state.y = Math.min(Math.max(0, top), maxY())
-      scrollListeners.forEach((listener) => listener())
-    },
-    reveal: (row, band) => {
-      const top = revealOffset({ row, band, y: state.y, maxY: maxY() })
-      if (top !== 'stay') scroller.setY(top)
-    },
-    onScroll: (listener) => {
-      scrollListeners.add(listener)
-      return () => scrollListeners.delete(listener)
-    },
-    onInput: (listener) => {
-      inputListeners.add(listener)
-      return () => inputListeners.delete(listener)
-    },
-    frame: (callback) => {
-      frames.push(callback)
-      return () => {
-        frames = frames.filter((queued) => queued !== callback)
-      }
-    },
-    after: (ms, callback) => {
-      const id = nextTimer++
-      timers.set(id, { at: clock + ms, run: callback })
-      return () => timers.delete(id)
-    },
-  }
-
-  return {
-    scroller,
-    scrolls,
-    /** The seller scrolls the page to `y`. */
-    userScroll(y: number) {
-      state.y = y
-      scrollListeners.forEach((listener) => listener())
-    },
-    /** The document becomes `height` tall; the browser clamps the offset and says so. */
-    setHeight(height: number) {
-      state.height = height
-      if (state.y > maxY()) {
-        state.y = maxY()
-        scrollListeners.forEach((listener) => listener())
-      }
-    },
-    touch() {
-      inputListeners.forEach((listener) => listener())
-    },
-    runFrames(count: number) {
-      for (let index = 0; index < count; index += 1) {
-        const queued = frames
-        frames = []
-        queued.forEach((callback) => callback())
-      }
-    },
-    elapse(ms: number) {
-      clock += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.at <= clock) {
-          timers.delete(id)
-          timer.run()
-        }
-      }
-    },
-    get y() {
-      return state.y
-    },
-    get listeners() {
-      return scrollListeners.size + inputListeners.size
-    },
-    get pendingFrames() {
-      return frames.length
-    },
-  }
-}
-
-type Fake = ReturnType<typeof fakeScroller>
+import { fakeScroller, VIEWPORT_HEIGHT, type Fake } from '../test/fakeScroller'
 
 function mount(fake: Fake, initial: string | { pathname: string; state?: unknown } = '/a') {
   const router = createMemoryRouter(
