@@ -1287,3 +1287,139 @@ test.each([
 ])('the source check refuses %s', (line, problem) => {
   expect(sourceProblems(`${source}\n${line}`)).toEqual([problem])
 })
+
+/** The row of the renderOpenRow kind, closed, with two children a finger can land on. */
+function renderSlidable() {
+  const view = render(
+    <>
+      <SlidingRow actions={[<button key="collect" type="button">Collect</button>]}>
+        <a href="#ana">Ana</a>
+      </SlidingRow>
+      <button type="button">Outside</button>
+    </>,
+  )
+  const link = screen.getByRole('link', { name: 'Ana' })
+  return {
+    ...view,
+    link,
+    row: rowOf(link),
+    action: screen.getByRole('button', { name: 'Collect' }),
+    outside: screen.getByRole('button', { name: 'Outside' }),
+  }
+}
+
+test.each([
+  ['to the left', 90],
+  ['past its start', -12],
+])('a row that scrolls %s is marked as slid', (_, left) => {
+  const { row } = renderSlidable()
+  expect(row).not.toHaveAttribute('data-slid')
+
+  slide(row, left)
+
+  expect(row).toHaveAttribute('data-slid')
+})
+
+/** The `touches` a touch event carries: every finger still on the screen, by what it landed on. */
+const fingers = (...targets: Element[]) => ({ touches: targets.map((target) => ({ target })) })
+
+test('back at 0 with the finger down the row stays marked, and the lift clears it', () => {
+  const { row, link } = renderSlidable()
+  fireEvent.touchStart(link, fingers(link))
+  slide(row, 90)
+
+  slide(row, 0)
+  expect(row).toHaveAttribute('data-slid')
+
+  fireEvent.touchEnd(link, fingers())
+  expect(row).not.toHaveAttribute('data-slid')
+})
+
+test('a cancelled touch counts as a lifted finger', () => {
+  const { row, link } = renderSlidable()
+  fireEvent.touchStart(link, fingers(link))
+  slide(row, 90)
+  slide(row, 0)
+
+  fireEvent.touchCancel(link, fingers())
+
+  expect(row).not.toHaveAttribute('data-slid')
+})
+
+test('a row lifted while away from 0 stays marked until it is back', () => {
+  const { row, link } = renderSlidable()
+  fireEvent.touchStart(link, fingers(link))
+  slide(row, 90)
+
+  fireEvent.touchEnd(link, fingers())
+  expect(row).toHaveAttribute('data-slid')
+
+  slide(row, 0)
+  expect(row).not.toHaveAttribute('data-slid')
+})
+
+test('with fingers on two children the mark stays until both have lifted', () => {
+  const { row, link, action } = renderSlidable()
+  fireEvent.touchStart(link, fingers(link))
+  fireEvent.touchStart(action, fingers(link, action))
+  slide(row, 90)
+  slide(row, 0)
+
+  fireEvent.touchEnd(link, fingers(action))
+  expect(row).toHaveAttribute('data-slid')
+
+  fireEvent.touchEnd(action, fingers())
+  expect(row).not.toHaveAttribute('data-slid')
+})
+
+test('a finger outside the row does not count as a finger on it', () => {
+  const { row, link, outside } = renderSlidable()
+  fireEvent.touchStart(link, fingers(outside, link))
+  slide(row, 90)
+  slide(row, 0)
+
+  fireEvent.touchEnd(link, fingers(outside))
+
+  expect(row).not.toHaveAttribute('data-slid')
+})
+
+/** The row's own touch listeners, kept apart from the `document` inventory above. */
+const touchTypes = ['touchcancel', 'touchend', 'touchstart']
+
+test('the row has one passive listener per touch type, and unmounting removes those same ones', () => {
+  const added = vi.spyOn(EventTarget.prototype, 'addEventListener')
+  const removed = vi.spyOn(EventTarget.prototype, 'removeEventListener')
+  const { row, unmount } = renderSlidable()
+  const touchOn = (spy: typeof added | typeof removed) =>
+    spy.mock.calls
+      .map((call, index) => ({ target: spy.mock.contexts[index], call }))
+      .filter(({ target, call }) => target === row && touchTypes.includes(call[0]))
+      .map(({ call }) => call)
+      .sort(([one], [other]) => one.localeCompare(other))
+  const registered = touchOn(added)
+  expect(registered.map(([type, , options]) => [type, options])).toEqual(touchTypes.map((type) => [type, { passive: true }]))
+
+  unmount()
+
+  const pairs = (calls: typeof registered) => calls.map(([type, listener]) => [type, listener])
+  expect(pairs(touchOn(removed))).toEqual(pairs(registered))
+  added.mockRestore()
+  removed.mockRestore()
+})
+
+test.each([
+  ['a scroll', (row: Element) => slide(row, 90), false],
+  ['a lift', (row: Element) => fireEvent.touchEnd(row, fingers()), true],
+])('after unmounting, %s sent to the detached row changes nothing on it', (_, send, slid) => {
+  const { row, link, unmount } = renderSlidable()
+  if (slid) {
+    fireEvent.touchStart(link, fingers(link))
+    slide(row, 90)
+    row.scrollLeft = 0
+  }
+  unmount()
+
+  send(row)
+
+  expect(row.hasAttribute('data-slid')).toBe(slid)
+})

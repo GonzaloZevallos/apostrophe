@@ -431,6 +431,8 @@ La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del 
 
 Cómo termina depende de dónde se abrió la página. Una que no se abrió desde la cuenta de un Customer va a Ventas. La que se abrió desde la cuenta, mandó el borrado y sigue abierta vuelve un paso, a la tarjeta del Customer. También vuelve así, mientras siga abierta, la página donde se tocó "Anular" cuando la lectura de antes de la pregunta encuentra que la venta ya no está, y la que mandó el borrado cuando este responde que ya no estaba. Cualquier otra página de esa venta abierta desde la cuenta no navega: con el borrado hecho, se queda en la pantalla de venta que ya no está cuando termina su propia lectura, o en su error si esa lectura falló por otro motivo. La regla completa está en [sale-detail.md](../product/sale-detail.md).
 
+Si la página que mandó el borrado desde la cuenta se cierra antes de la respuesta, el aviso es tardío. El registro del envío guarda el resultado y si ya se avisó, y lo consultan la respuesta y el cierre de la página: el que llega segundo actúa, una sola vez. Con el borrado hecho, vuelve a leer también Inicio, Análisis y la vista previa de cobro que estén a la vista y muestra "Sale deleted" donde esté quien vende. Si la venta ya no estaba, vuelve a leer lo mismo sin aviso. Sin conexión o con otra falla no hace nada. Ese camino nunca saca de la caché la tarjeta del Customer ni vuelve a pedir la venta borrada.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -438,6 +440,7 @@ sequenceDiagram
     participant useVoidSale
     participant API
     participant Caches
+    participant Aviso
     Pagina->>useVoidSale: toca "Anular"
     useVoidSale->>API: GET /sales/{id}
     API-->>useVoidSale: la venta, para preguntar
@@ -458,6 +461,16 @@ sequenceDiagram
     end
     useVoidSale->>API: si ya la había borrado otro y la página no actuó sobre esa respuesta, la vuelve a leer una vez
     Pagina->>Caches: una asignación que responde tarde pregunta por el borrado
+    opt la página que lo mandó desde la cuenta se cerró sin haberlo avisado
+        useVoidSale->>useVoidSale: con la respuesta y el cierre, avisa tarde una sola vez
+        alt se borró
+            useVoidSale->>Caches: vuelve a leer Inicio, Análisis y la vista previa de cobro a la vista
+            useVoidSale-->>Aviso: muestra "Sale deleted" donde esté quien vende
+            useVoidSale-->>Pagina: una reabierta desde la lista de Ventas va a Ventas sin descartar ese aviso
+        else ya no estaba
+            useVoidSale->>Caches: hace lo mismo que tras un borrado y relee esas tres, sin aviso
+        end
+    end
 ```
 
 ### Fuentes
@@ -472,7 +485,7 @@ sequenceDiagram
 | 6 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
 | 7 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | readFailed |
 | 8 | [app/sales/adapters/router.py](../../app/sales/adapters/router.py) | `delete_sale` |
-| 9 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
+| 9 | [web/src/api/keys.ts](../../web/src/api/keys.ts) | refreshAfterSaleDeletion |
 | 10 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
 | 11 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | onDeleted |
 | 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | stepsBack |
@@ -480,3 +493,8 @@ sequenceDiagram
 | 14 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | outcomeNow |
 | 15 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | refetch |
 | 16 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | deletionOf |
+| 17 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | tellLate |
+| 18 | [web/src/api/keys.ts](../../web/src/api/keys.ts) | rereadFrozenReads |
+| 19 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | tellDeleted |
+| 20 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | noticeFollows |
+| 21 | [web/src/api/keys.ts](../../web/src/api/keys.ts) | refreshAfterSaleDeletion |

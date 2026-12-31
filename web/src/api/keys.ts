@@ -265,13 +265,15 @@ export function cancelFirstLoads(queryClient: QueryClient, resources: Resource[]
   }
 }
 
-/** Starts again the frozen reads (Home, Analysis, the Record payment preview) on screen still on
- * their first load: no invalidation reaches them. One with data or an error is left alone. */
+/** The reads no invalidation reaches: Home, Analysis and the Record payment preview. */
+const frozenReads = () => [keys.panel(), keys.analysisAll(), keys.paymentPreviewAll()]
+
+/** Starts again the frozen reads on screen still on their first load: no invalidation reaches
+ * them. One with data or an error is left alone. */
 export function restartFrozenFirstLoads(queryClient: QueryClient): void {
-  const prefixes = [keys.panel(), keys.analysisAll(), keys.paymentPreviewAll()]
   // Picked before cancelling: a cancelled query is `idle`.
   const running = new Set(
-    prefixes.flatMap((queryKey) =>
+    frozenReads().flatMap((queryKey) =>
       queryClient.getQueryCache().findAll({
         queryKey,
         type: 'active',
@@ -281,6 +283,30 @@ export function restartFrozenFirstLoads(queryClient: QueryClient): void {
   )
   void queryClient.cancelQueries({ predicate: (query) => running.has(query) })
   void queryClient.refetchQueries({ predicate: (query) => running.has(query) })
+}
+
+/** Reads again the frozen reads on screen, figures or not. An allow-list: a form being filled in,
+ * Settings, the Onboarding and a deleted Sale are never read by it. */
+export function rereadFrozenReads(queryClient: QueryClient): void {
+  for (const queryKey of frozenReads()) void queryClient.refetchQueries({ queryKey, type: 'active' })
+}
+
+/** What a Sale's deletion changes, once it is known to be gone: the lists, its Customer and Stock.
+ * The order matters. */
+export function refreshAfterSaleDeletion(queryClient: QueryClient, saleId: string): void {
+  // First: a first load kept running would answer the refetches below with what it read before.
+  cancelFirstLoads(queryClient, ['sales', 'stock'], keys.sale(saleId))
+  // `keys.sale(id)` is only marked stale: reading the deleted Sale again would answer 404.
+  invalidateResource(queryClient, 'sales', { refetchType: 'none' })
+  const [sales, id] = keys.sale(saleId)
+  void queryClient.refetchQueries({
+    queryKey: [sales],
+    type: 'active',
+    predicate: ({ queryKey }) => queryKey.length !== 2 || queryKey[1] !== id,
+  })
+  invalidateResource(queryClient, 'customers')
+  invalidateResource(queryClient, 'stock')
+  restartFrozenFirstLoads(queryClient)
 }
 
 /** A save that changed a Product's Unit: its name and prices read in that Unit (`varieties`),

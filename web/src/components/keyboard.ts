@@ -1,8 +1,8 @@
 /**
  * Whether the on-screen keyboard is open (ADR-0028, amended). The one place that decides it:
  * `isKeyboardOpen` is the pure rule, and the store below feeds it from the window, the visual
- * viewport and focus. `useVisualViewport` is the only reader of the store, so nothing else
- * reads `visualViewport` to decide it.
+ * viewport and focus. `useVisualViewport` and `useFloatingPlacement` (the floating result) read
+ * the store, so nothing else reads `visualViewport` to decide it.
  *
  * - iOS keeps the layout viewport and shrinks only the visual one, so the gap
  *   `innerHeight - visualViewport.height` is the keyboard. It needs no focus.

@@ -311,7 +311,8 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - Cuando el Payment salda todo el Balance y la fila del Customer sale de "Owed to you", la lista queda en el mismo desplazamiento y las filas se cierran; nada salta arriba de todo. En Customers el foco va a la lista de la vista "Owed to you", o a "Nobody owes you" cuando ya nadie debe; en Home, a su título "Owed to you". Desde la vista "All", el Customer sigue en la lista: el foco va a su fila en el teléfono, y en la computadora, donde ya no hay "Collect", a la opción elegida del control ([payment-return.md](payment-return.md)).
   - Esto vale solo para este flujo; la restauración del scroll en el resto de la app no es parte de los pagos.
 - **La Sheet**:
-  - "All: $ X" completa el monto con todo el Balance en un toque;
+  - "All: $ X" completa el monto con todo el Balance en un toque, y se muestra solo mientras el Balance es mayor que $0;
+  - si el Balance baja con la Sheet abierta (la respuesta tardía de un Void) y el monto queda por encima, el resumen viejo de lo que se salda se quita y bajo "All:" aparece "The amount is more than they owe you." sin tocar Save; un formulario sin tocar se sigue cerrando sin preguntar;
   - la fecha viene completa con hoy;
   - el medio, en el campo "Payment method" (abajo), obligatorio.
 - **El medio** (`Cobro`; el control está en selector.md, la lista en payment-methods.md):

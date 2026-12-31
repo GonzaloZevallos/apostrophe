@@ -132,6 +132,8 @@ subgraph src["src"]
       src_screens_varieties_ArchivedVarieties_tsx["ArchivedVarieties.tsx"]
       src_screens_varieties_CatalogAttributesForm_tsx["CatalogAttributesForm.tsx"]
       src_screens_varieties_EntriesBehind_tsx["EntriesBehind.tsx"]
+      src_screens_varieties_PhotoArea_tsx["PhotoArea.tsx"]
+      src_screens_varieties_PhotoSection_tsx["PhotoSection.tsx"]
       src_screens_varieties_PriceFields_tsx["PriceFields.tsx"]
       src_screens_varieties_PriceForm_tsx["PriceForm.tsx"]
       src_screens_varieties_PriceFrame_tsx["PriceFrame.tsx"]
@@ -482,6 +484,7 @@ src_screens_varieties_CatalogAttributesForm_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_CatalogAttributesForm_tsx-->src_screens_varieties_catalogFormErrors_ts
 src_screens_varieties_EntriesBehind_tsx-->src_screens_EntriesList_tsx
 src_screens_varieties_EntriesBehind_tsx-->src_screens_Variedades_tsx
+src_screens_varieties_PhotoSection_tsx-->src_screens_varieties_PhotoArea_tsx
 src_screens_varieties_PriceFields_tsx-->src_screens_varieties_fieldIds_ts
 src_screens_varieties_PriceFields_tsx-->src_screens_varieties_priceFieldRules_ts
 src_screens_varieties_PriceForm_tsx-->src_screens_Variedades_tsx
@@ -539,6 +542,7 @@ src_screens_varieties_VarietyNew_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietyNew_tsx-->src_screens_varieties_VarietyNameForm_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_CatalogAttributesForm_tsx
+src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_PhotoSection_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_PriceRows_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_ProductStateBlock_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_RenameForm_tsx

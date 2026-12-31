@@ -5,10 +5,13 @@
  *
  * - `{ "key": "ns:path", "params"?: ["name", …], "fill"?: {"name": "text"}, "trim"?: true }`:
  *   one key renders every row of the source.
- * - `{ "rows": [{ "key", "params"?: ["name", null, …], "fill"? }, …] }`: one item per committed
- *   row, in order, for a text that branches. A `null` leaves its argument unplaced, and every
- *   unplaced text or number must be in a `fill`, which holds nothing else but separators. Every
+ * - `{ "rows": [item, …] }`: one item per committed row, in order, for a text that branches. An
+ *   item is `{ "key", "params"?: ["name", null, …], "fill"? }` or `{ "data": true }`.
+ *   A `null` leaves its argument unplaced, and every unplaced text or number, an element of an
+ *   unplaced list included, must be in a `fill`, which holds nothing else but separators. Every
  *   `params` and `fill` name must be a placeholder of the item's key, a numeric `count` apart.
+ *   A `data` item is a row that echoes its argument, so it has no key: the row has one argument,
+ *   a text or a list of texts and numbers, and its text is that argument as a string.
  *
  * `fill` names placeholders of the key that no argument gives: those of a fragment (a baseline
  * entry with no args), or, on an entry with args, those `params` does not hold. `trim`, on a
@@ -43,11 +46,18 @@ export interface SingleMapping {
 }
 
 /** The key of one baseline row. A `null` in `params` is an argument the key does not place. */
-export interface RowItem {
+export interface KeyItem {
   key: string
   params?: (string | null)[]
   fill?: Record<string, string>
 }
+
+/** A baseline row that echoes its argument: no key renders it. */
+export interface DataItem {
+  data: true
+}
+
+export type RowItem = KeyItem | DataItem
 
 /** One item per committed row of the source, in committed order: for a text that branches. */
 export interface RowsMapping {
@@ -102,12 +112,19 @@ function parseSingle(where: string, item: Record<string, unknown>): SingleMappin
   return mapping
 }
 
+function parseDataItem(where: string, item: Record<string, unknown>): DataItem {
+  if (Object.keys(item).length > 1) throw new Error(`${where} holds data and another field`)
+  if (item['data'] !== true) throw new Error(`${where} data is not true`)
+  return { data: true }
+}
+
 function parseRowItem(where: string, item: unknown): RowItem {
+  if (isRecord(item) && Object.hasOwn(item, 'data')) return parseDataItem(where, item)
   if (!isRecord(item) || typeof item['key'] !== 'string') throw new Error(`${where} is not {key, params?}`)
   if (Object.hasOwn(item, 'trim')) throw new Error(`${where} trim belongs to the single form only`)
   onlyFields(where, item, ['key', 'params', 'fill'])
   const { params, fill } = item
-  const row: RowItem = { key: item['key'] }
+  const row: KeyItem = { key: item['key'] }
   if (params !== undefined) {
     if (!Array.isArray(params) || !params.every((param) => param === null || typeof param === 'string')) {
       throw new Error(`${where} params is not a list of names or nulls`)
@@ -128,7 +145,7 @@ function parseRows(where: string, item: Record<string, unknown>): RowsMapping {
 }
 
 /** One mapping file, its shape validated: each source holds `{key, params?, fill?, trim?}` or
- * `{rows: [{key, params?, fill?}, …]}`, with no other field. */
+ * `{rows: [{key, params?, fill?} or {data: true}, …]}`, with no other field. */
 export function parseMappings(file: string, raw: string): MappingFile {
   const parsed: unknown = JSON.parse(raw)
   if (!isRecord(parsed)) throw new Error(`${file}: is not an object of mappings`)
@@ -162,7 +179,13 @@ export interface MappedRow {
   fromRows?: true
 }
 
-const rowsOf = (committed: readonly Entry[], source: string): Entry[] => committed.filter((entry) => entry.source === source)
+/** The baseline row of a `data` item. */
+export interface DataRow {
+  source: string
+  index: number
+}
+
+const rowsOf =(committed: readonly Entry[], source: string): Entry[] => committed.filter((entry) => entry.source === source)
 
 /** The problems of the names a mapping (or one item of it, as `where`) gives to placeholders. */
 function nameProblems(where: string, names: readonly string[], fill: Record<string, string> | undefined): string[] {
@@ -205,24 +228,36 @@ function namedArgs(
 
 const WORDS = /[\p{L}\p{N}]/u
 
+const isTextOrNumber = (value: unknown): value is string | number => typeof value === 'string' || typeof value === 'number'
+
+/** A `data` row has one argument, and its baseline text is that argument as a string. */
+function isData({ args, text }: Entry): boolean {
+  if (args === null || args.length !== 1) return false
+  const [value] = args
+  const echoes = typeof value === 'string' || (Array.isArray(value) && value.every(isTextOrNumber))
+  return echoes && text === String(value)
+}
+
 /** The `fill` rule of a `rows` item: the fills hold the unplaced arguments and their separators,
  * never words. Each value is scanned once, matching the longest argument first; every unplaced
- * text or number is matched as often as it occurs. A null is the text `null` and needs no match;
- * a boolean is never removed. */
+ * text or number is matched as often as it occurs, and a list of them counts as its elements. A
+ * null is the text `null` and needs no match; a boolean is never removed. */
 function fillProblems(where: string, values: readonly unknown[], params: readonly (string | null)[], fill: Record<string, string> = {}): string[] {
   const problems: string[] = []
   const texts = new Set<string>()
   const required: { position: number; text: string }[] = []
   for (const [position, value] of values.entries()) {
     if (params[position] !== null || typeof value === 'boolean') continue
-    if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
+    const parts: unknown[] = Array.isArray(value) ? value : [value]
+    if (value !== null && !parts.every(isTextOrNumber)) {
       problems.push(`${where}: argument ${position} cannot be left unplaced`)
       continue
     }
-    const text = String(value)
-    if (text === '') continue
-    texts.add(text)
-    if (value !== null) required.push({ position, text })
+    for (const text of parts.map(String)) {
+      if (text === '') continue
+      texts.add(text)
+      if (value !== null) required.push({ position, text })
+    }
   }
   const longestFirst = [...texts].sort((a, b) => b.length - a.length)
   const matches = new Map<string, number>()
@@ -237,16 +272,19 @@ function fillProblems(where: string, values: readonly unknown[], params: readonl
     }
     if (WORDS.test(left)) problems.push(`${where}: the fill ${name} holds more than the unplaced arguments`)
   }
+  const missing = new Set<number>()
   for (const { position, text } of required) {
     const remaining = matches.get(text) ?? 0
-    if (remaining === 0) problems.push(`${where}: argument ${position} is in no fill`)
+    if (remaining === 0) missing.add(position)
     else matches.set(text, remaining - 1)
   }
+  for (const position of missing) problems.push(`${where}: argument ${position} is in no fill`)
   return problems
 }
 
-/** The rows of a `rows` mapping: item `i` renders committed row `i`. */
-function itemRows(source: string, items: readonly RowItem[], entries: readonly Entry[], problems: string[]): MappedRow[] {
+/** The rows of a `rows` mapping: item `i` renders committed row `i`. A valid `data` item goes to
+ * `data`, not to the rows returned. */
+function itemRows(source: string, items: readonly RowItem[], entries: readonly Entry[], problems: string[], data: DataRow[]): MappedRow[] {
   if (items.length !== entries.length) {
     problems.push(`${source}: ${items.length} items against ${entries.length} rows`)
     return []
@@ -255,6 +293,11 @@ function itemRows(source: string, items: readonly RowItem[], entries: readonly E
     const item = items[index]
     if (item === undefined) return []
     const where = `${source} row ${index}`
+    if ('data' in item) {
+      if (isData(entry)) data.push({ source, index })
+      else problems.push(`${where}: a data row has one argument, a text or a list of texts and numbers, and renders it`)
+      return []
+    }
     const params = item.params ?? []
     const names = params.flatMap((name) => (name === null ? [] : [name]))
     const own = nameProblems(where, names, item.fill)
@@ -267,10 +310,12 @@ function itemRows(source: string, items: readonly RowItem[], entries: readonly E
   })
 }
 
-/** The baseline rows of every mapped source with their args named by `params`, and the
- * problems of the mapping against the baseline (the rows that have one are left out of `rows`). */
-export function mappedRows(files: readonly MappingFile[], committed: readonly Entry[]): { rows: MappedRow[]; problems: string[] } {
+/** The baseline rows of every mapped source with their args named by `params`, those a `data`
+ * item covers, and the problems of the mapping against the baseline (the rows that have one are
+ * left out of `rows` and `data`). */
+export function mappedRows(files: readonly MappingFile[], committed: readonly Entry[]): { rows: MappedRow[]; data: DataRow[]; problems: string[] } {
   const rows: MappedRow[] = []
+  const data: DataRow[] = []
   const problems: string[] = []
   for (const { mappings } of files) {
     for (const [source, mapping] of Object.entries(mappings)) {
@@ -280,7 +325,7 @@ export function mappedRows(files: readonly MappingFile[], committed: readonly En
         continue
       }
       if (isRowsMapping(mapping)) {
-        rows.push(...itemRows(source, mapping.rows, entries, problems))
+        rows.push(...itemRows(source, mapping.rows, entries, problems, data))
         continue
       }
       const { key, params, fill, trim } = mapping
@@ -305,7 +350,7 @@ export function mappedRows(files: readonly MappingFile[], committed: readonly En
       })
     }
   }
-  return { rows, problems }
+  return { rows, data, problems }
 }
 
 /** What a row renders in `en`, to compare with its baseline text, which is never trimmed. */

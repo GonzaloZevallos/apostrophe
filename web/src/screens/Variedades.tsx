@@ -72,6 +72,7 @@ export interface Variety {
   archived: boolean
   unit: Unit
   current_price: PriceEntry | null
+  photo_version: string | null
 }
 
 export default function Variedades() {

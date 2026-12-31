@@ -36,6 +36,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { botonVisual } from './botonVisual'
 import type { NombreIcono } from './Icono'
+import { PROTECTED_ATTRIBUTE } from './protectedButton'
 
 /** The actions that may be drawn with no visible word. Closed: adding one changes
  * the rule document first, never a single screen. */
@@ -135,7 +136,11 @@ export type BotonIconOnly = BotonIconAdd | BotonIconOther
 /** Every shape but the submit, which a link cannot be. */
 export type BotonVisualProps = BotonIconText | BotonTextKind | BotonRow | BotonNotice | BotonIconOnly
 
-export type BotonProps = BotonVisualProps | BotonSubmit
+export type BotonProps = (BotonVisualProps | BotonSubmit) & {
+  /** A floating result never covers this button. Only for a button that scrolls with the page,
+   * never one in a fixed or sticky row. */
+  neverCovered?: true
+}
 
 /** Every variant a `Boton` can be drawn as, `primary` being the default of an absent one. */
 export type BotonVariant = NonNullable<BotonProps['variant']> | 'primary'
@@ -156,6 +161,7 @@ export default function Boton(props: BotonProps) {
       aria-controls={props.ariaControls}
       aria-busy={props.ariaBusy}
       aria-disabled={props.ariaDisabled}
+      {...{ [PROTECTED_ATTRIBUTE]: props.neverCovered }}
     >
       {content}
     </button>
