@@ -261,6 +261,24 @@ function expectArea(measured: Awaited<ReturnType<typeof measurePhoto>>, where: s
   expect(measured.pricesTop, `${where}: Prices below the area`).toBeGreaterThanOrEqual(measured.area.y + measured.area.height)
 }
 
+/**
+ * The parts of the failed notice that reach outside the area, its parent, on any side. The text is
+ * measured by its own box: the paragraph fills the area, so its box says nothing of where the text sits.
+ */
+async function outsideArea(sentence: Locator): Promise<string[]> {
+  return sentence.evaluate((notice) => {
+    const area = notice.parentElement?.getBoundingClientRect()
+    const icon = notice.querySelector('svg')
+    const text = [...notice.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)
+    if (area === undefined || icon === null || text === undefined) throw new Error('not the failed notice')
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    return Object.entries({ icon: icon.getBoundingClientRect(), text: range.getBoundingClientRect() })
+      .filter(([, box]) => box.left < area.left - 0.5 || box.right > area.right + 0.5 || box.top < area.top - 0.5 || box.bottom > area.bottom + 0.5)
+      .map(([part]) => part)
+  })
+}
+
 /** One Product in one context: held, then loaded with `shape`, or failed when `shape` is null. */
 async function checkPhoto(context: BrowserContext, product: (typeof PHOTOGRAPHED)[number], shape: Shape | null, width: number, where: string) {
   const { page, section, answer } = await openHeldPhoto(context, product)
@@ -284,13 +302,15 @@ async function checkPhoto(context: BrowserContext, product: (typeof PHOTOGRAPHED
   expect(done.pricesTop, `${where}: nothing below moved`).toBeCloseTo(held.pricesTop, 0)
 
   if (shape === null) {
-    for (const part of [sentence, sentence.locator('svg')]) {
-      const box = await part.boundingBox()
-      if (box === null) throw new Error('no box')
-      expect(box.x, `${where}: inside, left`).toBeGreaterThanOrEqual(done.area.x)
-      expect(box.x + box.width, `${where}: inside, right`).toBeLessThanOrEqual(done.area.x + done.area.width)
-      expect(box.height, `${where}: inside, height`).toBeLessThanOrEqual(done.area.height)
-    }
+    expect(await outsideArea(sentence), `${where}: inside the area`).toEqual([])
+    // The canary: a notice moved below the area, its paragraph untouched in size, is reported.
+    await sentence.evaluate((notice, down) => {
+      notice.style.transform = `translateY(${down}px)`
+    }, PHOTO_AREA_HEIGHT)
+    expect(await outsideArea(sentence), `${where}: a displaced notice`).toEqual(['icon', 'text'])
+    await sentence.evaluate((notice) => {
+      notice.style.transform = ''
+    })
   } else {
     expect(await image.evaluate((node) => getComputedStyle(node).objectFit)).toBe('contain')
     const box = await image.boundingBox()
@@ -298,7 +318,10 @@ async function checkPhoto(context: BrowserContext, product: (typeof PHOTOGRAPHED
     expect(box.width, `${where}: image as wide as the area`).toBeCloseTo(done.area.width, 0)
     expect(box.height, `${where}: image as tall as the area`).toBeCloseTo(done.area.height, 0)
   }
-  if (width === 320) await expectNoSidewaysOverflow(page, where, TEXT_SCALE)
+  if (width === 320) {
+    await expectNoSidewaysOverflow(page, where, TEXT_SCALE)
+    if (shape === null) expect(await outsideArea(sentence), `${where}: inside the area, larger text`).toEqual([])
+  }
   await context.close()
 }
 

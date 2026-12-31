@@ -55,13 +55,13 @@ function headings(): (string | null)[] {
 }
 
 /** Prices and Stock are on the page, whatever the photo does. */
-function expectPricesAndStock(): void {
+function expectPricesAndStock(product = NAME): void {
   const main = screen.getByRole('main')
   for (const name of ["Today's prices", 'Prices', 'Stock and entries']) {
     expect(within(main).getByRole('heading', { level: 2, name })).toBeVisible()
   }
   expect(within(within(main).getByRole('region', { name: "Today's prices" })).getByText('$ 11.000')).toBeVisible()
-  expect(within(main).getByRole('list', { name: NAME })).toHaveTextContent('18')
+  expect(within(main).getByRole('list', { name: product })).toHaveTextContent('18')
 }
 
 /** The failed area: the Attention icon, decorative, beside the sentence, and no image at all. */
@@ -102,6 +102,7 @@ describe('the Photo section of the Product page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Prices' })
 
     expect(screen.queryByRole('heading', { name: 'Photo' })).toBeNull()
+    expectPricesAndStock()
   })
 
   test.each(KINDS)('while the photo of an %s Product loads, its area has no text', async (kind) => {
@@ -167,6 +168,7 @@ describe('the Photo section of the Product page', () => {
     const section = await photoSection()
     expect(within(section).getByRole('img', { name: `Photo of ${second.name}` })).toHaveAttribute('src', `/api/products/2/photo/${VERSION}`)
     expect(screen.queryByText('The photo did not load.')).toBeNull()
+    expectPricesAndStock(second.name)
   })
 
   test('after a failure, a new version of the photo is asked for and shows no failure', async () => {
@@ -185,5 +187,6 @@ describe('the Photo section of the Product page', () => {
 
     expect(await within(section).findByRole('img')).toHaveAttribute('src', '/api/products/1/photo/b91c4')
     expect(screen.queryByText('The photo did not load.')).toBeNull()
+    expectPricesAndStock()
   })
 })
