@@ -164,6 +164,42 @@ export async function slideAndCollect(page: Page, name: string, beforeTap?: () =
   })
 }
 
+/** A real finger on a row, down from its first move until it lifts. */
+export interface HeldTouch {
+  /** Takes the finger to `distance` px left of where it goes down, putting it down first. */
+  slideTo: (distance: number) => Promise<void>
+  lift: () => Promise<void>
+}
+
+/** Runs `gesture` with a finger that it holds on the on-screen row, lifted at the end at the latest. */
+export async function holdRowTouch(page: Page, row: Locator, gesture: (finger: HeldTouch) => Promise<void>): Promise<void> {
+  await withTouch(page, async (client) => {
+    const box = await settledBox(row)
+    const from = { x: box.x + box.width - BACK_STRIP_PX, y: box.y + box.height / 2 }
+    /** How far the finger is from `from`, or `null` while it is up. */
+    let held: number | null = null
+    const slideTo = async (distance: number): Promise<void> => {
+      if (held === null) await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+      const start = held ?? 0
+      for (let step = 1; step <= SWIPE_STEPS; step += 1) {
+        const x = from.x - (start + ((distance - start) * step) / SWIPE_STEPS)
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from.y }] })
+      }
+      held = distance
+    }
+    const lift = async (): Promise<void> => {
+      if (held === null) return
+      held = null
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    try {
+      await gesture({ slideTo, lift })
+    } finally {
+      await lift()
+    }
+  })
+}
+
 /** The customer's row rests closed: not scrolled, as wide as the screen, and "Collect" wholly past its edge. */
 export async function expectRowClosed(page: Page, name: string): Promise<void> {
   const collect = collectLink(page, name)
