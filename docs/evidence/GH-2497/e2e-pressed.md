@@ -49,7 +49,7 @@ abort at startup with "Socket path too long". `$SHORT` is such a directory. Ever
 | The three binaries above, without Playwright | the script below | 0 in 20 of 20, all |
 
 No run fired `contextmenu`, so the long press did not start either. A touch that ends at once (a
-tap) did set `:active`, for about 150 ms, on the headless shell.
+tap) did set `:active`, briefly, on the headless shell.
 
 The script without Playwright, run as `TMPDIR=$SHORT node raw.mjs <browser binary>` (Node 24):
 
