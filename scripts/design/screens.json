@@ -136,7 +136,7 @@
     { "screen": "ConfiguracionMensajeCompu", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "viewport": [1280, 920] },
     { "screen": "ConfiguracionMensajeOscuro", "design": "ConfiguracionMensaje", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "tema": "oscuro" },
     { "screen": "ConfiguracionMensajeCompuOscuro", "design": "ConfiguracionMensajeCompu", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "tema": "oscuro", "viewport": [1280, 920] },
-    { "screen": "ConfiguracionMensaje320", "design": "ConfiguracionMensaje", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "design_viewport": [390, 844], "viewport": [320, 844] },
+    { "screen": "ConfiguracionMensaje320", "same_walk_as": "ConfiguracionMensaje", "design": "ConfiguracionMensaje", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "design_viewport": [390, 844], "viewport": [320, 844] },
     { "screen": "ConfiguracionMensaje320Oscuro", "design": "ConfiguracionMensaje", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "tema": "oscuro", "design_viewport": [390, 844], "viewport": [320, 844] },
     { "screen": "ConfiguracionMensaje1024", "design": "ConfiguracionMensajeCompu", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "design_viewport": [1280, 920], "viewport": [1024, 768] },
     { "screen": "ConfiguracionMensaje1024Oscuro", "design": "ConfiguracionMensajeCompu", "route": "/settings/catalog-message", "path": "/settings/catalog-message", "tema": "oscuro", "design_viewport": [1280, 920], "viewport": [1024, 768] },
