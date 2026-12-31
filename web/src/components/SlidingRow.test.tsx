@@ -8,15 +8,16 @@
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { MemoryRouter } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { expect, expectTypeOf, test, vi } from 'vitest'
 import { SALES } from '../routes'
 import Boton from './Boton'
 import BotonLink from './BotonLink'
 import SlidingRow, { LIST_ROW_ATTRIBUTE, SLIDING_ROW_ACTION_CLASS } from './SlidingRow'
 import source from './SlidingRow.tsx?raw'
+import fullSlideSource from './slidingRowFullSlide.ts?raw'
 
 test('the actions are drawn in the order given, and both are accessible while the row is closed', () => {
   render(
@@ -1272,8 +1273,11 @@ function sourceProblems(code: string): string[] {
   return problems
 }
 
-test('the source imports nothing from screens, api or copy and follows no finger', () => {
-  expect(sourceProblems(source)).toEqual([])
+test.each([
+  ['SlidingRow.tsx', source],
+  ['slidingRowFullSlide.ts', fullSlideSource],
+])('the source of %s imports nothing from screens, api or copy and follows no finger', (_, code) => {
+  expect(sourceProblems(code)).toEqual([])
 })
 
 test.each([
@@ -1286,6 +1290,7 @@ test.each([
   ["row.addEventListener('pointermove', follow)", 'handles pointermove'],
 ])('the source check refuses %s', (line, problem) => {
   expect(sourceProblems(`${source}\n${line}`)).toEqual([problem])
+  expect(sourceProblems(`${fullSlideSource}\n${line}`)).toEqual([problem])
 })
 
 /** The row of the renderOpenRow kind, closed, with two children a finger can land on. */
@@ -1320,8 +1325,12 @@ test.each([
   expect(row).toHaveAttribute('data-slid')
 })
 
-/** The `touches` a touch event carries: every finger still on the screen, by what it landed on. */
-const fingers = (...targets: Element[]) => ({ touches: targets.map((target) => ({ target })) })
+/** What a touch event carries: every finger still on the screen, by what it landed on, and as
+ * `changedTouches` the last of them, which a `touchstart` reads as the one that just landed. */
+const fingers = (...targets: Element[]) => {
+  const touches = targets.map((target, identifier) => ({ identifier, target }))
+  return { touches, changedTouches: touches.slice(-1) }
+}
 
 test('back at 0 with the finger down the row stays marked, and the lift clears it', () => {
   const { row, link } = renderSlidable()
@@ -1422,4 +1431,458 @@ test.each([
   send(row)
 
   expect(row.hasAttribute('data-slid')).toBe(slid)
+})
+
+const ROW_WIDTH = 390
+/** 60 % and 55 % of the row, and a position short of both. */
+const PAST = 260
+
+/** A row with the option, laid out as `ROW_WIDTH` wide, and its one action. */
+function renderFullSlide(width = ROW_WIDTH) {
+  const run = vi.fn()
+  const view = render(
+    <SlidingRow
+      fullSlide
+      actions={[
+        <button key="collect" type="button" className={SLIDING_ROW_ACTION_CLASS} onClick={run}>
+          Collect
+        </button>,
+      ]}
+    >
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const link = screen.getByRole('link', { name: 'Ana' })
+  const row = rowOf(link)
+  Object.defineProperty(row, 'clientWidth', { configurable: true, value: width })
+  return { ...view, link, row, run, action: screen.getByRole('button', { name: 'Collect' }) }
+}
+
+const touchStart = (element: Element) => fireEvent.touchStart(element, fingers(element))
+const touchEnd = (element: Element) => fireEvent.touchEnd(element, fingers())
+
+/** One finger down on the content, sliding the row to each position in turn. */
+function drag(view: { link: Element; row: Element }, ...positions: number[]) {
+  touchStart(view.link)
+  for (const left of positions) slide(view.row, left)
+}
+
+test('a release past the point runs the action once and closes the row', () => {
+  const view = renderFullSlide()
+
+  drag(view, PAST)
+  expect(view.row).toHaveAttribute('data-full-slide')
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledOnce()
+  expect(view.row.scrollLeft).toBe(0)
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+})
+
+/** A tap as a browser with touch sends it, the finger still. */
+function still(element: Element) {
+  press(element)
+  touchStart(element)
+  lift(element)
+  touchEnd(element)
+}
+
+/** A full slide that ran, with the row still on its way back at `position`. */
+function returning(position = 300) {
+  const view = renderFullSlide()
+  drag(view, PAST)
+  touchEnd(view.link)
+  view.row.scrollLeft = position
+  view.run.mockClear()
+  return view
+}
+
+test('a still tap on a row that is returning past the point runs nothing and shows no sign', () => {
+  const view = returning()
+
+  still(view.link)
+
+  expect(view.run).not.toHaveBeenCalled()
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+})
+
+test('a still tap on the content of a held row past the point runs nothing', () => {
+  const view = renderFullSlide()
+  slide(view.row, 300)
+
+  press(view.link)
+  touchStart(view.link)
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+  lift(view.link)
+  touchEnd(view.link)
+
+  expect(view.run).not.toHaveBeenCalled()
+})
+
+test('a vertical scroll that starts on a returning row runs nothing', () => {
+  const view = returning()
+
+  press(view.link)
+  touchStart(view.link)
+  fireEvent.pointerCancel(view.link, { isPrimary: true })
+  slide(view.row, 270)
+  touchEnd(view.link)
+
+  expect(view.run).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['slid left again', [340]],
+  ['taken back and then slid past the point', [120, PAST]],
+])('a returning row caught and %s runs once', (_, positions) => {
+  const view = returning()
+
+  drag(view, ...positions)
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['past the point runs once', 220, 1],
+  ['short of the point runs nothing', 200, 0],
+])('a touch that slid left once stays able to run: caught at 250, to 300, back, lift %s', (_, end, runs) => {
+  const view = renderFullSlide()
+  view.row.scrollLeft = 250
+
+  drag(view, 300, end)
+  expect(view.row.hasAttribute('data-full-slide')).toBe(runs === 1)
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledTimes(runs)
+})
+
+test('the slide may show only at the release: its position is read there', () => {
+  const view = renderFullSlide()
+  touchStart(view.link)
+  view.row.scrollLeft = PAST
+
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('movement with no finger on the row shows no sign and runs nothing', () => {
+  const view = renderFullSlide()
+  drag(view, 100)
+  touchEnd(view.link)
+
+  slide(view.row, PAST)
+
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+  expect(view.run).not.toHaveBeenCalled()
+})
+
+test('the sign turns on at 60 % and off only below 55 %, and a release does what it shows', () => {
+  const view = renderFullSlide()
+  const shown = () => view.row.hasAttribute('data-full-slide')
+  drag(view, 233)
+  expect(shown()).toBe(false)
+  slide(view.row, 234)
+  expect(shown()).toBe(true)
+  slide(view.row, 215)
+  expect(shown()).toBe(true)
+  slide(view.row, 214)
+  expect(shown()).toBe(false)
+  slide(view.row, 233)
+  expect(shown()).toBe(false)
+
+  touchEnd(view.link)
+
+  expect(view.run).not.toHaveBeenCalled()
+})
+
+test('between 55 % and 60 % a release runs the action when the sign is on', () => {
+  const view = renderFullSlide()
+  drag(view, PAST, 215)
+
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('a row of no width is never past the point', () => {
+  const view = renderFullSlide(0)
+
+  drag(view, PAST)
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+  touchEnd(view.link)
+
+  expect(view.run).not.toHaveBeenCalled()
+})
+
+/** A touch event of a finger of its own: those on the screen, and the one it is about. */
+const event = (changed: { identifier: number; target: Element }, ...others: { identifier: number; target: Element }[]) => ({
+  touches: [...others, changed],
+  changedTouches: [changed],
+})
+/** The same for a lift or a cancel: the finger it is about is no longer on the screen. */
+const gone = (changed: { identifier: number; target: Element }, ...left: { identifier: number; target: Element }[]) => ({
+  touches: left,
+  changedTouches: [changed],
+})
+
+/** Two fingers on the row, on two of its children. */
+function twoFingers() {
+  const view = renderFullSlide()
+  const first = { identifier: 7, target: view.link }
+  const second = { identifier: 8, target: view.action }
+  return { ...view, first, second }
+}
+
+test('with two fingers nothing runs until the last one leaves the row', () => {
+  const view = twoFingers()
+  fireEvent.touchStart(view.link, event(view.first))
+  fireEvent.touchStart(view.action, event(view.second, view.first))
+  slide(view.row, PAST)
+
+  fireEvent.touchEnd(view.link, gone(view.first, view.second))
+  expect(view.run).not.toHaveBeenCalled()
+  expect(view.row).toHaveAttribute('data-full-slide')
+
+  fireEvent.touchEnd(view.action, gone(view.second))
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('a second finger does not start the touch again: what the first one slid still counts', () => {
+  const view = twoFingers()
+  fireEvent.touchStart(view.link, event(view.first))
+  slide(view.row, PAST)
+
+  fireEvent.touchStart(view.action, event(view.second, view.first))
+
+  expect(view.row).toHaveAttribute('data-full-slide')
+})
+
+test('a finger outside the row neither keeps a touch going nor makes the next one old', () => {
+  const view = renderFullSlide()
+  const outside = { identifier: 1, target: document.body }
+  const finger = { identifier: 2, target: view.link }
+  view.row.scrollLeft = PAST
+
+  fireEvent.touchStart(view.link, event(finger, outside))
+  slide(view.row, PAST + 20)
+  fireEvent.touchEnd(view.link, gone(finger, outside))
+
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('after a cancel there is no sign and no run until every finger has left and a new touch starts', () => {
+  const view = twoFingers()
+  const third = { identifier: 9, target: view.link }
+  fireEvent.touchStart(view.link, event(view.first))
+  fireEvent.touchStart(view.action, event(view.second, view.first))
+  slide(view.row, PAST)
+
+  fireEvent.touchCancel(view.link, gone(view.first, view.second))
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+  fireEvent.touchStart(view.link, event(third, view.second))
+  slide(view.row, PAST + 20)
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+  fireEvent.touchEnd(view.action, gone(view.second, third))
+  fireEvent.touchEnd(view.link, gone(third))
+  expect(view.run).not.toHaveBeenCalled()
+
+  slide(view.row, 0)
+  drag(view, PAST)
+  expect(view.row).toHaveAttribute('data-full-slide')
+  touchEnd(view.link)
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('the element under the finger removed mid-touch: that release is lost, and the next full slide runs once', () => {
+  const view = renderFullSlide()
+  const lost = view.link.appendChild(document.createElement('span'))
+  touchStart(lost)
+  slide(view.row, PAST)
+  lost.remove()
+  fireEvent.touchEnd(lost, fingers())
+  expect(view.run).not.toHaveBeenCalled()
+
+  slide(view.row, 0)
+  drag(view, PAST)
+  touchEnd(view.link)
+
+  expect(view.run).toHaveBeenCalledOnce()
+})
+
+test('the run closes the row and keeps its marker from snapping until it is touched again or focused', () => {
+  const view = renderFullSlide()
+  const during: boolean[] = []
+  view.run.mockImplementation(() => during.push(view.row.hasAttribute('data-full-slide-closing')))
+
+  drag(view, PAST)
+  touchEnd(view.link)
+  expect(during).toEqual([true])
+  expect(view.row.scrollLeft).toBe(0)
+
+  // Reaching 0 is not yet the end of the gesture: the browser may still snap it.
+  slide(view.row, 0)
+  expect(view.row).toHaveAttribute('data-full-slide-closing')
+
+  press(view.link)
+  expect(view.row).not.toHaveAttribute('data-full-slide-closing')
+})
+
+test('an action that takes focus makes the marker of a closed row a snap target again', () => {
+  const view = renderFullSlide()
+  drag(view, PAST)
+  touchEnd(view.link)
+
+  view.action.focus()
+
+  expect(view.row).not.toHaveAttribute('data-full-slide-closing')
+})
+
+test('a run that navigates away leaves neither attribute on the row', () => {
+  const view = renderFullSlide()
+  drag(view, PAST)
+  touchEnd(view.link)
+
+  view.unmount()
+
+  expect(view.row).not.toHaveAttribute('data-full-slide-closing')
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+})
+
+test.each([
+  ['disabled', { disabled: true }],
+  ['aria-disabled', { 'aria-disabled': true }],
+])('a %s action shows no sign and never runs', (_, unavailable) => {
+  const run = vi.fn()
+  render(
+    <SlidingRow
+      fullSlide
+      actions={[
+        <button key="collect" type="button" onClick={run} {...unavailable}>
+          Collect
+        </button>,
+      ]}
+    >
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const link = screen.getByRole('link', { name: 'Ana' })
+  const row = rowOf(link)
+  Object.defineProperty(row, 'clientWidth', { configurable: true, value: ROW_WIDTH })
+  const click = vi.spyOn(screen.getByRole('button', { name: 'Collect' }), 'click')
+
+  drag({ link, row }, PAST)
+  expect(row).not.toHaveAttribute('data-full-slide')
+  touchEnd(link)
+
+  expect(click).not.toHaveBeenCalled()
+})
+
+test('an action that becomes unavailable while the sign is on, with no scroll, never runs', () => {
+  const view = renderFullSlide()
+  const click = vi.spyOn(view.action, 'click')
+  drag(view, PAST)
+  view.action.setAttribute('aria-disabled', 'true')
+
+  touchEnd(view.link)
+
+  expect(click).not.toHaveBeenCalled()
+  expect(view.row).not.toHaveAttribute('data-full-slide')
+})
+
+test('an action that is not itself a link or a button shows no sign and is not clicked', () => {
+  const clicked = vi.fn()
+  render(
+    <SlidingRow
+      fullSlide
+      actions={[
+        <div key="collect" onClick={clicked}>
+          <button type="button">Collect</button>
+        </div>,
+      ]}
+    >
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const link = screen.getByRole('link', { name: 'Ana' })
+  const row = rowOf(link)
+  Object.defineProperty(row, 'clientWidth', { configurable: true, value: ROW_WIDTH })
+
+  drag({ link, row }, PAST)
+  expect(row).not.toHaveAttribute('data-full-slide')
+  touchEnd(link)
+
+  expect(clicked).not.toHaveBeenCalled()
+})
+
+test('with the option the actions group starts with a hidden marker, the one action last', () => {
+  const view = renderFullSlide()
+
+  const group = view.action.parentElement
+  const marker = group?.firstElementChild
+  expect([...(group?.children ?? [])]).toEqual([marker, view.action])
+  expect(marker).toBeEmptyDOMElement()
+  expect(marker).toHaveAttribute('aria-hidden', 'true')
+})
+
+test('without the option a full slide changes nothing on the row and runs nothing', () => {
+  const run = vi.fn()
+  render(
+    <SlidingRow
+      actions={[
+        <button key="collect" type="button" onClick={run}>
+          Collect
+        </button>,
+      ]}
+    >
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const link = screen.getByRole('link', { name: 'Ana' })
+  const row = rowOf(link)
+  Object.defineProperty(row, 'clientWidth', { configurable: true, value: ROW_WIDTH })
+  const group = screen.getByRole('button', { name: 'Collect' }).parentElement
+  expect([...(group?.children ?? [])]).toEqual([screen.getByRole('button', { name: 'Collect' })])
+
+  drag({ link, row }, PAST)
+  expect(row.getAttributeNames().sort()).toEqual(['class', 'data-list-row', 'data-slid'])
+  touchEnd(link)
+
+  expect(run).not.toHaveBeenCalled()
+  expect(row.scrollLeft).toBe(PAST)
+})
+
+test.each([
+  ['with the option, to the action own width', true, 80],
+  ['without it, to the end of what scrolls', false, 390],
+])('focus opens the row %s', (_, fullSlide, open) => {
+  render(
+    <SlidingRow
+      fullSlide={fullSlide}
+      actions={[
+        <button key="collect" type="button">
+          Collect
+        </button>,
+      ]}
+    >
+      <a href="#ana">Ana</a>
+    </SlidingRow>,
+  )
+  const row = rowOf(screen.getByRole('link', { name: 'Ana' }))
+  const action = screen.getByRole('button', { name: 'Collect' })
+  Object.defineProperty(row, 'scrollWidth', { configurable: true, value: 2 * ROW_WIDTH })
+  Object.defineProperty(row, 'clientWidth', { configurable: true, value: ROW_WIDTH })
+  vi.spyOn(action, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 60))
+
+  action.focus()
+
+  expect(row.scrollLeft).toBe(open)
+})
+
+test('two actions cannot take the option, one can', () => {
+  type Props = ComponentProps<typeof SlidingRow>
+  expectTypeOf<{ children: string; fullSlide: true; actions: [ReactElement] }>().toExtend<Props>()
+  expectTypeOf<{ children: string; fullSlide: true; actions: [ReactElement, ReactElement] }>().not.toExtend<Props>()
+  expectTypeOf<{ children: string; actions: [ReactElement, ReactElement] }>().toExtend<Props>()
 })
