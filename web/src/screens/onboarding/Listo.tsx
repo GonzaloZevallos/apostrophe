@@ -21,14 +21,7 @@ import { HOME, SALE_NEW } from '../../routes'
 import { useOnboarding } from './onboardingContext'
 import StepIndicator from './StepIndicator'
 import { STEP_COUNT, STEPS, type StepInfo } from './steps'
-import { COMMON_TEXT } from '../../copy/common'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
-import { CHECKLIST_DONE } from '../../copy/inicio'
 import ContentArea from '../../components/ContentArea'
-
-function plural(n: number, one: string, many: string): string {
-  return n === 1 ? `1 ${one}` : `${n} ${many}`
-}
 
 export default function Listo() {
   const { progress } = useOnboarding()
@@ -39,13 +32,13 @@ export default function Listo() {
   function lineOf(info: StepInfo): { done: boolean; text: string } {
     const state = progress.steps.find((item) => item.step === info.slug)?.state ?? 'pending'
     if (state === 'done') return { done: true, text: doneText(info.slug) }
-    return { done: false, text: ONBOARDING_TEXT.forLaterIn(resolve(info.later)) }
+    return { done: false, text: t('onboarding:forLaterIn', { name: resolve(info.later) }) }
   }
 
   function doneText(slug: StepSlug): string {
-    if (slug === 'variety') return ONBOARDING_TEXT.doneWith(plural(progress.products_count, ONBOARDING_TEXT.varietyOne, ONBOARDING_TEXT.varietyMany))
-    if (slug === 'stock') return ONBOARDING_TEXT.doneWith(plural(progress.stock_entries_count, ONBOARDING_TEXT.entryOne, ONBOARDING_TEXT.entryMany))
-    return CHECKLIST_DONE
+    if (slug === 'variety') return t('onboarding:doneWith', { items: t('onboarding:varieties', { count: progress.products_count }) })
+    if (slug === 'stock') return t('onboarding:doneWith', { items: t('onboarding:entries', { count: progress.stock_entries_count }) })
+    return t('common:done')
   }
 
   async function firstSale(): Promise<void> {
@@ -60,17 +53,17 @@ export default function Listo() {
           <Boton
             variant="icon"
             action="close"
-            ariaLabel={COMMON_TEXT.close}
+            ariaLabel={t('common:close')}
             onClick={() => void navigate(HOME, { replace: true })}
           />
         </div>
         <div className="onboarding__progreso">
-          <span className="onboarding__paso">{ONBOARDING_TEXT.stepsCount(STEP_COUNT, STEP_COUNT)}</span>
+          <span className="onboarding__paso">{t('onboarding:stepsCount', { step: STEP_COUNT, steps: STEP_COUNT })}</span>
           <StepIndicator steps={progress.steps} current={null} />
         </div>
         <div className="onboarding__titulos">
-          <h1 className="onboarding__titulo onboarding__titulo--grande">{COMMON_TEXT.done}</h1>
-          <p className="onboarding__porque">{ONBOARDING_TEXT.thisIsWhatGotSetUp}</p>
+          <h1 className="onboarding__titulo onboarding__titulo--grande">{t('common:done')}</h1>
+          <p className="onboarding__porque">{t('onboarding:thisIsWhatGotSetUp')}</p>
         </div>
         <ul className="listo__lista">
           {STEPS.map((info) => {
@@ -93,10 +86,10 @@ export default function Listo() {
         </ul>
         <div className="onboarding__acciones">
           <Boton icon="agregar" onClick={() => void firstSale()}>
-            {ONBOARDING_TEXT.addMyFirstSale}
+            {t('onboarding:addMyFirstSale')}
           </Boton>
           <Boton variant="secondary" icon="inicio" onClick={() => void navigate(HOME, { replace: true })}>
-            {ONBOARDING_TEXT.goToHome}
+            {t('onboarding:goToHome')}
           </Boton>
         </div>
       </div>

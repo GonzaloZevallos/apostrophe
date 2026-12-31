@@ -221,6 +221,21 @@ test('"Done" entered with the flag has one line per step and never an amount', a
   expect(screen.getAllByText(CHECKLIST_DONE)).toHaveLength(3)
 })
 
+test('"Done" counts one product and one entry in the singular', async () => {
+  stubProgress(
+    answer(['done', 'done', 'done', 'skipped', 'skipped', 'done'], {
+      over: true,
+      resume: null,
+      products_count: 1,
+      stock_entries_count: 1,
+    }),
+  )
+  renderAt({ pathname: ONBOARDING_DONE, state: { listo: true } })
+
+  expect(await screen.findByText('Done · 1 product')).toBeInTheDocument()
+  expect(screen.getByText('Done · 1 entry')).toBeInTheDocument()
+})
+
 test('the resume notice names the partner step in English', () => {
   const label = stepInfo('partner').shortName
   expect(label).toEqual({ kind: 'key', key: 'onboarding:partnerLower' })

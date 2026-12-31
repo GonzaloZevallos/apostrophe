@@ -7,8 +7,7 @@
  */
 
 import { CUSTOMERS, LOGIN, SALE_NEW } from '../routes.ts'
-import { AUTH_TEXT } from '../copy/auth.ts'
-import { common } from './copy.ts'
+import { auth, common } from './copy.ts'
 import { SALES_TEXT } from '../copy/sales.ts'
 import type { WalkStep } from './states.ts'
 import { ADD_GOLDEN_COOKIES, CHOOSE_CASH, GOLDEN_TOTAL } from './statesSales.ts'
@@ -51,10 +50,10 @@ export const PENDING_TAPS: readonly PendingTap[] = [
     route: LOGIN,
     signedOut: true,
     steps: [
-      { fill: { label: AUTH_TEXT.emailAddress, value: '{email}' } },
-      { fill: { label: AUTH_TEXT.password, value: 'equivocada123' } },
+      { fill: { label: auth('auth:emailAddress'), value: '{email}' } },
+      { fill: { label: auth('auth:password'), value: 'equivocada123' } },
     ],
-    button: AUTH_TEXT.signIn,
+    button: auth('auth:signIn'),
     write: { method: 'POST', path: /^\/auth\/login$/ },
   },
 ]

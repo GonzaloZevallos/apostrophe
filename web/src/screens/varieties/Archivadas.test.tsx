@@ -70,7 +70,7 @@ function fakeApi(hidden: readonly number[] = [], overrides: Answers = {}): Answe
     'GET /catalog/archived': () =>
       json(
         200,
-        archivedIds().map((id) => ({ product_id: id, name: NAMES[id], shown: !hidden.includes(id), emoji: null, indica_share: null, aroma: null })),
+        archivedIds().map((id) => ({ product_id: id, name: NAMES[id], shown: !hidden.includes(id), emoji: null, indica_share: null, aroma: null, description: null })),
       ),
   }
   for (const id of [4, 5]) {
@@ -221,9 +221,9 @@ describe('the Archivadas card', () => {
       aProduct({ id: 22, name: 'Nogal Viejo', archived: true, current_price: null }),
     ] satisfies Variety[]
     const attributes = [
-      { product_id: 22, name: 'Nogal Viejo', shown: false, emoji: null, indica_share: null, aroma: null },
-      { product_id: 21, name: 'Mora Vieja', shown: true, emoji: null, indica_share: null, aroma: null },
-      { product_id: 1, name: 'Otro', shown: false, emoji: null, indica_share: null, aroma: null },
+      { product_id: 22, name: 'Nogal Viejo', shown: false, emoji: null, indica_share: null, aroma: null, description: null },
+      { product_id: 21, name: 'Mora Vieja', shown: true, emoji: null, indica_share: null, aroma: null, description: null },
+      { product_id: 1, name: 'Otro', shown: false, emoji: null, indica_share: null, aroma: null, description: null },
     ] satisfies ArchivedAttributes[]
     renderAt(ARCHIVED_VARIETIES, {
       'GET /api/products?archived=true': () => json(200, archived),
