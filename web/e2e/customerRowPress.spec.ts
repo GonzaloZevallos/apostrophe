@@ -109,11 +109,17 @@ async function forcedActive(client: CDPSession, link: Locator, during: () => Pro
 }
 
 /** Holds one real finger still on the link's centre, reads the row pressed, and cancels the touch.
- * `:active` is forced: the e2e Chromium sets it for a finished tap only, never for a held one. */
+ * `:active` is forced: no Chromium build tried sets it for a held DevTools touch, only briefly for
+ * a finished tap (`docs/evidence/GH-2497/e2e-pressed.md`). */
 async function readHeld(page: Page, link: Locator): Promise<Reading> {
   const box = await settledBox(link)
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const pressed: Reading[] = []
+  await link.evaluate((element) => {
+    const heard: string[] = []
+    ;(window as Window & { heardByRow?: string[] }).heardByRow = heard
+    for (const type of ['touchend', 'touchcancel', 'click']) element.addEventListener(type, () => heard.push(type), { once: true })
+  })
   await withTouch(page, async (client) => {
     try {
       await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [centre] })
@@ -127,7 +133,11 @@ async function readHeld(page: Page, link: Locator): Promise<Reading> {
   const [first] = pressed
   if (first === undefined) throw new Error('no pressed reading')
   expect(first.active, 'the held row is pressed').toBe(true)
-  await expect.poll(() => link.evaluate((element) => element.matches(':active')), { message: 'the press is over' }).toBe(false)
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { heardByRow?: string[] }).heardByRow), {
+      message: 'the touch ends cancelled, with no lift and no click to open the row',
+    })
+    .toEqual(['touchcancel'])
   await expectPath(page, CUSTOMERS)
   return first
 }
