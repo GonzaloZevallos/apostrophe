@@ -7,23 +7,23 @@ scroll width 780). **Only Chromium was checked**: not Safari, not a real phone.
 **Known limit:** if the element under the finger is removed during a touch, its release never reaches the row and
 runs nothing. The next touch works. There is no listener for it.
 
-## Run 2 (valid): commit `689e56833ec79b5288c6ff965fe9220affce47bd`
+## Run 2 (valid): commit `e0417de8210af95f6966bb53ca380da52371f689`
 
 All five checks passed on the finished code. Positions are `scrollLeft` in px.
 
 | Check | Released at | Rests at | What was seen |
 | --- | --- | --- | --- |
-| 1. A release after native scroll sends `touchend`; a cancel sends `touchcancel` | 204; cancel at 305 | 80; 80 | `touchend`; `touchcancel`, 0 runs |
-| 2. Mandatory snap brings the row back | 204; 34 | 80; 0 | from far out to 80, to 0 when 0 is nearer |
-| 3. The sticky action | held at 109, 154, 204, 340 | | right edge 390 short of the point; at 340 left edge 50 = content's right |
-| 4. After a run the row ends at 0 | 342 | 0 | 0 on reaching 0 and after still frames; 1 run, `detail` 0 |
-| 5. `scrollLeft` inside `touchend` is the released position | held 342, read 342 | 0 | equal |
+| 1. A release after native scroll sends `touchend`; a cancel sends `touchcancel` | 204; cancel at 325 | 80; 80 | `touchend`; `touchcancel`, 0 runs |
+| 2. Mandatory snap brings the row back | 204; 30 | 80; 0 | from far out to 80, to 0 when 0 is nearer |
+| 3. The sticky action | held at 110, 154, 204, 315 | | right edge 390 short of the point; at 315 left edge 75 = content's right |
+| 4. After a run the row ends at 0 | 315 | 0 | 0 on reaching 0 and after still frames; 1 run, `detail` 0 |
+| 5. `scrollLeft` inside `touchend` is the released position | held 315, read 315 | 0 | equal |
 
 - Computed `left` of the action: `0px` with the sign on; `310px` (`calc(100% - 80px)`) off, again after sliding back to 190.
 - Computed `scroll-snap-align` of the marker: `none` while the row returns and rests closed after the run; `end` otherwise, and from the next touch.
-- Still tap on the returning row (finger down at 313, lifted at 220): 0 more runs, rests at 80; the tap clicks the row's link.
-- Vertical scroll starting on the returning row (down at 331, lifted at 8): 0 more runs, rests at 80.
-- Full slide with reduced motion (released at 341): 1 run, rests at 0.
+- Still tap on the returning row (finger down at 326, lifted at 67): 0 more runs, rests at 80; the tap clicks the row's link.
+- Vertical scroll starting on the returning row (down at 248, lifted at 0): 0 more runs, rests at 80.
+- Full slide with reduced motion (released at 338): 1 run, rests at 0.
 
 ## Run 1: smallest build (uncommitted, on `780687b72`)
 
