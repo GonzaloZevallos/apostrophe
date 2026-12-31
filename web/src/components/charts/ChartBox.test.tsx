@@ -24,6 +24,18 @@ test('on a phone the box has its token height from the first render, busy or loa
   expect(loaded.container.firstElementChild).toHaveStyle({ blockSize: 'var(--alto-grafico-barra)' })
 })
 
+test.each([
+  ['bar', 'var(--alto-grafico-barra)'],
+  ['line', 'var(--alto-grafico-linea)'],
+  ['strip', 'var(--alto-grafico-tira)'],
+] as const)('a %s box has its token height on the busy and on the loaded render', (kind, token) => {
+  const busy = renderWithViewport('phone', () => render(<ChartBox busy kind={kind} />))
+  expect(busy.container.firstElementChild).toHaveStyle({ blockSize: token })
+  busy.unmount()
+  const loaded = render(<ChartBox kind={kind}>the chart</ChartBox>)
+  expect(loaded.container.firstElementChild).toHaveStyle({ blockSize: token })
+})
+
 test('while busy it is aria-busy with no text and no digit, even if given children', () => {
   const { container } = renderWithViewport('phone', () => render(<ChartBox busy>Total 120</ChartBox>))
   expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true')

@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
-import { segmentGeometry, StackedBar } from './ChartsImpl'
+import { BareLine, segmentGeometry, StackedBar } from './ChartsImpl'
 
 const stub = vi.hoisted(() => ({ incompleteProps: false }))
 
@@ -85,4 +85,56 @@ test('a shape given incomplete props draws no path and reports nothing', () => {
   } finally {
     stub.incompleteProps = false
   }
+})
+
+function line(values: readonly (number | null)[], index?: number) {
+  return render(<BareLine values={values} index={index} width={300} height={150} />)
+}
+
+function curve(container: HTMLElement): SVGPathElement {
+  const found = container.querySelector<SVGPathElement>('path[fill="none"][stroke^="var(--grafico"]')
+  if (found === null) throw new Error('the line drew no curve')
+  return found
+}
+
+test('a bare line draws no text, tooltip, legend, label, tab stop or application role', () => {
+  const { container } = line([1, 3, 2, 5])
+  expect(container.querySelector('text')).toBeNull()
+  expect(container.querySelector('.recharts-tooltip-wrapper')).toBeNull()
+  expect(container.querySelector('.recharts-legend-wrapper')).toBeNull()
+  expect(container.querySelector('.recharts-label')).toBeNull()
+  const svg = container.querySelector('svg')
+  expect(svg).not.toHaveAttribute('tabindex')
+  expect(svg).not.toHaveAttribute('role', 'application')
+})
+
+test.each([
+  [undefined, 'var(--grafico1)'],
+  [0, 'var(--grafico1)'],
+  [5, 'var(--grafico1)'],
+  [2, 'var(--grafico3)'],
+  [-1, 'var(--grafico5)'],
+])('a bare line of index %s is stroked with %s', (index, stroke) => {
+  const { container } = line([1, 3, 2, 5], index)
+  expect(curve(container)).toHaveAttribute('stroke', stroke)
+  expect(curve(container)).toHaveAttribute('fill', 'none')
+})
+
+test('a null in the middle is a gap: the curve has two moves, and no dots are drawn', () => {
+  const { container } = line([1, 3, null, 4, 2])
+  expect(curve(container).getAttribute('d')?.match(/M/g)).toHaveLength(2)
+  expect(container.querySelector('.recharts-line-dots')).toBeNull()
+})
+
+test.each([
+  ['one point', [3]],
+  ['all null', [null, null, null]],
+  ['no points', []],
+  ['a flat series', [4, 4, 4]],
+  ['a negative value', [-2, 3, null, 1]],
+])('%s renders without throwing and with no text or NaN', (_name, values) => {
+  const { container } = line(values)
+  expect(container.querySelector('svg')).not.toBeNull()
+  expect(container.querySelector('text')).toBeNull()
+  expect(container.innerHTML).not.toContain('NaN')
 })
