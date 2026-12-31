@@ -293,6 +293,17 @@ textarea.campo__input {
   opacity: 0;
 }
 
+/* "In the catalog"'s Edit form draws the same line on its fields and controls, the title row's "Close"
+ * included, at every width. */
+.gasto-form:has(> .atributos-catalogo__formulario)
+  :is(.campo__input:focus-within, .interruptor:focus-visible, .boton-icono:focus-visible, .boton:focus-visible) {
+  outline: 2px solid var(--acento);
+}
+
+.gasto-form:has(> .atributos-catalogo__formulario) .boton:focus-visible {
+  outline-offset: 2px;
+}
+
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
  * input keeps its full width and height and the sign is never part of its value. */
 .campo__monto {
@@ -6174,11 +6185,14 @@ a.boton--enlace {
     scroll-margin-bottom: calc(var(--sheet-actions-height) + var(--inset-abajo));
   }
 
-  /* The paper of Collect's two pinned rows reaches past both their sides: a field scrolled behind one
-   * draws its focus outline outside itself, and none of it may show beside the row. A shadow takes no
-   * room, so nothing moves or scrolls. */
+  /* The paper of the two pinned rows of Collect and of "In the catalog"'s Edit form reaches past both
+   * their sides: a field scrolled behind one draws its focus outline outside itself, and none of it may
+   * show beside the row. A shadow takes no room, so nothing moves or scrolls. A `gasto-form`'s title
+   * row is its `.gasto-form__cabecera`. */
   .sheet__body:has(> .cobro__formulario) .encabezado-fila,
-  .sheet__body:has(> .cobro__formulario) .sheet__actions {
+  .sheet__body:has(> .cobro__formulario) .sheet__actions,
+  .sheet__body:has(.atributos-catalogo__formulario) :is(.encabezado-fila, .gasto-form__cabecera),
+  .sheet__body:has(.atributos-catalogo__formulario) .sheet__actions {
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--papel),
       var(--espacio-sm) 0 0 var(--papel);

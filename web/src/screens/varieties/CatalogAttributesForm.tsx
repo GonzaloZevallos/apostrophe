@@ -142,7 +142,7 @@ export default function CatalogAttributesForm({ row, onDone, onCancel, onDirtyCh
           <Boton variant="icon" action="close" ariaLabel={COMMON_TEXT.close} onClick={onCancel} />
         </span>
       </div>
-      <form className="formulario" onSubmit={onSubmit}>
+      <form className="formulario atributos-catalogo__formulario" onSubmit={onSubmit}>
         <div className="seccion-variedad__fila">
           <span className="campo__rotulo">{VARIETIES_TEXT.mostrarEnElCatalogo}</span>
           <button

@@ -5,6 +5,7 @@
  * New product opens it over Varieties. Roles, names, text and URLs only.
  */
 
+import type { Locator } from '@playwright/test'
 import { SALES, SETTINGS_PRICES, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -224,4 +225,57 @@ test('a refused Product description is in view between the sheet header and the 
   await expect
     .poll(async () => (await refusal.evaluate(top)) - (await header.evaluate(bottom)))
     .toBeGreaterThanOrEqual(-1)
+})
+
+test('the "In the catalog" form draws the accent line on what is focused and paper beside its pinned rows', async ({ page }) => {
+  await signUp(page, 'sheet-focus')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  await page.getByRole('button', { name: 'Edit catalog' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'In the catalog' })
+  const close = dialog.getByRole('button', { name: 'Close' })
+  const save = dialog.getByRole('button', { name: 'Save the catalog' })
+  const fields = ['Emoji', '% indica', 'Aroma/flavor', 'Description'].map((name) => dialog.getByRole('textbox', { name }))
+
+  const colorOf = (token: string) =>
+    page.evaluate((name) => {
+      const probe = document.body.appendChild(document.createElement('div'))
+      probe.style.color = `var(${name})`
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }, token)
+  const accent = await colorOf('--acento')
+  const line = `solid 2px ${accent}`
+  const outlineOf = (control: Locator) =>
+    control.evaluate((element) => {
+      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element)
+      return `${outlineStyle} ${outlineWidth} ${outlineColor}`
+    })
+
+  // Reached by Tab, as a button draws its line only for the keyboard: from "Close", one Tab per control.
+  await close.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  for (const control of [close, dialog.getByRole('switch', { name: 'Show in the catalog' }), ...fields, save]) {
+    await expect(control).toBeFocused()
+    expect(await outlineOf(control)).toBe(line)
+    await page.keyboard.press('Tab')
+  }
+
+  const paper = await colorOf('--papel')
+  for (const row of [close.locator('../..'), save.locator('..')]) {
+    const shadow = await row.evaluate((element) => getComputedStyle(element).boxShadow)
+    expect(shadow.split(paper)).toHaveLength(3)
+  }
+
+  // The fields' line is not the phone's alone. On a computer the form is in the page, in no dialog.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(dialog).toBeHidden()
+  for (const name of ['Emoji', '% indica', 'Aroma/flavor', 'Description']) {
+    const field = page.getByRole('textbox', { name })
+    await field.focus()
+    expect(await outlineOf(field)).toBe(line)
+  }
 })

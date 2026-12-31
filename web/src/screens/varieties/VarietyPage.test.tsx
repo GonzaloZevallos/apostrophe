@@ -1424,7 +1424,7 @@ describe('In the catalog: the form', () => {
   describe('on the phone', () => {
     test('each refused save brings the description refusal into view', async () => {
       stubViewport('phone')
-            const user = userEvent.setup()
+      const user = userEvent.setup()
       renderPage(VARIETY_ONE, { 'PUT /catalog/products/1': tooLong })
       await openForm(user)
 
@@ -1442,7 +1442,7 @@ describe('In the catalog: the form', () => {
       '%s never scrolls',
       async (code) => {
         stubViewport('phone')
-                const user = userEvent.setup()
+        const user = userEvent.setup()
         renderPage(VARIETY_ONE, { 'PUT /catalog/products/1': () => json(422, { code }) })
         await openForm(user)
         await save(user)
