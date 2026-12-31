@@ -11,7 +11,7 @@ Un Reminder es el texto que un User le manda a un Customer con Balance mayor que
 
 Estado:
 
-- **Construido sin conectar.** Desde la parte 3 de GH-832 (GH-1318) existen la fila de deudor `DebtorRow`, su `ReminderControl` y el mapa de antigüedad `debtorAge`, con sus tests de fila. Ninguna pantalla los importa todavía: Customers en el celular sigue mostrando la fila de deudor de siempre, y todavía ninguna pantalla muestra el Reminder.
+- **Construido sin conectar.** Desde la parte 3 de GH-832 (GH-1318) existen la fila de deudor `DebtorRow`, su `ReminderControl` y el mapa de antigüedad `debtorAge`, con sus tests de fila. Ninguna pantalla los importa todavía: Customers en el celular muestra su propia fila de deudor (`ClienteFila`), que desde GH-2455 se desliza para revelar "Collect" ([sliding-row.md](sliding-row.md)), y todavía ninguna pantalla muestra el Reminder.
 - **Excluidos de la documentación del front.** `web/scripts/docs/front-exclude/` tiene un archivo por cada uno de los seis módulos (`reminderAction`, `renderReminder`, `whatsappLink`, `DebtorRow`, `ReminderControl` y `debtorAge`) (D-62e6dc23).
 - **Lo que falta, en #1374.** Esa parte:
   - monta la fila en TeDeben, con la única instancia de `useShareText` y los avisos;

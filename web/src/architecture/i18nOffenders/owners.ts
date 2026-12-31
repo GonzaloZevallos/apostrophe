@@ -8,7 +8,7 @@
 export type Owner = 350 | 351 | 352 | 353 | 'none'
 
 export const COPY_OWNER: Record<string, Owner> = {
-  'auth.ts': 350,
+  'auth.ts': 'none',
   'onboarding.ts': 350,
   'shell.ts': 'none',
   'inicio.ts': 350,
@@ -35,6 +35,7 @@ export const COPY_OWNER: Record<string, Owner> = {
 
 /** Why a file has no owner: it needs no part to move its words. */
 export const NO_OWNER_REASON: Record<string, string> = {
+  'auth.ts': 'it exports only keys',
   'emptyStates.ts': 'it exports only keys',
   'logoRefusals.ts': 'it exports only keys',
   'logoSettings.ts': 'it exports only keys',

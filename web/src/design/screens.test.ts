@@ -549,6 +549,11 @@ const CONVERTED_ROWS: Readonly<Record<string, readonly (readonly [string, string
   OnboardingVariedadCompu: [['click', 'Add another product'], ['wait', 'Save the product']],
   OnboardingVariedadTexto130: [['click', 'Add another product'], ['wait', 'Save the product']],
   OnboardingVariedadCompuOscuro: [['click', 'Add another product'], ['wait', 'Save the product']],
+  OnboardingListo: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoCompu: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoOscuro: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoCompuOscuro: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
+  OnboardingListoTexto130: [['click', 'Skip the rest'], ['wait', 'This is what got set up in your business.']],
 }
 
 /** The `[field, text]` pairs of one step that are texts of the page. */

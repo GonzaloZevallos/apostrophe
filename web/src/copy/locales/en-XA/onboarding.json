@@ -34,5 +34,15 @@
   "firstAddAVariety": "⟦Ḟìřšť åđđ å ṗřöđûçť ŵìťĥ ťöđåý'š ṗřìçè.·~·~·~·~·~·~·~⟧",
   "addAVariety": "⟦Åđđ å ṗřöđûçť·~·~·⟧",
   "varietyNamed": "⟦Ṗřöđûçť: {{product}}·~·~⟧",
-  "saveTheVariety": "⟦Šåṽè ťĥè ṗřöđûçť·~·~·~⟧"
+  "saveTheVariety": "⟦Šåṽè ťĥè ṗřöđûçť·~·~·~⟧",
+  "stepsCount": "⟦{{step}} öḟ {{steps}} šťèṗš·~·~⟧",
+  "thisIsWhatGotSetUp": "⟦Ťĥìš ìš ŵĥåť ĝöť šèť ûṗ ìň ýöûř ƀûšìňèšš.·~·~·~·~·~·~·~·⟧",
+  "addMyFirstSale": "⟦Åđđ ṁý ḟìřšť šåłè·~·~·~⟧",
+  "goToHome": "⟦Ĝö ťö Ĥöṁè·~·~⟧",
+  "forLaterIn": "⟦Ḟöř łåťèř — ìň {{name}}·~·~·~⟧",
+  "doneWith": "⟦Ðöňè · {{items}}·~·⟧",
+  "varieties_one": "⟦{{count}} ṗřöđûçť·~·⟧",
+  "varieties_other": "⟦{{count}} ṗřöđûçťš·~·~⟧",
+  "entries_one": "⟦{{count}} èňťřý·~·⟧",
+  "entries_other": "⟦{{count}} èňťřìèš·~·⟧"
 }

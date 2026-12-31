@@ -34,5 +34,15 @@
   "firstAddAVariety": "First add a product with today's price.",
   "addAVariety": "Add a product",
   "varietyNamed": "Product: {{product}}",
-  "saveTheVariety": "Save the product"
+  "saveTheVariety": "Save the product",
+  "stepsCount": "{{step}} of {{steps}} steps",
+  "thisIsWhatGotSetUp": "This is what got set up in your business.",
+  "addMyFirstSale": "Add my first sale",
+  "goToHome": "Go to Home",
+  "forLaterIn": "For later — in {{name}}",
+  "doneWith": "Done · {{items}}",
+  "varieties_one": "{{count}} product",
+  "varieties_other": "{{count}} products",
+  "entries_one": "{{count}} entry",
+  "entries_other": "{{count}} entries"
 }

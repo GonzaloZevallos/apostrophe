@@ -4643,6 +4643,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "removal": {
             "anyOf": [
               {
@@ -4673,6 +4684,7 @@
           "current_price",
           "archived",
           "unit_locked",
+          "photo_version",
           "removal",
           "cost"
         ],
@@ -4809,6 +4821,17 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Version"
+          },
           "unit": {
             "$ref": "#/components/schemas/Unit"
           },
@@ -4823,7 +4846,8 @@
           "unit",
           "current_price",
           "archived",
-          "unit_locked"
+          "unit_locked",
+          "photo_version"
         ],
         "title": "ProductOut",
         "type": "object"
@@ -11069,6 +11093,25 @@
           }
         ],
         "summary": "Post Pinned Catalog Test",
+        "tags": [
+          "pinned_catalog"
+        ]
+      }
+    },
+    "/pinned-catalog/test/saved": {
+      "post": {
+        "operationId": "post_pinned_catalog_test_saved_pinned_catalog_test_saved_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Pinned Catalog Test Saved",
         "tags": [
           "pinned_catalog"
         ]

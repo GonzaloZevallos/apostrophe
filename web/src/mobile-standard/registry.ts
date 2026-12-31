@@ -160,6 +160,7 @@ export const STATE_NAMES: readonly string[] = [
   'VariedadNuevaFormulario',
   'VariedadRenombrar',
   'VariedadUmbral',
+  'product/description-long',
   'CatalogoAtributos',
   'CatalogoEditado',
   'CatalogoDescartar',

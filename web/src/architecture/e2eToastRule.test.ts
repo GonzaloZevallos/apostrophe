@@ -455,7 +455,7 @@ const CATEGORY_TOAST = '.aviso-toast: the recorder does not watch the category t
  * line. A reason is always given.
  */
 export const KEPT: readonly string[] = [
-  `clientesCobrar.spec.ts:41 — ${ONE_MATCH}`,
+  `clientesCobrar.spec.ts:43 — ${ONE_MATCH}`,
   `customers.spec.ts:65 — ${ONE_MATCH}`,
   `customers.spec.ts:87 — ${ONE_MATCH}`,
   `flow.spec.ts:49 — ${NO_TIMER}`,
@@ -474,10 +474,10 @@ export const KEPT: readonly string[] = [
  * line. The list only shrinks: a migration removes its sites, and nothing is added.
  */
 export const PENDING: readonly string[] = [
-  'cobroHoja.spec.ts:42',
-  'cobroHoja.spec.ts:47',
-  'cobroHoja.spec.ts:125',
-  'cobroHoja.spec.ts:138',
+  'cobroHoja.spec.ts:43',
+  'cobroHoja.spec.ts:48',
+  'cobroHoja.spec.ts:131',
+  'cobroHoja.spec.ts:144',
 ]
 
 /** The most `PENDING` may hold; lowered with each migration, never raised. */
