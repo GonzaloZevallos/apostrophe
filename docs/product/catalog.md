@@ -89,13 +89,13 @@ Criterios de éxito:
   - Admite hasta 200 caracteres.
   - Vacío significa que no hay, y la línea se deja afuera.
   - Se permite `*` (ver Marcadores de negrita).
-- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. Todavía ninguna ruta ni pantalla la acepta (`product-description.md`).
+- **Product description**: opcional, texto libre de varias líneas y de hasta 500 caracteres. La acepta `PUT /catalog/products/{product_id}`; todavía ninguna pantalla la ofrece (`product-description.md`).
 - **Se muestra**: sí o no.
   - Sí por defecto para un Product nuevo.
   - Sí para cada Product que existía cuando salió el Catalog.
 - **Cuáles se pueden editar**: todo Product sin archivar, incluidos los que quedan afuera por falta de precio o de Stock. Los atributos de un Archived product son de solo lectura hasta que se restaura, y archivarlo o restaurarlo los conserva, incluida la marca de si se muestra (varieties.md).
 - **Sin efectos colaterales**: los atributos nunca tocan precios, Stock ni Sales.
-- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog.
+- **Dónde**: se editan solo en la página propia del Product, en su sección "In the catalog" (varieties.md), nunca en la pantalla del Catalog. La excepción es la Product description, que por ahora se guarda solo por la API.
 
 ### Catalog header and footer, por negocio
 
@@ -196,7 +196,7 @@ $500 c/u · desde 5: $400
 
 ### Marcadores de negrita
 
-- **Permitidos en todos lados**: el vendedor puede tipear `**` en el header, el footer, el Aroma y el nombre del Product. Ningún campo rechaza `*`.
+- **Permitidos en todos lados**: el vendedor puede tipear `**` en el header, el footer, el Aroma, la Product description y el nombre del Product. Ningún campo rechaza `*`.
 - **Se conservan en el texto como se tipearon**: el texto del Catalog (`catalog.text`, y lo que envía el Pinned catalog) conserva cada marcador exactamente como se tipeó. No se escapa ni se quita nada, tampoco cuando un nombre que contiene `**` queda envuelto en los `**` propios de la app.
 - **Regla de emparejamiento**: lo que sea que muestre el texto lee los marcadores `**` de izquierda a derecha y los empareja en orden.
   - El texto entre cada par va en negrita, y los marcadores de ese par se ocultan.

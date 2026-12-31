@@ -40,7 +40,8 @@ import {
 import { useBackOr } from '../../components/useBackOr'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 import { CHECKLIST_DONE } from '../../copy/inicio'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import { stepInfo } from './steps'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
@@ -222,8 +223,9 @@ test('"Done" entered with the flag has one line per step and never an amount', a
 
 test('the resume notice names the partner step in English', () => {
   const label = stepInfo('partner').shortName
-  expect(label).toEqual({ kind: 'text', text: 'partner' })
-  expect(ONBOARDING_TEXT.missing(label.kind === 'text' ? label.text : '')).toBe('Missing: partner')
+  expect(label).toEqual({ kind: 'key', key: 'onboarding:partnerLower' })
+  const name = label.kind === 'key' ? resolveKey(englishBundle(), label.key) : ''
+  expect(resolveKey(englishBundle(), 'onboarding:missing', { name })).toBe('Missing: partner')
 })
 
 test('"Skip the rest" is hidden until both required steps are done', async () => {

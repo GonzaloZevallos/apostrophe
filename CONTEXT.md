@@ -271,7 +271,7 @@ Una Stock entry que registra la diferencia entre un conteo físico y el Stock qu
 _Avoid_: correction, recount, shrinkage, write-off
 
 **Catalog attributes**:
-Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que todavía no se puede editar en ningún lado. _In the app_: In the catalog.
+Lo que un Product muestra en el Catalog: si se muestra, su emoji, su Indica share, su Aroma y su Product description. Nunca afectan los precios, el Stock ni las Sales, y se editan solo en la página propia del Product, salvo la Product description, que por ahora se guarda solo por la API (`PUT /catalog/products/{product_id}`) y que ninguna pantalla ofrece todavía. _In the app_: In the catalog.
 _Avoid_: catalog settings, metadata, tags
 
 **Indica share**:
@@ -810,9 +810,9 @@ La única foto de un Product, que se agrega, se reemplaza, se quita y se compart
 _Avoid_: image, picture, gallery, thumbnail, Business logo, Screen image
 
 **Product description**:
-Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras. Cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta; la Spanish layout no la muestra. Todavía ninguna ruta ni pantalla la acepta; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
+Texto libre y opcional de un Product, de hasta 500 caracteres y varias líneas, que es uno de sus Catalog attributes, no reemplaza al Aroma y se nombra siempre con las dos palabras; cuando hay una guardada, cierra el bloque de su Product en el Catalog, sin etiqueta, y la Spanish layout no la muestra. La guarda, la cambia y la borra `PUT /catalog/products/{product_id}` (sin el campo se conserva, `null` o en blanco se borra, y una más larga se rechaza con `catalog.description_too_long` sin guardar nada), y todavía ninguna pantalla la ofrece; la devuelven `GET /catalog` y `GET /catalog/archived`, y sale en el Business export (docs/product/product-description.md). _In the app_: todavía no tiene palabra propia.
 _Avoid_: Aroma, Note, detail, "description" a secas
 
 **Sliding row**:
-La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene y todavía ninguna pantalla la monta; su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
+La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect", y su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
 _Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable

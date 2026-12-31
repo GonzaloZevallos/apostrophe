@@ -92,11 +92,16 @@ from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
 from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSettings
 from app.product_photo.adapters.leaving import SqlProductPhotoLeaving
+from app.product_photo.adapters.photo_versions import SqlPhotoVersions
 from app.product_photo.adapters.router import router as product_photo_router
 from app.products.adapters.onboarding_facts import SqlProductFacts
 from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
-from app.products.application.ports import LatestCostedPurchase, ProductThresholds
+from app.products.application.ports import (
+    LatestCostedPurchase,
+    PhotoVersions,
+    ProductThresholds,
+)
 from app.results.adapters.router import router as results_router
 from app.sales.adapters.last_sales import SqlLastSales
 from app.sales.adapters.router import router as sales_router
@@ -402,6 +407,9 @@ def create_app(
     # A Unit change checks the Low-stock threshold through the products port too.
     product_thresholds: Callable[[Session, int], ProductThresholds] = SqlProductThresholds
     app.state.products_thresholds = product_thresholds
+    # So is the version of a Product's photo, which every Product answer carries.
+    photo_versions: Callable[[Session, int], PhotoVersions] = SqlPhotoVersions
+    app.state.products_photo_versions = photo_versions
     app.state.customers_pricing_settings = SqlPricingSettings
     app.state.owing_sales = SqlOwingSales
     # How money is shown, read through each hexagon's own `MoneyFormatReader` port (docs/adr/0055).

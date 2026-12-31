@@ -4,6 +4,7 @@
 import asyncio
 import json
 import logging
+from base64 import b64encode
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import timedelta
@@ -35,6 +36,8 @@ from app.money_format.application.apply_money_format import ApplyMoneyFormat
 from app.money_format.domain.rescale import RescaleCheckFailed
 from app.money_route import MoneyJsonRoute
 from app.pinned_catalog.adapters import upkeep_trigger
+from app.product_photo.adapters import router as photo_router
+from app.product_photo.adapters.limited_body_route import LimitedBodyRoute
 from app.products.adapters.schemas import ProductOut
 from app.settings import Settings
 from app.shared.money import MoneyNotRepresentable
@@ -54,6 +57,7 @@ from tests.conftest import (
     signed_in,
 )
 from tests.fakes.telegram import FakeTelegram
+from tests.product_photo.conftest import picture
 
 
 def boom(*args: object, **kwargs: object) -> NoReturn:
@@ -227,10 +231,13 @@ def test_one_route_under_two_prefixes_fails_while_the_map_is_built() -> None:
 
 
 def assert_functions_exist(names: frozenset[str]) -> None:
-    route = MoneyJsonRoute("/x", not_reached)
     real = {
         f"{function.__module__}.{function.__qualname__}"
-        for function in (FrontNavigation.__call__, route.get_route_handler())
+        for function in (
+            FrontNavigation.__call__,
+            MoneyJsonRoute("/x", not_reached).get_route_handler(),
+            LimitedBodyRoute("/x", not_reached).get_route_handler(),
+        )
     }
     assert names <= real, f"not a function any request passes through: {sorted(names - real)}"
 
@@ -380,6 +387,33 @@ def test_response_validation_failures_on_two_routes_give_two_places(
             "app.stock.adapters.router.list_reasons",
             "/api/withdrawal-reasons",
         ),
+    ]
+
+
+def test_a_failure_after_the_photo_save_returns_names_its_endpoint(
+    failing: TestClient, engine: Engine, records_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(photo_router, "SavedPhoto", lambda **fields: "not a saved photo")
+    created = failing.post("/api/products", json={"name": "Cafe"})
+    assert created.status_code == 201, created.text
+    image = picture("record")
+
+    assert_marked_500(
+        failing.put(
+            f"/api/products/{created.json()['id']}/photo",
+            json={
+                "photo": b64encode(image.photo).decode("ascii"),
+                "thumbnail": b64encode(image.thumbnail).decode("ascii"),
+            },
+        )
+    )
+
+    assert kinds_places_routes(records_dir) == [
+        (
+            "ResponseValidationError",
+            "app.product_photo.adapters.router.save_photo",
+            "/api/products/{product_id}/photo",
+        )
     ]
 
 

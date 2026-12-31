@@ -48,6 +48,7 @@ import {
 } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
+import { bringRowIntoView, slideAndCollect } from './helpers/slideRow.js'
 
 const TOP = 47
 const BOTTOM = 34
@@ -226,7 +227,12 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
 
     // Registrar cobro, opened from Clientes' "Cobrar a": a form screen, a modal on a computer.
     await page.goto(CUSTOMERS)
-    await page.getByRole('link', { name: 'Collect from Lucía Borde' }).first().click()
+    if (viewport.wide) await page.getByRole('link', { name: 'Collect from Lucía Borde' }).first().click()
+    else {
+      // Below 900 px "Collect" is behind the row's slide, and in landscape the row may start below the fold.
+      await bringRowIntoView(page.getByRole('link', { name: /^Lucía Borde/ }))
+      await slideAndCollect(page, 'Lucía Borde')
+    }
     await setInsets(page, true)
     if (!viewport.wide) {
       // The phone's sheet focuses its first field itself.
