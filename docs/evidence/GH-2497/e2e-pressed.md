@@ -100,6 +100,6 @@ is shortened with an ellipsis, inside the fill.
 ## The `Clientes` design comparison
 
 `scripts/design/compare.sh --only Clientes` gives the sample app 120 s, which it outlasted on this
-machine (load average about 30 to 40). The same script with a 450 s wait captured the screen. The
+machine (load average about 40). The same script with a 450 s wait captured the screen. The
 built screen at rest draws its rows with no fill and no shadow, as before; its differences from the
 prototype (language, data, no buttons on the closed row) are not from this change.
