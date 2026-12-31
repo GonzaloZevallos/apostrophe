@@ -10,6 +10,7 @@
 
 import { type ReactElement, type ReactNode, useEffect, useRef } from 'react'
 import './SlidingRow.css'
+import { FULL_SLIDE_ATTRIBUTE, isOnRow, watchFullSlide } from './slidingRowFullSlide'
 
 /** The class every action wears. */
 export const SLIDING_ROW_ACTION_CLASS = 'sliding-row__action'
@@ -17,13 +18,27 @@ export const SLIDING_ROW_ACTION_CLASS = 'sliding-row__action'
 /** The marker of a list row: this row always carries it, and a row that does not slide may too. */
 export const LIST_ROW_ATTRIBUTE = 'data-list-row'
 
-interface SlidingRowProps {
+/**
+ * `actions`: in order, the last at the right end. The caller gives each one a stable `key` and the
+ * class `SLIDING_ROW_ACTION_CLASS`: the row draws them as they are.
+ *
+ * `fullSlide`: sliding the row past 60 % of its width and letting go runs its one action and closes
+ * it. The action's element is itself the `<a>` or `<button>`. The click is synthetic, so an action
+ * that needs user activation (share, clipboard, a new window) must be proved on a real phone before
+ * it uses the option.
+ */
+type SlidingRowProps = {
   /** The row's content, which holds its own link. */
   children: ReactNode
-  /** In order, the last at the right end. The caller gives each one a stable `key` and the class
-   * `SLIDING_ROW_ACTION_CLASS`: the row draws them as they are. */
-  actions: readonly [ReactElement, ...ReactElement[]]
-}
+} & (
+  | { actions: readonly [ReactElement]; fullSlide?: boolean }
+  | { actions: readonly [ReactElement, ...ReactElement[]]; fullSlide?: false }
+)
+
+/** On the row from a full slide's run until it is touched again or an action takes focus: its
+ * marker is no snap target then (`SlidingRow.css`), so the row reaches 0 and stays. Reaching 0 does
+ * not end it: with no smooth scroll the row is there before the browser snaps the gesture. */
+const CLOSING_ATTRIBUTE = 'data-full-slide-closing'
 
 /** The one open row of the page. */
 interface HeldRow {
@@ -185,7 +200,7 @@ function release(row: Element) {
 }
 
 /** The row's own listeners, and what undoes them. */
-function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
+function watchRow(row: HTMLElement, actions: HTMLElement, withFullSlide: boolean): () => void {
   /** Set while this row is on its way back to 0, so its own scroll does not mark it open again. */
   let closing = false
 
@@ -199,6 +214,13 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
    * finger still down, and `targetTouches` misses a finger on another child of the row. */
   let fingerOnRow = false
 
+  /** The action a release may run: the one the group holds now, while the tap could run it. */
+  function availableAction() {
+    const action = actions.lastElementChild
+    return action instanceof HTMLElement && action.matches('a, button') && !isUnavailable(action, actions) ? action : null
+  }
+  const fullSlide = withFullSlide ? watchFullSlide(row, availableAction) : null
+
   /** `data-slid` takes the content's fill away (`SlidingRow.css`). It is written on the element,
    * not through React, which owns `className` and would re-render during a scroll. */
   function markSlid() {
@@ -208,16 +230,45 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
 
   function noteFingerOnRow(event: TouchEvent) {
-    fingerOnRow = [...event.touches].some((touch) => touch.target instanceof Node && row.contains(touch.target))
+    fingerOnRow = [...event.touches].some((touch) => isOnRow(row, touch))
   }
 
-  function onTouchEnd(event: TouchEvent) {
+  function onTouchStart(event: TouchEvent) {
+    noteFingerOnRow(event)
+    fullSlide?.start(event)
+  }
+
+  /** The click has a `detail` of 0, which `onClick` leaves alone, so the row is closed here. */
+  function run(action: HTMLElement) {
+    row.setAttribute(CLOSING_ATTRIBUTE, '')
+    action.click()
+    close()
+  }
+
+  function onTouchOver(event: TouchEvent) {
     noteFingerOnRow(event)
     markSlid()
   }
 
-  function onPointerDown(event: PointerEvent) {
+  function onTouchEnd(event: TouchEvent) {
+    onTouchOver(event)
+    const action = fullSlide?.end(fingerOnRow)
+    if (action) run(action)
+  }
+
+  function onTouchCancel(event: TouchEvent) {
+    onTouchOver(event)
+    fullSlide?.cancel()
+  }
+
+  /** The row is the person's again: touched, or one of its actions focused. */
+  function stopClosing() {
     closing = false
+    row.removeAttribute(CLOSING_ATTRIBUTE)
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    stopClosing()
     if (event.isPrimary && inActions(own, event.target)) {
       pressedActions = own
       syncDocumentListeners()
@@ -226,6 +277,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
 
   function onScroll() {
     markSlid()
+    fullSlide?.moved()
     if (row.scrollLeft <= 0) {
       closing = false
       if (!isHeldByFocus(own)) release(row)
@@ -238,12 +290,15 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
 
   function onFocusIn(event: FocusEvent) {
     if (returnsWithWindow(event) || pressedActions === own) return
-    closing = false
+    stopClosing()
     if (held !== own) held?.close()
     held = own
     heldByFocus = true
     syncDocumentListeners()
-    row.scrollLeft = row.scrollWidth - row.clientWidth
+    // With the option the group is as wide as the row: the open row rests at the action's width.
+    row.scrollLeft = fullSlide
+      ? (actions.lastElementChild?.getBoundingClientRect().width ?? 0)
+      : row.scrollWidth - row.clientWidth
   }
 
   function onFocusOut(event: FocusEvent) {
@@ -264,35 +319,40 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   actions.addEventListener('focusout', onFocusOut, true)
   row.addEventListener('pointerdown', onPointerDown, true)
   row.addEventListener('scroll', onScroll)
-  row.addEventListener('touchstart', noteFingerOnRow, { passive: true })
+  row.addEventListener('touchstart', onTouchStart, { passive: true })
   row.addEventListener('touchend', onTouchEnd, { passive: true })
-  row.addEventListener('touchcancel', onTouchEnd, { passive: true })
+  row.addEventListener('touchcancel', onTouchCancel, { passive: true })
   return () => {
     actions.removeEventListener('focusin', onFocusIn, true)
     actions.removeEventListener('focusout', onFocusOut, true)
     row.removeEventListener('pointerdown', onPointerDown, true)
     row.removeEventListener('scroll', onScroll)
-    row.removeEventListener('touchstart', noteFingerOnRow)
+    row.removeEventListener('touchstart', onTouchStart)
     row.removeEventListener('touchend', onTouchEnd)
-    row.removeEventListener('touchcancel', onTouchEnd)
+    row.removeEventListener('touchcancel', onTouchCancel)
+    row.removeAttribute(FULL_SLIDE_ATTRIBUTE)
+    row.removeAttribute(CLOSING_ATTRIBUTE)
     forget(own)
   }
 }
 
-export default function SlidingRow({ children, actions }: SlidingRowProps) {
+export default function SlidingRow({ children, actions, fullSlide = false }: SlidingRowProps) {
   const rowRef = useRef<HTMLDivElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!rowRef.current || !actionsRef.current) return
-    return watchRow(rowRef.current, actionsRef.current)
-  }, [])
+    return watchRow(rowRef.current, actionsRef.current, fullSlide)
+  }, [fullSlide])
 
   return (
     <div ref={rowRef} className="sliding-row" {...{ [LIST_ROW_ATTRIBUTE]: '' }}>
       <div className="sliding-row__strip" />
       <div className="sliding-row__content">{children}</div>
-      <div ref={actionsRef} className="sliding-row__actions">{actions}</div>
+      <div ref={actionsRef} className="sliding-row__actions">
+        {fullSlide && <span className="sliding-row__marker" aria-hidden="true" />}
+        {actions}
+      </div>
     </div>
   )
 }

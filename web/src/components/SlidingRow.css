@@ -156,3 +156,43 @@
 .sliding-row .sliding-row__actions > .sliding-row__action[aria-disabled='true']:focus-visible {
   outline-color: var(--acento);
 }
+
+/* The full slide (`fullSlide`). This one selector says both "option on" (the marker) and "action
+ * available". Without a match the marker is an empty span of no width that snaps nowhere, and the
+ * geometry above holds. The group takes the whole row and stops being a resting point: the marker
+ * stands in its first 80px with no net width, so an open row still rests there. */
+.sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true'])) {
+  width: 100%;
+  background-color: var(--boton);
+  scroll-snap-align: none;
+}
+
+.sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true'])) > .sliding-row__marker {
+  flex: none;
+  width: 80px;
+  margin-inline-end: -80px;
+  scroll-snap-align: end;
+}
+
+/* After a run the row has to reach 0: snapping would hold it at 80px on the way. */
+.sliding-row[data-full-slide-closing] .sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true'])) > .sliding-row__marker {
+  scroll-snap-align: none;
+}
+
+/* Short of the point the action stays at the screen's edge. */
+.sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true'])) > .sliding-row__action {
+  position: sticky;
+  left: calc(100% - 80px);
+}
+
+/* Past it, beside the content. */
+.sliding-row[data-full-slide] .sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true'])) > .sliding-row__action {
+  left: 0;
+}
+
+/* `:where` weighs nothing, so the pressed rule's `transition: none` still wins. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.sliding-row__actions:has(> .sliding-row__marker + .sliding-row__action:is(a, button):not(:disabled):not([aria-disabled='true']))) > .sliding-row__action {
+    transition: left 150ms;
+  }
+}
