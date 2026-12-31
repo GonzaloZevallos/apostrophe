@@ -184,6 +184,8 @@ test('the Catalog message fits a narrow computer pane and marks a keyboard-focus
   // The card clips what overflows it, which the pane's width cannot show: each control is whole.
   for (const control of [
     page.getByRole('radiogroup', { name: 'Catalog language' }),
+    english,
+    page.getByRole('radio', { name: 'Spanish' }),
     page.getByRole('textbox', { name: 'Header' }),
     page.getByRole('textbox', { name: 'Footer' }),
     page.getByRole('button', { name: 'Save the message' }),
