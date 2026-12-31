@@ -146,7 +146,8 @@ files that hold the checks do change, because the keyed check lives in them:
   committed baseline entry is **either still exported by a `.ts` file or mapped exactly
   once, never both and never neither**; every entry the modules hold is in the committed
   baseline. A function wrapped in `counted()` maps to a plural base with `count` among its
-  params; any other branching function is mapped by `rows`.
+  params; any other branching function is mapped by `rows` (see also the amendment of
+  2026-12-30, GH-2390).
 - **`web/scripts/i18n/codemod.ts`** (committed, on the TypeScript compiler API, no new
   dependency) rewrites `OBJ.name` into `t('<ns>:name')` and `OBJ.fn(a, b)` into
   `t('<ns>:fn', {p1: a, p2: b})` with the parameter names from `baselineKeys/<ns>.json`,
@@ -216,3 +217,19 @@ files that hold the checks do change, because the keyed check lives in them:
 - **Forced language.** Reemplaza solo a `english`. El texto en `spanish` no cambia.
 - **Dónde se aplica.** Dentro del Catalog, la Forced language se aplica solo en el adaptador de
   `CatalogLanguage`.
+
+## Enmienda (2026-12-30): el baseline prueba mudanzas parciales, filas de datos y plurales (GH-2390)
+
+- **Filas de datos.** Un item de `rows` puede ser `{data: true}`: la fila repite su argumento y
+  no tiene clave. La fila tiene un solo argumento, un texto o una lista de textos y números, y su
+  texto es ese argumento como cadena.
+- **Listas en un `fill`.** Una lista de textos y números sin ubicar cuenta como sus elementos:
+  cada uno está en un `fill`, y la palabra que los une queda en la clave.
+- **`MOVED_TO_KEYS` con puntos.** Una entrada es un export entero o una ruta (`SALES_TEXT.newSale`),
+  y mueve ese nodo y todo lo que cuelga de él, por pasos enteros. Una ruta que no nombra nada
+  detiene el recorrido.
+- **Excepción para "1 things".** Una fuente sin `counted()` también admite excepción si su
+  mapeo pasa un número como `count` a una clave plural en todas sus filas. Solo se excusan las
+  filas con count 1 que difieren.
+- **Límite.** Cuando la fila de `BASELINE_ARGS` de una fuente ya no existe, su excepción vale
+  solo si una fila con count 1 difiere, y excusa solo esas filas.
