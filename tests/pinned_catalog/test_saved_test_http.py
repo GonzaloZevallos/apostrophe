@@ -5,7 +5,7 @@ answer nor a log line carries the token, the chat or the Catalog."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import pytest
 from fastapi.testclient import TestClient
@@ -131,6 +131,20 @@ def _telegram_fails(failure: Exception) -> Arrange:
     return arrange
 
 
+def _record_sends(telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """The token and chat of every send tried, refused ones included: the shared fake
+    records only the calls that succeed."""
+    tried: list[tuple[str, str]] = []
+    send = telegram.send
+
+    def record(token: str, chat: str, plain: str, spans: Sequence[tuple[int, int]]) -> int:
+        tried.append((token, chat))
+        return send(token, chat, plain, spans)
+
+    monkeypatch.setattr(telegram, "send", record)
+    return tried
+
+
 @pytest.mark.parametrize(
     ("arrange", "code"),
     [
@@ -161,18 +175,22 @@ def test_each_refusal_answers_its_code_and_writes_and_sends_nothing(
     engine: Engine,
     telegram: FakeTelegram,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
     arrange: Arrange,
     code: str,
 ) -> None:
     _with_an_outdated_pin(client, telegram)
     arrange(client, engine, telegram)
     before = _row(engine)
+    tried = _record_sends(telegram, monkeypatch)
 
     with caplog.at_level(logging.DEBUG):
         response = client.post(URL, json={})
 
     assert response.status_code == 422, response.text
     assert response.json()["code"] == f"pinned_catalog.{code}"
+    refused_unsent = code in ("token_required", "own_chat_required", "too_long")
+    assert tried == ([] if refused_unsent else [(TOKEN, OWN_CHAT)])
     assert telegram.calls == []
     assert _row(engine) == before
     _assert_nothing_secret(response.text, caplog.text)
