@@ -1818,8 +1818,8 @@ a.ajustes-tema__opcion {
 /* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
  * carried past both sides by shadows since the row has no side padding. The transparent outline is
  * what forced colors draws; it must beat the accent ring a sliding row gives its content's
- * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row keeps its
- * own fill alone. */
+ * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row has the
+ * same shape in its own grey, and no focus fill. */
 @media (max-width: 899.98px) {
   .lista-clientes .lista-clientes__item .lista-clientes__fila:focus {
     outline: 2px solid transparent;
@@ -1832,6 +1832,13 @@ a.ajustes-tema__opcion {
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--fondo-foco),
       var(--espacio-sm) 0 0 var(--fondo-foco);
+  }
+
+  .lista-clientes__fila:active {
+    border-radius: var(--radio-campo);
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--superficie),
+      var(--espacio-sm) 0 0 var(--superficie);
   }
 }
 

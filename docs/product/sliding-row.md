@@ -180,7 +180,7 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
 5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
 6. **Sin infractores**: el Mobile check pasa con 0 entradas nuevas en las listas de infractores.
-7. **Fila presionada (parte 3 de GH-2497)**: con un toque real quieto sobre la fila de un deudor y sobre la de quien no debe nada, en claro y en oscuro, a 320, 390 y 430 px, las dos muestran el relleno gris, las esquinas redondeadas y la extensión a cada lado en 6 de 6 combinaciones, y el borde pintado toca o corta las cifras en 0, aun con la fila achicada. Lo comprueba `web/e2e/customerRowPress.spec.ts`, que termina cada toque cancelándolo, así que no abre nada. También se mira a ojo en la app en marcha.
+7. **Fila presionada (parte 3 de GH-2497)**: con un toque real quieto sobre la fila de un deudor y sobre la de quien no debe nada, en claro y en oscuro, a 320, 390 y 430 px, las dos muestran el relleno gris, las esquinas redondeadas y la extensión a cada lado en 6 de 6 combinaciones, y el borde pintado toca o corta las cifras en 0, aun con la fila achicada. Lo comprueba `web/e2e/customerRowPress.spec.ts`, que termina cada toque cancelándolo, así que no abre nada. El estado presionado lo fuerza la prueba mientras el dedo está apoyado, porque el navegador de pruebas no lo activa con un toque sostenido: comprueba los estilos de la fila presionada, no que el toque la presione. También se mira a ojo en la app en marcha.
 
 No hay medición de uso en la app.
 

@@ -96,7 +96,7 @@ Si en la pregunta de descarte se elige seguir en el formulario, todavía no hay 
 
 ## Métricas
 
-El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate. Los tests de componente no ven los rellenos: el de foco lo comprueba `web/e2e/cobroHoja.spec.ts` en el navegador, sobre una fila de deudor, y el de presionada `web/e2e/customerRowPress.spec.ts`, con un toque real; los dos se miran además a ojo en la app en marcha.
+El destino del foco se mide en los tests de pantalla de `Clientes` y en `CobroReturn.test.tsx`, que corren en el Gate. Los tests de componente no ven los rellenos: el de foco lo comprueba `web/e2e/cobroHoja.spec.ts` en el navegador, sobre una fila de deudor, y el de presionada `web/e2e/customerRowPress.spec.ts`, con un toque real y el estado presionado forzado, porque el navegador de pruebas no lo activa con un toque sostenido; los dos se miran además a ojo en la app en marcha.
 
 - **Teléfono (criterios 1 y 2)**: en los cuatro estados de la lista ("Owed to you", "All", búsqueda tipeada y lectura de deudores fallida), el foco queda en el link de la fila en 4 de 4 y en "Collect" en 0.
 - **Pagó todo y sigue en la lista (criterio 1)**: el foco queda en el link de su fila.
