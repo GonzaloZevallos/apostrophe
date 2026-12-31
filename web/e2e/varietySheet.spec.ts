@@ -186,3 +186,42 @@ test('a product created sold by "Unit" is priced in units without opening "Edit 
   await page.getByLabel(/^Minimum in u/).fill('10')
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
 })
+
+test('a refused Product description is in view between the sheet header and the pinned button', async ({ page }) => {
+  await signUp(page, 'sheet-description')
+  const records = await seedRecords(page, 'Carla Cobrar')
+  await page.goto(pathTo(VARIETY, { id: records.variety }))
+  const opener = page.getByRole('button', { name: 'Edit catalog' })
+  await expect(opener).toBeVisible()
+  // Before the form opens: a later resize could move the sheet on its own.
+  await page.setViewportSize({ width: 390, height: 480 })
+  await opener.click()
+
+  // The dialog is the sheet's scrolling body.
+  const dialog = page.getByRole('dialog', { name: 'In the catalog' })
+  const description = dialog.getByRole('textbox', { name: 'Description' })
+  await description.fill('a'.repeat(501))
+
+  const save = dialog.getByRole('button', { name: 'Save the catalog' })
+  // The pinned row holds the button; the sticky header holds "Close" in its own wrapper.
+  const actions = save.locator('..')
+  const header = dialog.getByRole('button', { name: 'Close' }).locator('../..')
+  const top = (element: Element) => element.getBoundingClientRect().top
+  const bottom = (element: Element) => element.getBoundingClientRect().bottom
+
+  await dialog.evaluate((element) => {
+    element.scrollTop = 0
+  })
+  // Without this the refusal could show up in view with nothing scrolled, and prove nothing.
+  expect(await description.evaluate(bottom)).toBeGreaterThan(await actions.evaluate(top))
+  await save.click()
+
+  const refusal = dialog.getByRole('alert')
+  await expect(refusal).toHaveText('The description is too long')
+  await expect
+    .poll(async () => (await refusal.evaluate(bottom)) - (await actions.evaluate(top)))
+    .toBeLessThanOrEqual(1)
+  await expect
+    .poll(async () => (await refusal.evaluate(top)) - (await header.evaluate(bottom)))
+    .toBeGreaterThanOrEqual(-1)
+})
