@@ -247,8 +247,14 @@ test('a newer result keeps the edge and the distance until the page settles', as
   await view.show({ ...SAVED, id: 2 })
   expect(place()).toEqual(atBottom(12))
   await settle()
-
   expect(place()).toEqual(atTop(12))
+
+  // The space at that edge changes: the distance follows only once the page is settled.
+  banner('0 100')
+  await view.show({ ...SAVED, id: 3 })
+  expect(place()).toEqual(atTop(12))
+  await settle()
+  expect(place()).toEqual(atTop(112))
 })
 
 test('a result after a spent one is placed as a first appearance', async () => {
@@ -294,8 +300,12 @@ test('room for a protected button is in the page before it moves, never shrinks 
   expect(fake.smoothMoves).toEqual([62])
   expect(room()).toBe(62)
 
+  // Back at the top with one button less, the next plan asks for no room.
   publish.remove()
-  await act(async () => FakeResizeObserver.resize(document.body))
+  await act(async () => {
+    fake.userScroll(0)
+    window.dispatchEvent(new Event('scroll'))
+  })
   await settle()
   expect(room()).toBe(62)
 
