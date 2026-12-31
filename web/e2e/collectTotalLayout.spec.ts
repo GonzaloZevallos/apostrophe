@@ -438,7 +438,7 @@ test.describe('Collect with the keyboard open', () => {
       await expectFieldsInView('with a message')
       expect(await openBox(button), 'Collect has not moved').toEqual(resting)
       await expect(message).toBeVisible()
-      await expect(place.getByRole('alert').or(place.getByRole('status'))).toHaveCount(1)
+      await expect(place.getByRole('status').or(place.getByRole('alert'))).toHaveCount(1)
 
       const field = await openBox(received)
       const shown = await openBox(message)
