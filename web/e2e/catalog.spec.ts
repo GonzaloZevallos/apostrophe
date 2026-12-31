@@ -136,6 +136,71 @@ test('a seller edits a variety, the header and footer, then copies and shares to
   expect(consoleMessages).toEqual([])
 })
 
+test('a seller chooses the Catalog language, finds it saved and switches it back', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores del Idioma ${uniqueTag()}`,
+    email: `duena-idioma-${uniqueTag()}@example.com`,
+  })
+  const option = (name: 'English' | 'Spanish') =>
+    page.getByRole('radiogroup', { name: 'Catalog language' }).getByRole('radio', { name })
+  const save = () => page.getByRole('button', { name: 'Save the message' }).click()
+
+  await page.goto(SETTINGS_CATALOG_MESSAGE)
+  await expect(option('English')).toBeChecked()
+  await option('Spanish').click()
+  await expectToast(page, 'Catalog saved', save)
+
+  await page.reload()
+  await expect(option('Spanish')).toBeChecked()
+  await option('English').click()
+  await expectToast(page, 'Catalog saved', save)
+
+  await page.reload()
+  await expect(option('English')).toBeChecked()
+
+  expect(consoleMessages).toEqual([])
+})
+
+test('the Catalog message fits a narrow computer pane and marks a keyboard-focused option', async ({
+  page,
+}) => {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Angostas ${uniqueTag()}`,
+    email: `duena-angosta-${uniqueTag()}@example.com`,
+  })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto(SETTINGS_CATALOG_MESSAGE)
+  const english = page
+    .getByRole('radiogroup', { name: 'Catalog language' })
+    .getByRole('radio', { name: 'English' })
+  await expect(english).toBeChecked()
+
+  const pane = page
+    .getByRole('main')
+    .filter({ has: page.getByRole('button', { name: 'Save the message' }) })
+  expect.soft(await pane.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+  // The card clips what overflows it, which the pane's width cannot show: each control is whole.
+  for (const control of [
+    page.getByRole('radiogroup', { name: 'Catalog language' }),
+    english,
+    page.getByRole('radio', { name: 'Spanish' }),
+    page.getByRole('textbox', { name: 'Header' }),
+    page.getByRole('textbox', { name: 'Footer' }),
+    page.getByRole('button', { name: 'Save the message' }),
+  ]) {
+    await expect.soft(control).toBeInViewport({ ratio: 0.99 })
+  }
+
+  await expect(async () => {
+    await page.keyboard.press('Tab')
+    await expect(english).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await expect(english).toHaveCSS('outline-style', 'solid')
+  await expect(english).toHaveCSS('outline-width', '2px')
+})
+
 const MESSAGE = 'How it looks in Telegram'
 const EDITED = 'Hola Ana\n**2x1** hoy'
 

@@ -33,7 +33,8 @@ el código, los docs y los tests hablen de lo mismo.
    la lectura de disponibilidad o un `nothing_qualifies` de la checklist detienen el POST.
 6. **Fuera de la checklist, un toque publica lo que tenga el Catalog**, incluida la línea vacía "Nothing to
    offer for now." cuando no hay nada. Con la checklist en pantalla, un `nothing_qualifies` detiene el toque antes del POST; si `/first-run` falla o tarda más de `FIRST_RUN_WAIT_MS`, cuenta como que algo califica y el toque publica igual.
-7. **El POST, el mapeo de sus fallas y el toast "Catalog published" viven solo en `usePublishCatalog`.**
+7. **El POST, el mapeo de sus fallas y el texto del toast "Catalog published" viven solo en
+   `usePublishCatalog`**, que devuelve el resultado; cada pantalla lo dibuja.
    `usePublishFromProducts` decide *si* llamarlo, no cómo.
 
 ## Consecuencias

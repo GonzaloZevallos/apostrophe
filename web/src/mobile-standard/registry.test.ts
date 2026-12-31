@@ -361,7 +361,12 @@ describe('same_walk_as: a row that repeats an earlier row at another width', () 
 
   test('every real row that has one is skipped and repeats a walked row', () => {
     const repeats = REGISTRY.filter((screen) => screen.sameWalkAs !== null)
-    expect(repeats.map((screen) => screen.screen)).toEqual(['BarraInferior320', 'BarraInferior375', 'BarraInferior430'])
+    expect(repeats.map((screen) => screen.screen)).toEqual([
+      'ConfiguracionMensaje320',
+      'BarraInferior320',
+      'BarraInferior375',
+      'BarraInferior430',
+    ])
     for (const screen of repeats) {
       expect(walkableScreens(REGISTRY).map((s) => s.screen), screen.screen).toContain(String(screen.sameWalkAs))
       expect(skippedScreens(REGISTRY)).toContainEqual({ screen: screen.screen, reason: skipSameWalkAs(String(screen.sameWalkAs)) })

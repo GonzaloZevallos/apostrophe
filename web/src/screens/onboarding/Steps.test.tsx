@@ -11,6 +11,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Outlet, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Catalog } from '../../api/catalog'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { testT } from '../../i18n/testing'
@@ -65,6 +66,7 @@ function answer(
 const NONE: StepState[] = ['pending', 'pending', 'pending', 'pending', 'pending', 'pending']
 const REQUIRED: StepState[] = ['done', 'done', 'pending', 'pending', 'pending', 'pending']
 const MANGO = { id: 7, name: 'Mango Bomb' }
+const STORED_CATALOG: Catalog = { text: null, header: 'H', footer: 'F', catalog_language: 'english', products: [] }
 
 type Handler = (body: unknown) => Response
 
@@ -365,12 +367,15 @@ test('"Add another product" goes back to step 1 with the progress still on steps
 })
 
 test('step 3 sends the pass done only after the save answered, and a refused save sends none and keeps what was typed', async () => {
-  const catalog = { text: null, header: 'H', footer: 'F', products: [] }
+  const catalog: Catalog = { ...STORED_CATALOG, catalog_language: 'spanish' }
+  const sent: unknown[] = []
   let refuse = true
   stubFetch(answer(REQUIRED, { stock_entries_count: 1 }), {
     'GET /catalog': () => json(catalog),
-    'PUT /catalog/header-footer': () =>
-      refuse ? json({ code: 'catalog.header_too_long' }, 422) : json({ ...catalog, header: 'H!' }),
+    'PUT /catalog/header-footer': (body) => {
+      sent.push(body)
+      return refuse ? json({ code: 'catalog.header_too_long' }, 422) : json({ ...catalog, header: 'H!' })
+    },
     'POST /onboarding-progress/passes': () =>
       json(answer(['done', 'done', 'done', 'pending', 'pending', 'pending'])),
   })
@@ -378,6 +383,8 @@ test('step 3 sends the pass done only after the save answered, and a refused sav
   renderAt(ONBOARDING_CATALOG_MESSAGE)
 
   const header = await screen.findByLabelText('Header')
+  // The step offers no Catalog language and sends none, so the stored one stays.
+  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
   await user.type(header, '!')
   expect(screen.queryByRole('button', { name: 'Leave as is' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Save the message' })).not.toBeInTheDocument()
@@ -389,6 +396,10 @@ test('step 3 sends the pass done only after the save answered, and a refused sav
   refuse = false
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('heading', { name: 'Connect your Telegram bot' })).toBeInTheDocument()
+  expect(sent).toEqual([
+    { header: 'H!', footer: 'F' },
+    { header: 'H!', footer: 'F' },
+  ])
   expect(calls.indexOf('PUT /catalog/header-footer')).toBeLessThan(
     calls.indexOf('POST /onboarding-progress/passes'),
   )
@@ -397,7 +408,7 @@ test('step 3 sends the pass done only after the save answered, and a refused sav
 test('step 3 "Leave as is" passes it done with the defaults kept, and sends no catalog write', async () => {
   const bodies: unknown[] = []
   stubFetch(answer(REQUIRED, { stock_entries_count: 1 }), {
-    'GET /catalog': () => json({ text: null, header: 'H', footer: 'F', products: [] }),
+    'GET /catalog': () => json(STORED_CATALOG),
     'POST /onboarding-progress/passes': (body) => {
       bodies.push(body)
       return json(answer(['done', 'done', 'done', 'pending', 'pending', 'pending']))
@@ -576,7 +587,7 @@ function expectNoNestedForm(): void {
 
 test('step 3 draws "Leave as is" as a form submit that is not inside another form, under the icon and text rule', async () => {
   stubFetch(answer(REQUIRED, { stock_entries_count: 1 }), {
-    'GET /catalog': () => json({ text: null, header: 'H', footer: 'F', products: [] }),
+    'GET /catalog': () => json(STORED_CATALOG),
   })
   renderAt(ONBOARDING_CATALOG_MESSAGE)
 
@@ -666,7 +677,7 @@ for (const [what, body, status, message] of [
     stubViewport('phone')
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
     stubFetch(answer(REQUIRED, { stock_entries_count: 1 }), {
-      'GET /catalog': () => json({ text: null, header: 'H', footer: 'F', products: [] }),
+      'GET /catalog': () => json(STORED_CATALOG),
       'PUT /catalog/header-footer': () => json(body, status),
     })
     renderAt(ONBOARDING_CATALOG_MESSAGE)

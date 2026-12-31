@@ -28,6 +28,7 @@ import {
   SETTINGS,
   SETTINGS_ACCOUNT,
   SETTINGS_APPEARANCE,
+  SETTINGS_CATALOG_MESSAGE,
   SETTINGS_PRICES,
   VARIETIES,
 } from '../src/routes.js'
@@ -213,6 +214,30 @@ test.describe("the search field's Clear on a phone", () => {
 
       await expect(search).toHaveValue('rosa')
       await expect(search).toBeFocused()
+      expect(messages).toEqual([])
+    })
+  }
+})
+
+test.describe('the Catalog language choice on a phone', () => {
+  test.use({ viewport: PHONE })
+
+  for (const theme of THEMES) {
+    test(`the unselected language takes a fill that differs from its track while pressed (${theme})`, async ({ page }) => {
+      const messages: string[] = []
+      watchConsole(page, messages)
+      await signUpNewBusiness(page, {
+        businessName: `Flores del Idioma ${theme} ${uniqueTag()}`,
+        email: `duena-idioma-${theme}-${uniqueTag()}@example.com`,
+      })
+      await openIn(page, SETTINGS_CATALOG_MESSAGE, theme)
+
+      const found = await whilePressed(page, page.getByRole('radio', { name: 'Spanish' }))
+      expectPressed('Spanish', found)
+      // The option paints nothing at rest, so its resting fill is the track's: a shadow alone
+      // would pass the check above and still vanish into the track.
+      expect(found.pressed.fill, 'the pressed fill differs from the track').not.toBe(found.resting.fill)
+      await expect(page.getByRole('radio', { name: 'English' })).toBeChecked()
       expect(messages).toEqual([])
     })
   }

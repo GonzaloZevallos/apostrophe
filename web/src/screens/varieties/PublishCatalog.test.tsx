@@ -211,6 +211,32 @@ describe('Publish catalog on Products', () => {
     expectNoSecrets()
   })
 
+  test('the toast leaves 3000 ms after the first success even when a second lands inside', async () => {
+    const server = startServer()
+    renderProducts()
+    await readinessSettled(server)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    tapOnce()
+    await flush()
+    expect(screen.getByText('Catalog published')).toBeTruthy()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    tapOnce()
+    await flush()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(999)
+    })
+    expect(screen.getByText('Catalog published')).toBeTruthy()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(screen.queryByText('Catalog published')).toBeNull()
+  })
+
   test('a refused Publish shows the reason as the one line', async () => {
     const server = startServer()
     server.publish = () => json(409, { code: 'pinned_catalog.bot_cannot_post' })
