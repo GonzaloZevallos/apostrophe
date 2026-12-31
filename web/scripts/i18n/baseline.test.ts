@@ -482,6 +482,54 @@ describe('exceptionProblems', () => {
     expect(problems).toHaveLength(3)
   })
 
+  describe('a source not wrapped in counted() that says "1 expenses"', () => {
+    const expenses = (n: number): string => `${n} expenses`
+    const PLAIN: Modules = { 'a.ts': { expenses, BASELINE_ARGS: { expenses: [[0], [1], [2]] } } }
+    const baseline = collectEntries(PLAIN)
+    const mapped: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:expenses': { key: 'x:expenses', params: ['count'] } } }]
+    const fixed = { x: { expenses_one: '{{count}} expense', expenses_other: '{{count}} expenses' } }
+    /** Rows 1 and 2 differ; row 0 takes the zero form and is equal. */
+    const bothDiffer = { x: { expenses_zero: '0 expenses', expenses_one: '{{count}} expense', expenses_other: '{{count}} costs' } }
+    const excuse = { source: 'a.ts:expenses', key: 'x:expenses', issue: 351, reason: 'the singular is now right' }
+    const problemsOf = (en: Record<string, unknown>, modules: Modules = PLAIN, files: MappingFile[] = mapped, committed = baseline): string[] =>
+      exceptionProblems([excuse], committed, files, modules, en)
+    const refused = (rule: string): string[] => [`entry 0 (a.ts:expenses): ${rule}`]
+
+    test('passes the number as count to a plural key, so its entry is valid', () => {
+      expect(problemsOf(fixed)).toEqual([])
+      expect([...exceptedRows([excuse], baseline, mapped, PLAIN, fixed)]).toEqual(['a.ts:expenses\u00001'])
+      expect(mappingProblems(mapped, baseline, fixed, exceptedRows([excuse], baseline, mapped, PLAIN, fixed))).toEqual([])
+    })
+
+    test.each([
+      ['whose rows are plain', PLAIN],
+      ['with no module row at all', {}],
+    ])('%s, excuses its count-1 row only: a differing count-2 row is still reported', (_what, modules: Modules) => {
+      expect(problemsOf(bothDiffer, modules)).toEqual([])
+      const excepted = exceptedRows([excuse], baseline, mapped, modules, bothDiffer)
+      expect([...excepted]).toEqual(['a.ts:expenses\u00001'])
+      expect(mappingProblems(mapped, baseline, bothDiffer, excepted)).toEqual(['a.ts:expenses row 2: renders another text in en'])
+    })
+
+    test('a stale entry, and a key without both forms', () => {
+      const same = { x: { expenses_one: '{{count}} expenses', expenses_other: '{{count}} expenses' } }
+
+      expect(problemsOf(same)).toEqual(refused('every row renders its baseline text, the entry is stale'))
+      expect(problemsOf({ x: { expenses_other: '{{count}} expense' } })).toEqual(refused('key has no _one and _other forms in en'))
+    })
+
+    test.each([
+      ['whose mapping does not pass count', ['amount'], baseline],
+      ['with no mapped row', ['count', 'name'], baseline],
+      ['with a count that is not a number', ['count'], [...baseline, { source: 'a.ts:expenses', args: ['3'], text: '3 expenses' }]],
+    ])('is refused as not counted %s', (_what, params, committed) => {
+      const files: MappingFile[] = [{ file: 'x.json', mappings: { 'a.ts:expenses': { key: 'x:expenses', params } } }]
+
+      expect(problemsOf(fixed, PLAIN, files, committed)).toEqual(refused('source is not wrapped in counted()'))
+      expect([...exceptedRows([excuse], committed, files, PLAIN, fixed)]).toEqual([])
+    })
+  })
+
   describe('with mappingProblems, each row judged by exactly one of the two', () => {
     test('the row n=2 is excepted, rows n=0 and n=1 are compared and equal', () => {
       const excepted = exceptedRows([entry], committed, files, COUNTED, plural)

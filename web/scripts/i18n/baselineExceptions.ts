@@ -5,12 +5,16 @@
  *
  * An entry is valid only when it excuses something real:
  * - it has exactly those four fields, with a `reason` and an `issue` of `EXCEPTION_ISSUES`;
- * - its `source` is a committed baseline row, mapped once, to `key`, and wrapped in `counted()`
- *   (read from `BASELINE_ARGS`, because the walker skips the exports a module moved to keys);
+ * - its `source` is a committed baseline row, mapped once, to `key`;
+ * - it is wrapped in `counted()` (read from `BASELINE_ARGS`, because the walker skips the exports
+ *   a module moved to keys), or its mapping passes a number as `count` on every row and a row
+ *   with count 1 renders differently (the sources that say "1 things");
  * - `key` has `_one` and `_other` forms in `en`;
  * - at least one row renders differently from its baseline, or the entry is stale.
  *
- * `exceptedRows` hands those rows to `mappingProblems`, so each row is judged by exactly one
+ * A `counted()` source has all its differing rows excused; any other, only those with count 1.
+ *
+ * `exceptedRows` hands the excused rows to `mappingProblems`, so each row is judged by exactly one
  * of the two validators. Messages name the entry, the rule and the source, never a text.
  */
 
@@ -32,7 +36,7 @@ interface Exception {
 
 interface Checked {
   problems: string[]
-  /** The entries with no problem, and the rows of each that render another text. */
+  /** The entries with no problem, and the rows each excuses. */
   valid: { source: string; rows: MappedRow[] }[]
 }
 
@@ -68,6 +72,21 @@ function differs(en: Bundle, row: MappedRow): boolean {
   }
 }
 
+const NOT_COUNTED = 'source is not wrapped in counted()'
+
+/** The rows an entry excuses, or the rule it breaks. `rows` are the mapped rows of its source. */
+function excusedRows(modules: Modules, en: Bundle, { source, key }: Exception, params: readonly string[], rows: readonly MappedRow[]): MappedRow[] | string {
+  const counted = isCountedSource(modules, source)
+  const countedByMapping = params.includes('count') && rows.length > 0 && rows.every((row) => typeof row.args['count'] === 'number')
+  if (!counted && !countedByMapping) return NOT_COUNTED
+  if (!hasText(en, key, 'one') || !hasText(en, key, 'other')) return 'key has no _one and _other forms in en'
+  const different = rows.filter((row) => differs(en, row))
+  if (different.length === 0) return 'every row renders its baseline text, the entry is stale'
+  if (counted) return different
+  const ones = different.filter((row) => row.args['count'] === 1)
+  return ones.length > 0 ? ones : NOT_COUNTED
+}
+
 /** The entry as an `Exception`, or the rule its shape breaks. */
 function parseEntry(item: unknown): Exception | string {
   if (!isRecord(item)) return 'is not an object'
@@ -96,6 +115,7 @@ function check(raw: unknown, committed: readonly Entry[], files: readonly Mappin
     }
     const { source, key, issue, reason } = parsed
     const own: string[] = []
+    let excused: MappedRow[] = []
     const plain = (rule: string): number => own.push(`entry ${index}: ${rule}`)
     const named = (rule: string): number => own.push(`entry ${index} (${source}): ${rule}`)
     if (reason.trim() === '') plain('reason is empty')
@@ -108,13 +128,15 @@ function check(raw: unknown, committed: readonly Entry[], files: readonly Mappin
       if (mapping === undefined) named('source is not mapped')
       else if (isRowsMapping(mapping)) named('source is mapped by rows, which takes no exception')
       else if (mapping.key !== key) named('key is not the key its mapping gives')
-      else if (!isCountedSource(modules, source)) named('source is not wrapped in counted()')
-      else if (!hasText(en, key, 'one') || !hasText(en, key, 'other')) named('key has no _one and _other forms in en')
-      else if (!rows.some((row) => row.source === source && differs(en, row))) named('every row renders its baseline text, the entry is stale')
+      else {
+        const found = excusedRows(modules, en, parsed, mapping.params ?? [], rows.filter((row) => row.source === source))
+        if (typeof found === 'string') named(found)
+        else excused = found
+      }
     }
     if (first === undefined) seen.set(source, index)
     problems.push(...own)
-    if (own.length === 0) valid.push({ source, rows: rows.filter((row) => row.source === source && differs(en, row)) })
+    if (own.length === 0) valid.push({ source, rows: excused })
   })
   return { problems: problems.sort(), valid }
 }
@@ -125,7 +147,8 @@ export function exceptionProblems(raw: unknown, committed: readonly Entry[], fil
 }
 
 /** The identities `<source>\u0000<row index>` of the rows a valid entry excuses: those that
- * render another text in `en`. An invalid entry excuses nothing. */
+ * render another text in `en`, only the count-1 ones when the source is not `counted()`. An
+ * invalid entry excuses nothing. */
 export function exceptedRows(raw: unknown, committed: readonly Entry[], files: readonly MappingFile[], modules: Modules, en: Bundle): ReadonlySet<string> {
   const excepted = new Set<string>()
   for (const { source, rows } of check(raw, committed, files, modules, en).valid) {
