@@ -1235,10 +1235,10 @@ describe('In the catalog: the form', () => {
   })
 
   /** The server as the form sees it: the catalog read answers what the last PUT stored, blank as none. */
-  function storing(initial: string | null): Answers & { sent: () => unknown[] } {
+  function storing(initial: string | null): { answers: Answers; sent: string[] } {
     let stored = initial
-    const sent: unknown[] = []
-    return {
+    const sent: string[] = []
+    const answers: Answers = {
       'GET /catalog': () => json(200, catalogWith(stored)),
       'PUT /catalog/products/1': () => {
         const body = lastBody() as { description: string }
@@ -1246,8 +1246,8 @@ describe('In the catalog: the form', () => {
         stored = body.description.trim() === '' ? null : body.description
         return json(200, catalogWith(stored))
       },
-      sent: () => sent,
-    } as Answers & { sent: () => unknown[] }
+    }
+    return { answers, sent }
   }
 
   function lastBody(): unknown {
@@ -1303,7 +1303,7 @@ describe('In the catalog: the form', () => {
 
   test('a written description is shown on the page with its line breaks, and emptying it removes the row', async () => {
     const user = userEvent.setup()
-    renderPage(VARIETY_ONE, storing(null))
+    renderPage(VARIETY_ONE, storing(null).answers)
     await openForm(user)
     expect(descriptionBox()).toHaveValue('')
     await user.type(descriptionBox(), 'Línea uno{Enter}Línea dos')
@@ -1325,26 +1325,26 @@ describe('In the catalog: the form', () => {
   ])('the description is sent exactly as the box holds it: %s', async (_name, text) => {
     const user = userEvent.setup()
     const server = storing(null)
-    renderPage(VARIETY_ONE, server)
+    renderPage(VARIETY_ONE, server.answers)
     await openForm(user)
     await user.click(descriptionBox())
     await user.paste(text)
     await save(user)
 
     await screen.findByText('Catalog saved')
-    expect(server.sent()).toEqual([text])
+    expect(server.sent).toEqual([text])
   })
 
   test('changing only another attribute sends the saved description back unchanged', async () => {
     const user = userEvent.setup()
     const server = storing(`  ${SAVED_DESCRIPTION}  `)
-    renderPage(VARIETY_ONE, server)
+    renderPage(VARIETY_ONE, server.answers)
     await openForm(user)
     await user.type(screen.getByLabelText('Aroma/flavor'), '!')
     await save(user)
 
     await screen.findByText('Catalog saved')
-    expect(server.sent()).toEqual([`  ${SAVED_DESCRIPTION}  `])
+    expect(server.sent).toEqual([`  ${SAVED_DESCRIPTION}  `])
   })
 
   test('an unsaved description is asked about before closing', async () => {
