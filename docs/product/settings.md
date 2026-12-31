@@ -266,6 +266,14 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Cada fila y cada atajo es un `InAppLink` a la dirección de su fila, con el estado `{enteredFrom: 'settings'}`.
 - Cada fila y cada atajo mide al menos 44 px y tiene un estado `:active`.
 
+### La tarjeta de un grupo en una computadora angosta (GH-2318, parte 1)
+
+En la computadora (900 px o más), la pantalla de cada grupo va en una tarjeta al lado de la lista de Settings:
+
+- La tarjeta mide 480 px de ancho, bordes incluidos, o lo que entre si el lugar es menor. Siempre conserva un espacio `--espacio-sm` a cada lado, así que a 1024 px no se corta ni toca la lista ni el borde de la ventana. Vale para todos los grupos.
+- Withdrawal reasons, entre 900 y 1079,98 px, usa un relleno lateral menor (`--espacio-lg`) en su encabezado y su contenido, para que las cuatro acciones de un motivo queden en una sola línea.
+- En el celular nada de esto cambia.
+
 ### Grupo Catalog message: Catalog language (GH-2318, parte 1)
 
 El grupo Catalog message (`CatalogMessageGroup.tsx`, que dibuja `CatalogMessageForm.tsx`) edita el **Catalog header and footer** y, arriba de los dos campos, el **Catalog language**: el idioma en que la app escribe el Catalog para los Customers. Qué texto da cada valor y qué pasa con el Pinned catalog se define en [Catalog language](catalog-language.md).
@@ -278,6 +286,7 @@ El grupo Catalog message (`CatalogMessageGroup.tsx`, que dibuja `CatalogMessageF
 - **Solo lo que escribe la app.** El header, el footer, los nombres de los Products y todo lo que tipeó quien vende quedan como están. La elección no cambia el idioma de la app, y el español no aparece en la elección de idioma de la app.
 - **En el Onboarding.** El paso del Catalog usa el mismo formulario, pero no muestra la elección ni manda el idioma, así que el guardado se conserva.
 - Las dos opciones son un **Fixed set** propio (`CATALOG_LANGUAGES`), separado de `LANGUAGES`. Cada una mide al menos `--alto-tocable` de alto, y el control y su estado presionado se distinguen del fondo en claro y en oscuro.
+- **Foco.** En esta pantalla de Settings, la opción, el campo o el botón que tiene el foco muestra una línea de 2 px en `--acento`, dibujada por la app y no por el navegador; en los botones con fondo va separada 2 px. El paso del Onboarding no cambia.
 
 ![Settings → Catalog message en el celular](../assets/screens/ConfiguracionMensaje.webp)
 
@@ -405,3 +414,5 @@ La elección del Catalog language en Catalog message no tiene dibujo propio: el 
 - Cambios solo de idioma que se pierden al salir sin preguntar, o después de un guardado rechazado o sin conexión: 0, según `CatalogMessageGroup.test.tsx` (GH-2318, parte 1).
 - Guardados del paso del Catalog del Onboarding que mandan `catalog_language`: 0, según `Steps.test.tsx` (GH-2318, parte 1).
 - Opción de Catalog language presionada con el mismo fondo que su control, en el celular, en claro y en oscuro: 0, según `pressed.spec.ts` (GH-2318, parte 1).
+- Controles de Catalog message cortados a 1024 px de ancho: 0, y la opción con foco de teclado con una línea de 2 px, según `catalog.spec.ts` (GH-2318, parte 1).
+- Motivos de Withdrawal reasons con sus cuatro acciones en más de una línea a 1024 px: 0, según `withdrawalReasons.spec.ts` (GH-2318, parte 1).
