@@ -2,8 +2,8 @@
  * Step 2, "Cargá lo que tenés hoy": the owner's stock form, locked to the variety the API
  * names as `stock_target` and to the origin Stock inicial, dated today. With no cost the lot
  * costs $0, and the form says so next to the cost field. Once saved (or when the step is already done and no variety
- * is waiting for stock) the step offers "Continue" (which sends `advance`) and "Agregar otra
- * variedad" (back to step 1); the progress stays on steps 1 and 2 while varieties are added.
+ * is waiting for stock) the step offers "Continue" (which sends `advance`) and "Add another
+ * product" (back to step 1); the progress stays on steps 1 and 2 while varieties are added.
  */
 
 import { useState } from 'react'
