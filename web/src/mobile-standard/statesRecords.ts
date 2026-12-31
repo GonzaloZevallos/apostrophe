@@ -34,10 +34,9 @@ import {
   WITHDRAWAL_EDIT,
   WITHDRAWAL_NEW,
 } from '../routes.ts'
-import { AUTH_TEXT } from '../copy/auth.ts'
 import { DETECTED_COUNTRY_BUTTON } from './countryField.ts'
 import { REFUSAL_KEY } from '../i18n/refusalTable.ts'
-import { common, emptyState, expenses, products, refusal, settings } from './copy.ts'
+import { auth, common, emptyState, expenses, products, refusal, settings } from './copy.ts'
 import { CATALOG_TEXT } from '../copy/catalog.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
@@ -1112,7 +1111,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     screen: 'ConfiguracionContrasena',
     route: SETTINGS_ACCOUNT,
     steps: [{ click: common('common:changePassword') }],
-    visible: AUTH_TEXT.currentPassword,
+    visible: auth('auth:currentPassword'),
   },
   {
     screen: 'ConfiguracionCuentaCerrarSesionError',
