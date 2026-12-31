@@ -117,7 +117,8 @@ async function slidRowShowsNoFill(page: Page, theme: (typeof THEMES)[number], wi
   const owing = page.getByRole('region', { name: 'Owed to you' })
   const link = owing.getByRole('link', { name: new RegExp(`^${DEBTOR}`) })
   const collect = owing.getByRole('link', { name: `Collect from ${DEBTOR}` })
-  const row = page.locator('[data-list-row]', { has: collect })
+  // `has` is read inside the row, so its locator cannot start at the region.
+  const row = page.locator('[data-list-row]', { has: page.getByRole('link', { name: `Collect from ${DEBTOR}`, exact: true }) })
   await expect(link).toBeVisible()
 
   const rest = await lookOf(link)

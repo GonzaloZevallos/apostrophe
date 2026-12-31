@@ -207,12 +207,12 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
     if (slid !== marked) row.toggleAttribute('data-slid', slid)
   }
 
-  function countFingers(event: TouchEvent) {
+  function noteFingerOnRow(event: TouchEvent) {
     fingerOnRow = [...event.touches].some((touch) => touch.target instanceof Node && row.contains(touch.target))
   }
 
   function onTouchEnd(event: TouchEvent) {
-    countFingers(event)
+    noteFingerOnRow(event)
     markSlid()
   }
 
@@ -264,7 +264,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   actions.addEventListener('focusout', onFocusOut, true)
   row.addEventListener('pointerdown', onPointerDown, true)
   row.addEventListener('scroll', onScroll)
-  row.addEventListener('touchstart', countFingers, { passive: true })
+  row.addEventListener('touchstart', noteFingerOnRow, { passive: true })
   row.addEventListener('touchend', onTouchEnd, { passive: true })
   row.addEventListener('touchcancel', onTouchEnd, { passive: true })
   return () => {
@@ -272,7 +272,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
     actions.removeEventListener('focusout', onFocusOut, true)
     row.removeEventListener('pointerdown', onPointerDown, true)
     row.removeEventListener('scroll', onScroll)
-    row.removeEventListener('touchstart', countFingers)
+    row.removeEventListener('touchstart', noteFingerOnRow)
     row.removeEventListener('touchend', onTouchEnd)
     row.removeEventListener('touchcancel', onTouchEnd)
     forget(own)

@@ -68,13 +68,22 @@ async function withTouch(page: Page, gesture: (client: CDPSession) => Promise<vo
   }
 }
 
-async function swipe(client: CDPSession, from: Point, to: Point): Promise<void> {
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+/** Moves the finger that is down from `from` to the abscissa `toX`, in steps. */
+async function moveTouch(client: CDPSession, from: Point, toX: number): Promise<void> {
   for (let step = 1; step <= SWIPE_STEPS; step += 1) {
-    const x = from.x + ((to.x - from.x) * step) / SWIPE_STEPS
+    const x = from.x + ((toX - from.x) * step) / SWIPE_STEPS
     await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from.y }] })
   }
+}
+
+async function swipe(client: CDPSession, from: Point, to: Point): Promise<void> {
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+  await moveTouch(client, from, to.x)
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+async function expectFingerOnRow(row: Locator, point: Point, what: string): Promise<void> {
+  expect(await row.evaluate((element, at) => element.contains(document.elementFromPoint(at.x, at.y)), point), what).toBe(true)
 }
 
 function collectLink(page: Page, name: string): Locator {
@@ -97,10 +106,7 @@ async function swipeOpen(page: Page, client: CDPSession, name: string): Promise<
   const y = box.y + box.height / 2
   const from = { x: box.x + box.width - BACK_STRIP_PX, y }
   const to = { x: box.x + BACK_STRIP_PX + 16, y }
-  expect(
-    await row.evaluate((element, point) => element.contains(document.elementFromPoint(point.x, point.y)), from),
-    `a finger at the swipe's start lands on ${name}'s row`,
-  ).toBe(true)
+  await expectFingerOnRow(row, from, `a finger at the swipe's start lands on ${name}'s row`)
   expect(await row.evaluate((element) => element.scrollLeft), `${name}'s row is closed`).toBe(0)
   expect((await settledBox(collect)).x, `nothing of ${name}'s "Collect" shows`).toBeGreaterThanOrEqual(screen.width - 0.5)
 
@@ -179,12 +185,11 @@ export async function holdRowTouch(page: Page, row: Locator, gesture: (finger: H
     /** How far the finger is from `from`, or `null` while it is up. */
     let held: number | null = null
     const slideTo = async (distance: number): Promise<void> => {
-      if (held === null) await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-      const start = held ?? 0
-      for (let step = 1; step <= SWIPE_STEPS; step += 1) {
-        const x = from.x - (start + ((distance - start) * step) / SWIPE_STEPS)
-        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from.y }] })
+      if (held === null) {
+        await expectFingerOnRow(row, from, 'the held finger lands on the row')
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
       }
+      await moveTouch(client, { x: from.x - (held ?? 0), y: from.y }, from.x - distance)
       held = distance
     }
     const lift = async (): Promise<void> => {
