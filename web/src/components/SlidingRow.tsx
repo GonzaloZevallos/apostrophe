@@ -195,6 +195,26 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
     row.scrollLeft = 0
   }
   const own: HeldRow = { row, actions, close }
+  /** Kept from the touch events: the browser sends `pointercancel` when it takes the pan, with the
+   * finger still down, and `targetTouches` misses a finger on another child of the row. */
+  let fingerOnRow = false
+
+  /** `data-slid` takes the content's fill away (`SlidingRow.css`). It is written on the element,
+   * not through React, which owns `className` and would re-render during a scroll. */
+  function markSlid() {
+    const marked = row.hasAttribute('data-slid')
+    const slid = row.scrollLeft !== 0 || (marked && fingerOnRow)
+    if (slid !== marked) row.toggleAttribute('data-slid', slid)
+  }
+
+  function countFingers(event: TouchEvent) {
+    fingerOnRow = [...event.touches].some((touch) => touch.target instanceof Node && row.contains(touch.target))
+  }
+
+  function onTouchEnd(event: TouchEvent) {
+    countFingers(event)
+    markSlid()
+  }
 
   function onPointerDown(event: PointerEvent) {
     closing = false
@@ -205,6 +225,7 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   }
 
   function onScroll() {
+    markSlid()
     if (row.scrollLeft <= 0) {
       closing = false
       if (!isHeldByFocus(own)) release(row)
@@ -243,11 +264,17 @@ function watchRow(row: HTMLElement, actions: HTMLElement): () => void {
   actions.addEventListener('focusout', onFocusOut, true)
   row.addEventListener('pointerdown', onPointerDown, true)
   row.addEventListener('scroll', onScroll)
+  row.addEventListener('touchstart', countFingers, { passive: true })
+  row.addEventListener('touchend', onTouchEnd, { passive: true })
+  row.addEventListener('touchcancel', onTouchEnd, { passive: true })
   return () => {
     actions.removeEventListener('focusin', onFocusIn, true)
     actions.removeEventListener('focusout', onFocusOut, true)
     row.removeEventListener('pointerdown', onPointerDown, true)
     row.removeEventListener('scroll', onScroll)
+    row.removeEventListener('touchstart', countFingers)
+    row.removeEventListener('touchend', onTouchEnd)
+    row.removeEventListener('touchcancel', onTouchEnd)
     forget(own)
   }
 }
