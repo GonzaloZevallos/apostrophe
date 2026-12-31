@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { STATES } from './allStates.ts'
 import { MissingKeyError } from '../i18n/resolve.ts'
 import { GONE_NOTICE } from '../api/refusals.ts'
-import { HOME, SALE } from '../routes.ts'
+import { HOME, pathTo, SALE, VARIETY } from '../routes.ts'
 import { STATE_NAMES, WALKABLE } from './registry.ts'
 import { common, emptyState, expenses, products, refusal } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
@@ -11,7 +11,7 @@ import { offendersAsProblems, stateNameProblems, type WalkState } from './states
 import { isConvertedRow } from '../i18n/step.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
+import { ANCIENT_VARIETY, checklistOf, DESCRIBED_CATALOG, LONG_DESCRIPTION, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
 import {
   DETAIL_PAID_METHOD,
   DETAIL_PAID_NO_METHOD,
@@ -24,6 +24,7 @@ import {
   TWELVE_PRODUCTS,
   UNKNOWN_PAYMENT_SALES,
 } from './statesSales.ts'
+import type { Catalog } from '../api/catalog.ts'
 import type { Sale, SaleDetail } from '../api/sales.ts'
 import type { Variety } from '../screens/Variedades.tsx'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
@@ -112,6 +113,30 @@ describe('the walked states and their names', () => {
   })
 })
 
+describe('the Product page state with a long description', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'product/description-long')
+  const [stub] = state?.reads ?? []
+
+  it('stubs 500 characters with line breaks and a long link without spaces', () => {
+    expect([...LONG_DESCRIPTION]).toHaveLength(500)
+    expect(LONG_DESCRIPTION).toContain('\n\n')
+    expect(LONG_DESCRIPTION).toMatch(/https:\/\/\S{200,}/)
+    // Ends in letters alone, with no hyphen or slash to break at: only overflow-wrap keeps it inside the page.
+    expect(LONG_DESCRIPTION).toMatch(/[a-z]{200,}$/)
+  })
+
+  it('answers GET /catalog alone, with the Product its route opens, and waits for the whole text', () => {
+    expect(stub?.body).toBe(DESCRIBED_CATALOG)
+    const catalog: Catalog = DESCRIBED_CATALOG
+    expect(catalog.products.map((product) => [pathTo(VARIETY, { id: product.product_id }), product.description])).toEqual([
+      [state?.route, LONG_DESCRIPTION],
+    ])
+    expect(stub?.path.test('/catalog')).toBe(true)
+    expect(stub?.path.test('/catalog/archived')).toBe(false)
+    expect(state?.visible).toBe(LONG_DESCRIPTION.replace(/\s+/g, ' '))
+  })
+})
+
 describe('a state that lists its offenders as a registry row', () => {
   const rows = WALKABLE.map((row) => row.screen)
 
@@ -119,7 +144,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos, the failed Sign out, as ConfiguracionCuenta, and the edited Catalog message, as Catalogo', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the Withdrawal detail states that end on the detail itself, as RetiroDetalle, the mixed-Unit Analysis state, as Analisis, the mixed-Unit Home Week and Month states, as InicioHoy, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos, the failed Sign out, as ConfiguracionCuenta, the Product page with a long description, as VariedadDetalle, and the edited Catalog message, as Catalogo', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -152,6 +177,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['products/search-no-match', 'Productos'],
       ['products/stock-search-filled', 'Productos'],
       ['products/stock-search-no-match', 'Productos'],
+      ['product/description-long', 'VariedadDetalle'],
       ['CatalogoEditado', 'Catalogo'],
       ['ConfiguracionCuentaCerrarSesionError', 'ConfiguracionCuenta'],
       ['ClientesSinCifras', 'Clientes'],
@@ -574,9 +600,19 @@ describe('the walked state of the Stock entry quantity refusal', () => {
 
   it('stubs the Product with its Unit written out, and leaves the field with a figure gram refuses', () => {
     expect(state?.reads?.find((stub) => stub.path.test('/api/products'))?.body).toEqual([
-      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' },
+      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram', photo_version: null },
     ])
     expect(state?.steps).toContainEqual({ fill: { label: 'Quantity of Plantín in grams', value: '1,234' } })
     expect(state?.steps.at(-1)).toEqual({ click: common('common:note') })
+  })
+})
+
+describe('the walked state of the Withdrawal line quantity refusal', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'withdrawal/line-quantity-refused')
+
+  it('stubs the Product with its Unit and no photo written out', () => {
+    expect(state?.reads?.find((stub) => stub.path.test('/api/products'))?.body).toEqual([
+      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit', photo_version: null },
+    ])
   })
 })

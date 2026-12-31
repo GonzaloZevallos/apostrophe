@@ -389,6 +389,7 @@ test.describe('Record payment on a phone over a long breakdown', () => {
     await page.getByLabel('Amount', { exact: true }).fill('13000')
     await choosePaymentMethod(page, 'Cash')
     const save = page.getByRole('button', { name: 'Save' })
+    await settleFocusScroll(page)
     await save.scrollIntoViewIfNeeded()
     await expect(save).toBeInViewport()
     await save.click()
@@ -405,3 +406,4 @@ import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { rowProblems, savedPaymentRow } from './helpers/accountRow.js'
 import type { Locator } from '@playwright/test'
 import { contrastRatio, parseColour } from '../src/test/contrast.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'

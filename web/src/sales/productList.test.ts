@@ -10,6 +10,7 @@ const product = (id: number, priced = true): Variety => ({
   current_price: priced
     ? { id, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
     : null,
+  photo_version: null,
 })
 
 describe('mostSoldRows', () => {

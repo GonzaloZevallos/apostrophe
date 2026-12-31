@@ -37,7 +37,13 @@ from app.pinned_catalog.adapters.token_cipher import TokenCipher
 from app.pinned_catalog.application.channel_telegram import ChannelTelegram
 from app.pinned_catalog.application.own_chat_lookup import look_up_own_chat
 from app.pinned_catalog.application.ports import PrivateChats, TelegramApi
-from app.pinned_catalog.application.push import BusinessLocks, push, status_of, test_send
+from app.pinned_catalog.application.push import (
+    BusinessLocks,
+    push,
+    send_saved_test,
+    status_of,
+    test_send,
+)
 from app.pinned_catalog.domain.errors import (
     BotCannotPost,
     NoMessages,
@@ -223,6 +229,18 @@ def post_pinned_catalog_test(
         snap_after = snapshots.snapshot(business_id, today)
         status = status_of(result.settings, snap_after.pin)
         return PinnedCatalogTestOut.of_result(result, status)
+
+
+@router.post("/test/saved", status_code=204)
+def post_pinned_catalog_test_saved(
+    business_id: CurrentBusinessId,
+    telegram: TelegramApiDep,
+    snapshots: SnapshotsDep,
+    locks: LocksDep,
+    today: TodayDep,
+) -> None:
+    with as_http:
+        send_saved_test(telegram, snapshots, locks, business_id, today)
 
 
 @router.post("/publish")

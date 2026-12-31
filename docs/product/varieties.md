@@ -476,11 +476,12 @@ La parte 1 de GH-846 agrega el modelo puro de una fila de la vista Catalog del c
       - con la Unit del Product entre las siete y un mínimo legible, "From {cantidad} · {Bulk price}" (p. ej. "From 1,5 kg · $ 12.000"); la cifra se escribe como las cifras de stock de la página ("1.250 g", con punto de miles) y la abreviatura es la del Catalog; una fila en `gram` se lee como antes ("From 1.250 g · $ X"), salvo el espacio no separable (U+00A0) antes de "g";
       - con la Unit desconocida, o con un mínimo que no se puede leer, "Bulk price: $X": nunca muestra el mínimo ni "g" (decisión de diseño B del dueño en GH-1582);
       - la Unit es la del Product (`variety.unit` de `GET /api/products/{id}`), en la página activa, en la archivada y en el historial completo de precios, que nunca lee Stock; nada supone `gram`;
-  - **In the catalog**: los Catalog attributes del Product, de solo lectura (mostrado u oculto, emoji, % indica, aroma/sabor), con un link "Edit", y nada más (sin "See all"). Es el único lugar donde se editan (`catalog.md`):
+  - **In the catalog**: los Catalog attributes del Product, de solo lectura (mostrado u oculto, emoji, % indica, aroma/sabor y, solo cuando hay una guardada, la Product description), con un link "Edit", y nada más (sin "See all"). Es el único lugar donde se editan (`catalog.md`):
     - "Edit" abre un solo formulario con "Show in the catalog", Emoji, % indica y Aroma/flavor, que termina en "Save the catalog";
     - cada rechazo (por ejemplo un Aroma de más de 200 caracteres) se muestra bajo su propio campo y conserva todo lo tipeado;
     - salir con algo tipeado y sin guardar pregunta antes de descartar;
     - un guardado muestra el toast "Catalog saved";
+    - la **Product description** es la última fila, con la etiqueta "Description" arriba del texto y a todo el ancho de la sección: el texto entero tal como está guardado, con sus saltos de línea, sin "see more", con los links y los `**` como texto plano. Sin una guardada no hay fila, etiqueta ni "—". Se muestra también en un Product oculto, agotado o sin precio, y todavía no se puede cargar ni editar (`product-description.md`);
   - **Stock and entries**: los últimos 3 movimientos del Product (sus Stock entries y los
     Stock withdrawals que lo tocan, primero la fecha más nueva, después lo registrado más recientemente) y
     "See all", que abre `/varieties/{low}/entries`: la misma lista que "All
@@ -544,8 +545,8 @@ La parte 1 de GH-846 agrega el modelo puro de una fila de la vista Catalog del c
     - **Today's prices** (GH-991): la misma tarjeta que en la página activa, con las mismas reglas: el Current price de hoy si lo tiene, y "No price for today." solo cuando de verdad no tiene ninguno;
     - **Prices**: las últimas 3 Price entries, con "See all", siguiendo la misma regla de
       interruptores que la sección Prices activa (sin VIP price mientras Customer types está desactivado o sin VIP type) y la misma línea de Bulk en la Unit del Product (parte 2 de GH-1582);
-    - **In the catalog**: los cuatro atributos guardados (mostrado u oculto en palabras, emoji,
-      % indica, aroma/sabor), dejando afuera un atributo que nunca se fijó; sin "Edit" y sin nota
+    - **In the catalog**: los atributos guardados (mostrado u oculto en palabras, emoji,
+      % indica, aroma/sabor y, última, la Product description, con las mismas reglas que en la página activa), dejando afuera un atributo que nunca se fijó; sin "Edit" y sin nota
       sobre el Catalog público;
     - **Stock and entries**: los últimos 3 movimientos, con "See all", con las mismas reglas de Unit y de signo que la página activa;
     - **Low stock warning**: solo la configuración guardada, "Warn me below N g" o "Warning

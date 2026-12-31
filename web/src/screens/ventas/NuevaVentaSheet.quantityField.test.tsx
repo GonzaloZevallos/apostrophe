@@ -29,6 +29,7 @@ const product = (id: number, name: string, unit: Unit, priced = true): Variety =
   archived: false,
   unit,
   current_price: priced ? PRICE : null,
+  photo_version: null,
 })
 const LONG_NAME = 'Rosa trepadora de flor grande color salmón con perfume intenso'
 const PRODUCTS = [product(1, 'Rosa', 'unit'), product(2, 'Árbol', 'unit'), product(3, 'Harina', 'kilogram')]

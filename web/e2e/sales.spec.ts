@@ -87,6 +87,7 @@ import {
   setNote,
   setShipping,
 } from './helpers/sale.js'
+import { settleFocusScroll } from './helpers/focusScroll.js'
 import { whilePressed } from './helpers/pressed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { NBSP } from './helpers/text.js'
@@ -458,6 +459,8 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   await tapAt('.opcion-interruptor__texto', 2)
   await expect(regalo).not.toBeChecked()
 
+  // A press scrolls and then holds the pointer where the switch was, so a field's owed scroll goes first.
+  await settleFocusScroll(page)
   const enabled = await whilePressed(page, '.opcion-interruptor')
   expect(enabled.resting.transform).toBe('none')
   expect(enabled.pressed.transform, 'the switch is not scaled while pressed').toBe('none')
@@ -470,6 +473,7 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   // A special price makes the gift inert: pressing it shows nothing and changes nothing.
   await lineDetailSheet(page).getByLabel('Special price', { exact: true }).fill('500')
   await expect(regalo).toBeDisabled()
+  await settleFocusScroll(page)
   const inactive = await whilePressed(page, '.opcion-interruptor')
   expect(inactive.pressed.transform).toBe('none')
   expect(inactive.pressed.fill, 'a disabled switch keeps its fill').toBe(inactive.resting.fill)
