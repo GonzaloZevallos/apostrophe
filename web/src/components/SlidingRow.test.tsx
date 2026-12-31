@@ -1434,7 +1434,7 @@ test.each([
 })
 
 const ROW_WIDTH = 390
-/** 60 % and 55 % of the row, and a position short of both. */
+/** A position past both points of the row: 60 % (234) and 55 % (214.5). */
 const PAST = 260
 
 /** A row with the option, laid out as `ROW_WIDTH` wide, and its one action. */
@@ -1702,6 +1702,11 @@ test('the element under the finger removed mid-touch: that release is lost, and 
   slide(view.row, PAST)
   lost.remove()
   fireEvent.touchEnd(lost, fingers())
+  expect(view.run).not.toHaveBeenCalled()
+
+  // The next touch is a new one: it does not inherit what the lost one had slid.
+  touchStart(view.link)
+  touchEnd(view.link)
   expect(view.run).not.toHaveBeenCalled()
 
   slide(view.row, 0)
