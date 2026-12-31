@@ -1,7 +1,7 @@
 /**
  * The Onboarding words that are not locale keys yet, and the limits of the area's copy. The step
- * frame and the step table read `locales/en/onboarding.json`; `ONBOARDING_TEXT.back` and
- * `DISCARD_DETAIL` stay exported while New sale and Products read them.
+ * frame, the step table and the closing screen read `locales/en/onboarding.json`;
+ * `ONBOARDING_TEXT.back` and `DISCARD_DETAIL` stay exported while New sale and Products read them.
  */
 
 import { baselineArgs } from './baselineArgs.ts'
