@@ -2,9 +2,11 @@
 
 - Cuando voy bajando por una lista en el celular y una fila necesita que haga algo, quiero deslizarla hacia la izquierda y encontrar ahí sus acciones, como ya hago en WhatsApp o Telegram, para resolverlo en el momento mientras las demás filas siguen siendo fáciles de leer.
 - Cuando deslizo una fila en el celular para hacer algo con ella, quiero que cada acción se destaque con su ícono y su palabra completa, para tocar la correcta sin adivinar.
+- Cuando deslizo una fila en el celular, quiero seguir leyendo sus datos sobre el fondo de la página, sin un bloque de color encima ni un hueco antes de la acción, para saber sobre quién estoy por actuar.
 - Cuando dejé una fila abierta en el celular y sigo con otra cosa (toco otra fila, muevo la lista o cambio de idea), quiero que la fila abierta se cierre sin que ese toque abra ni dispare nada en una fila, para seguir recorriendo la lista sin terminar en una pantalla que no pedí.
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 - Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
+- Cuando recorro Customers en el celular y presiono una fila, quiero que se vea un relleno suave y redondeado alrededor de toda la fila, con aire alrededor de las cifras, para saber sobre qué Customer tengo el dedo y seguir leyendo lo que debe. (Parte 3 de GH-2497. Afina el job de saber quién debe y cuánto; no es un trabajo nuevo.)
 
 # Sliding row
 
@@ -42,6 +44,19 @@ Costos aceptados:
 
 Home no cambia: su bloque "Owed to you" conserva "Collect" a la vista.
 
+#### La fila presionada (parte 3 de GH-2497)
+
+Vale para toda fila de la lista de Customers en el celular, se deslice (la de un deudor) o no, cuando está cerrada y el dedo la presiona sin moverla.
+
+- Muestra el relleno gris de siempre para lo presionado (`--superficie`) y se achica apenas, como antes.
+- El relleno tiene la misma forma que el de la fila con foco: esquinas redondeadas (`--radio-campo`) y `--espacio-sm` (8 px) más allá de cada lado de la fila, medidos antes de que se achique.
+- Aun achicada, el borde pintado queda separado de las cifras y de lo demás que la fila muestre en sus bordes: nunca lo toca ni lo corta.
+- Una fila presionada que además tiene el foco muestra solo el relleno de presionada.
+- La forma no cambia el tamaño de la fila ni agranda el ancho que se puede deslizar.
+- La fila cerrada en reposo, la fila cerrada con foco, el relleno del avatar en reposo, los contornos y todo lo que se ve desde 900 px se ven como antes.
+
+La forma se define en `web/src/styles/app.css`, no en la pieza; el gris y el achique salen del bloque compartido de lo presionado. Su especificidad es de (0,4,0) como máximo, para que la regla de la pieza se la quite a una fila en movimiento. Qué pasa con el relleno una vez que la fila se mueve lo dice "El aspecto del contenido mientras la fila se mueve", abajo.
+
 ## La pieza
 
 Vive en `web/src/components/SlidingRow.tsx`, con su geometría y su aspecto en `web/src/components/SlidingRow.css`.
@@ -68,6 +83,19 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 - Una franja transparente en el borde izquierdo, del ancho del margen de la página, queda fuera del deslizamiento para el gesto de volver del celular. No ocupa lugar en la fila.
 - El movimiento es suave solo si la persona no pidió reducir el movimiento.
 - Las acciones siguen disponibles para las tecnologías de asistencia con la fila cerrada.
+
+### El aspecto del contenido mientras la fila se mueve
+
+- Mientras la fila se desliza, está abierta o está volviendo, su contenido no tiene ningún relleno: el fondo de la página llega desde el contenido hasta la acción, sin un bloque que toque las cifras y sin un hueco antes de la acción.
+- Apenas la fila se mueve, se van el relleno de presionada, el achique y el aspecto de presionado del avatar. No vuelven durante ese gesto, aunque el dedo se detenga o regrese al punto de partida.
+- También se va el relleno del foco, con sus sombras laterales. Vuelve cuando no queda ningún dedo sobre la fila, la fila está cerrada del todo y su link todavía tiene el foco. La fila no pierde el foco en ningún momento.
+- Este estado termina solo cuando se cumplen las dos cosas, en cualquier orden: la fila está cerrada del todo y no hay ningún dedo sobre ella. Con dos dedos sobre la fila, levantar uno no alcanza. Un dedo fuera de la fila no cuenta, y un toque que el celular cancela cuenta como un dedo levantado.
+- Los contornos de foco no cambian, y tampoco el ancho que se puede recorrer ni el lugar donde se detiene la fila abierta.
+- La fila cerrada (en reposo, presionada sin haberse movido o con foco), la fila abierta en reposo sin foco y el círculo del avatar en reposo se ven como siempre.
+
+El estado se marca en la fila con el atributo `data-slid`, que `SlidingRow.tsx` escribe directamente en el DOM.
+
+Costo aceptado: una fila que queda abierta con el foco en su link no muestra el relleno del foco hasta que se cierra.
 
 ### El aspecto de una acción
 
@@ -102,7 +130,7 @@ Quien usa un teclado o un lector de pantalla llega a todas las acciones sin desl
 - Un diálogo que toma el foco cuenta como una salida: la fila se cierra detrás y los controles del diálogo funcionan. Si el diálogo devuelve el foco a la acción, la fila se vuelve a abrir.
 - Pasar a otra app o a otra ventana y volver no cuenta como una salida del foco.
 - Si la acción que tiene el foco se reemplaza por otra, o se deshabilita y pierde el foco, eso no cierra la fila por sí mismo. La cierra el siguiente movimiento de la página, o que el foco llegue a un lugar fuera de sus acciones.
-- El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila. En Customers, el link de la fila con foco muestra en cambio el relleno suave de [payment-return.md](payment-return.md), sin contorno visible.
+- El contorno de foco del contenido y el de las acciones se ven enteros, dentro de la fila. En Customers, el link de la fila con foco muestra en cambio, con la fila cerrada, el relleno suave de [payment-return.md](payment-return.md), sin contorno visible.
 
 Límites aceptados:
 
@@ -152,7 +180,13 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 ## Cómo se mide
 
-Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
+Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite, cuándo empieza y cuándo termina el estado de "El aspecto del contenido mientras la fila se mueve" y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
+
+El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/slidingRowLook.spec.ts`, sobre una fila de deudor de Customers, en claro y en oscuro y a 320, 390 y 430 px:
+
+- con foco real y un toque real continuo: a mitad de camino, abierta y de vuelta en el inicio con el dedo apoyado no hay relleno; al levantar el dedo, con la fila cerrada, vuelve el relleno del foco;
+- con el aspecto de presionada, a mitad de camino y abierta: no hay relleno, sombra, achique ni aspecto de presionado en el avatar. El estado `:active` se fuerza, porque Chromium lo suelta cuando empieza el scroll; así que esta prueba demuestra los estilos, no lo que hace iOS, que se mira en un celular;
+- el ancho que se puede recorrer y el lugar donde se detiene la fila abierta no cambian.
 
 `web/e2e/slidingRowEdge.spec.ts` comprueba en un navegador, a 320, 390 y 430 px y en claro y oscuro, que el color de la última acción, disponible, no disponible y presionada, llegue al borde de la pantalla con la fila estirada más allá de su final, y que la acción presionada conserve su anillo interior. También comprueba que el ancho de scroll y el lugar donde se detiene la fila no cambien, y que una fila cerrada no muestre nada de la acción. El navegador de los tests no estira una fila, así que el estiramiento se simula corriendo el contenido y las acciones dentro del test: no prueba el estiramiento real de un iPhone.
 
@@ -166,10 +200,11 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 4. Nunca queda más de una fila abierta en la página.
 5. Con una fila abierta, tocar cualquier fila que se desliza o marcada solo la cierra, salvo las acciones de la propia fila abierta.
 6. Cerrar no suma ningún paso: las acciones y los controles fuera de las filas funcionan con el primer toque, y el toque siguiente funciona como siempre.
-7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido (en Customers, su relleno) se ven enteros, dentro de la fila.
+7. Se llega a todas las acciones de todas las filas y se las ejecuta sin deslizar y sin un paso previo. La acción con el foco se ve en su fila abierta, y su contorno y el del contenido (en Customers, su relleno, con la fila cerrada) se ven enteros, dentro de la fila.
 8. Una acción activada con el teclado se ejecuta exactamente una vez, y la fila sigue abierta mientras el foco está en sus acciones, así que la persona no pierde su lugar. Valen los límites aceptados de "Uso sin el gesto".
 9. Para quien desliza y toca, nada cambia por el uso sin el gesto.
 10. Con la fila estirada más allá de su final, entre la última acción y el borde de la pantalla no se ve ningún hueco ni costura, y la fila se detiene en el mismo lugar que antes.
+11. Mientras la fila se desliza, está abierta o está volviendo, su contenido muestra 0 rellenos y no queda ningún hueco entre el fondo del contenido y la acción.
 
 ### En Customers, en el celular (GH-2455)
 
@@ -179,6 +214,7 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
 5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
 6. **Sin infractores**: el Mobile check pasa con 0 entradas nuevas en las listas de infractores.
+7. **Fila presionada (parte 3 de GH-2497)**: con un toque real quieto sobre la fila de un deudor y sobre la de quien no debe nada, en claro y en oscuro, a 320, 390 y 430 px, las dos muestran el relleno gris, las esquinas redondeadas y la extensión a cada lado en 6 de 6 combinaciones, y el borde pintado toca o corta las cifras en 0, aun con la fila achicada. Lo comprueba `web/e2e/customerRowPress.spec.ts`, que termina cada toque cancelándolo, así que no abre nada. El estado presionado lo fuerza la prueba mientras el dedo está apoyado, porque el navegador de pruebas no lo activa con un toque sostenido: comprueba los estilos de la fila presionada, no que el toque la presione. También se mira a ojo en la app en marcha, y lo que muestra un iPhone real lo comprueba el dueño.
 
 No hay medición de uso en la app.
 
@@ -188,3 +224,4 @@ No hay medición de uso en la app.
 - Deslizar las filas de Home o de otras listas, o deslizar en la computadora.
 - Una señal, un aviso o una explicación de que la fila se desliza.
 - Recordar qué fila estaba abierta.
+- La forma del relleno de presionada en las filas de otras listas.

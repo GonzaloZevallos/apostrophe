@@ -9,6 +9,7 @@
  */
 
 import { type FormEvent, useEffect, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { OnboardingTarget } from '../../api/onboarding'
 import type { PricingSettings } from '../../api/pricingSettings'
 import Boton from '../../components/Boton'
@@ -18,8 +19,6 @@ import { ariaOf, fieldIds } from '../varieties/fieldIds'
 import type { PriceValues } from '../varieties/priceFieldRules'
 import { VARIETY_NAME_HELP } from '../../copy/varieties'
 import { useVarietyWithPrice } from './useVarietyWithPrice'
-import { COMMON_TEXT } from '../../copy/common'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 
 export interface VarietyFormProps {
   seed: OnboardingTarget | null
@@ -33,6 +32,7 @@ export interface VarietyFormProps {
 const EMPTY: PriceValues = { listPrice: '', bulkPrice: '', bulkMinimum: '', vipPrice: '' }
 
 export default function VarietyForm({ seed, today, settings, onDirtyChange, onPriced }: VarietyFormProps) {
+  const { t } = useTranslation()
   const [name, setName] = useState('')
   const nameIds = fieldIds(useId())
   const [values, setValues] = useState<PriceValues>(EMPTY)
@@ -60,7 +60,7 @@ export default function VarietyForm({ seed, today, settings, onDirtyChange, onPr
     <form className="formulario" onSubmit={onSubmit}>
       {saved === null ? (
         <label className="campo">
-          <span id={nameIds.label} className="campo__rotulo">{COMMON_TEXT.name}</span>
+          <span id={nameIds.label} className="campo__rotulo">{t('common:name')}</span>
           <input
             className="campo__input"
             type="text"
@@ -73,7 +73,7 @@ export default function VarietyForm({ seed, today, settings, onDirtyChange, onPr
           <FieldError id={nameIds.error} message={nameError ?? undefined} />
         </label>
       ) : (
-        <p className="pie">{ONBOARDING_TEXT.varietyNamed(saved.name)}</p>
+        <p className="pie">{t('onboarding:varietyNamed', { product: saved.name })}</p>
       )}
       <PriceFields
         ownLabels
@@ -86,7 +86,7 @@ export default function VarietyForm({ seed, today, settings, onDirtyChange, onPr
       <FieldError message={priceErrors.form} />
       {offline && <SinConexion />}
       <Boton textOnly="submit" type="submit" disabled={sending}>
-        {ONBOARDING_TEXT.saveTheVariety}
+        {t('onboarding:saveTheVariety')}
       </Boton>
     </form>
   )

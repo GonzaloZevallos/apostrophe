@@ -788,6 +788,18 @@ textarea.campo__input {
   pointer-events: none;
 }
 
+/* The result of a tap (`FloatingResult`): its edge, distance and greatest height are written by its
+ * hook. A long text wraps in full; only one too tall for the space scrolls, and takes taps to do so. */
+.resultado-flotante {
+  overflow-wrap: anywhere;
+}
+
+.resultado-flotante[data-capped] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
 /* The offline notice in the page's flow (`offlineBannerSlot.tsx`): on a computer the first child
  * of the Shell's content column, column-wide; `.disposicion` already applies the insets there. */
 .aviso-sin-conexion {
@@ -1786,8 +1798,9 @@ a.ajustes-tema__opcion {
   font-weight: 600;
 }
 
-/* A pressed row fills with --superficie, the avatar's own fill: the circle takes --papel then. */
-.lista-clientes__fila:active > .avatar {
+/* A pressed row fills with --superficie, the avatar's own fill: the circle takes --papel then. A
+ * sliding row drops that pressed look once it has moved (`data-slid`, SlidingRow.tsx). */
+.lista-clientes__fila:active:not([data-slid] *) > .avatar {
   background: var(--papel);
 }
 
@@ -1818,8 +1831,8 @@ a.ajustes-tema__opcion {
 /* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
  * carried past both sides by shadows since the row has no side padding. The transparent outline is
  * what forced colors draws; it must beat the accent ring a sliding row gives its content's
- * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row keeps its
- * own fill alone. */
+ * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row has the
+ * same shape in its own grey, and no focus fill. */
 @media (max-width: 899.98px) {
   .lista-clientes .lista-clientes__item .lista-clientes__fila:focus {
     outline: 2px solid transparent;
@@ -1832,6 +1845,13 @@ a.ajustes-tema__opcion {
     box-shadow:
       calc(-1 * var(--espacio-sm)) 0 0 var(--fondo-foco),
       var(--espacio-sm) 0 0 var(--fondo-foco);
+  }
+
+  .lista-clientes__fila:active {
+    border-radius: var(--radio-campo);
+    box-shadow:
+      calc(-1 * var(--espacio-sm)) 0 0 var(--superficie),
+      var(--espacio-sm) 0 0 var(--superficie);
   }
 }
 

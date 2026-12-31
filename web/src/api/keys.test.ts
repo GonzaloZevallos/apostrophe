@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { invalidateProductUnit, invalidateResource, keys } from './keys'
+import { invalidateProductUnit, invalidateResource, keys, refreshAfterSaleDeletion, rereadFrozenReads } from './keys'
 import type { Variety } from '../screens/Variedades'
 
 function clientWithData(): QueryClient {
@@ -268,6 +268,84 @@ describe('invalidateResource', () => {
     invalidateResource(queryClient, 'customers')
 
     expect(isInvalidated(queryClient, keys.debtors())).toBe(true)
+  })
+})
+
+/** A query on screen, already loaded, whose spy counts only the reads made from now on. */
+async function onScreen(queryClient: QueryClient, queryKey: readonly unknown[]) {
+  const read = vi.fn(async () => 'read')
+  new QueryObserver(queryClient, { queryKey, queryFn: read, staleTime: Infinity }).subscribe(() => undefined)
+  await waitFor(() => expect(queryClient.getQueryData(queryKey)).toBe('read'))
+  read.mockClear()
+  return read
+}
+
+const FROZEN_READS = [keys.panel(), keys.analysis('2026-12'), keys.paymentPreview('1', '2026-12-26', 5000)]
+
+describe('rereadFrozenReads', () => {
+  test('reads again the Home, Analysis and Record payment preview on screen', async () => {
+    const queryClient = new QueryClient()
+    const reads = await Promise.all(FROZEN_READS.map((key) => onScreen(queryClient, key)))
+
+    rereadFrozenReads(queryClient)
+
+    await waitFor(() => reads.forEach((read) => expect(read).toHaveBeenCalledTimes(1)))
+  })
+
+  test('reads nothing else: no open form, settings, onboarding, Sale or resource list', async () => {
+    const queryClient = new QueryClient()
+    const others = [
+      keys.saleFormVarieties('2026-12-26'),
+      keys.saleFormCustomer('1'),
+      keys.sameName('Ana', null),
+      keys.pricingSettings(),
+      keys.paymentMethods(),
+      keys.onboardingProgress(),
+      keys.sale('10'),
+      keys.customer('1'),
+      keys.stock(),
+    ]
+    const reads = await Promise.all(others.map((key) => onScreen(queryClient, key)))
+
+    rereadFrozenReads(queryClient)
+
+    reads.forEach((read) => expect(read).not.toHaveBeenCalled())
+  })
+
+  test('leaves a read that is not on screen alone', () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(keys.panel(), 'old')
+
+    rereadFrozenReads(queryClient)
+
+    expect(queryClient.getQueryState(keys.panel())?.fetchStatus).toBe('idle')
+    expect(queryClient.getQueryData(keys.panel())).toBe('old')
+  })
+})
+
+describe('refreshAfterSaleDeletion', () => {
+  test('reads again the Sales list, Customer and Stock on screen, never the deleted Sale or a frozen read with figures', async () => {
+    const queryClient = new QueryClient()
+    const resources = [keys.sales('2026-12-01', '2026-12-31'), keys.sale('11'), keys.customer('1'), keys.customerAccount('1'), keys.stock()]
+    const reads = await Promise.all(resources.map((key) => onScreen(queryClient, key)))
+    const untouched = await Promise.all([keys.sale('10'), ...FROZEN_READS].map((key) => onScreen(queryClient, key)))
+
+    refreshAfterSaleDeletion(queryClient, '10')
+
+    await waitFor(() => reads.forEach((read) => expect(read).toHaveBeenCalled()))
+    untouched.forEach((read) => expect(read).not.toHaveBeenCalled())
+    expect(isInvalidated(queryClient, keys.sale('10'))).toBe(true)
+  })
+
+  test("removes none of the Customer card's cached reads", () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(keys.customer('1'), 'card')
+    queryClient.setQueryData(keys.customerAccount('1'), 'account')
+
+    refreshAfterSaleDeletion(queryClient, '10')
+
+    expect(queryClient.getQueryData(keys.customer('1'))).toBe('card')
+    expect(queryClient.getQueryData(keys.customerAccount('1'))).toBe('account')
   })
 })
 

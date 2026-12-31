@@ -15,6 +15,7 @@ subgraph src["src"]
     src_shell_chrome_ts["chrome.ts"]
     src_shell_keepFocusVisible_ts["keepFocusVisible.ts"]
     src_shell_offlineBannerSlot_tsx["offlineBannerSlot.tsx"]
+    src_shell_pageScrollRequest_ts["pageScrollRequest.ts"]
     src_shell_pageScrollServer_ts["pageScrollServer.ts"]
     src_shell_productsTabClick_ts["productsTabClick.ts"]
     src_shell_revealPlan_ts["revealPlan.ts"]
@@ -44,6 +45,7 @@ src_shell_Shell_tsx-->src_shell_useLeafScreen_ts
 src_shell_Shell_tsx-->src_shell_useOfflineBannerSlot_ts
 src_shell_Shell_tsx-->src_shell_useViewport_ts
 src_shell_offlineBannerSlot_tsx-->src_shell_useOfflineBannerSlot_ts
+src_shell_pageScrollServer_ts-->src_shell_pageScrollRequest_ts
 src_shell_pageScrollServer_ts-->src_shell_scroller_ts
 src_shell_revealTarget_ts-->src_shell_revealPlan_ts
 src_shell_scroller_ts-->src_shell_revealPlan_ts
