@@ -23,7 +23,6 @@ import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from './OnboardingRoutes'
 import { HOME, ONBOARDING_BOT, ONBOARDING_CATALOG_MESSAGE, ONBOARDING_CATEGORIES, ONBOARDING_PARTNER, ONBOARDING_STOCK, ONBOARDING_VARIETY } from '../../routes'
-import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { aProduct } from '../../test/products'
@@ -497,7 +496,7 @@ test('step 4 shows the publish line at once on a step already done, a bot saved 
 
   expect(await screen.findByText(PUBLISH_LINE_TEXT)).toBeInTheDocument()
   expect(screen.getByText(PUBLISH_LINE_TEXT).textContent).toContain(testT('products:publish.button'))
-  expect(screen.getByText(CHECKLIST_DONE)).toBeInTheDocument()
+  expect(screen.getByText(resolveKey(englishBundle(), 'common:done'))).toBeInTheDocument()
 })
 
 test('step 5 offers Seguir only once a link is created, and passes done', async () => {

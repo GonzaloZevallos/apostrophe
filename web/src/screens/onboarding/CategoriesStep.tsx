@@ -4,14 +4,15 @@
  * the frame and keeps the defaults.
  */
 
+import { useTranslation } from 'react-i18next'
 import { sendPass } from '../../api/onboarding'
 import ExpenseCategoriesEditor, { CATEGORIES_SAVE_AT_ONCE } from '../settings/ExpenseCategoriesEditor'
 import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
-import { ONBOARDING_TEXT } from '../../copy/onboarding'
 
 export default function CategoriesStep({ onDirtyChange, onProgress }: StepBodyProps) {
+  const { t } = useTranslation()
   const { run, sending, notice } = useOnboardingWrite(onProgress)
   return (
     <>
@@ -24,7 +25,7 @@ export default function CategoriesStep({ onDirtyChange, onProgress }: StepBodyPr
         }
       />
       <StepSubmit disabled={sending} onSubmit={() => void run(() => sendPass('categories', 'done'))}>
-        {ONBOARDING_TEXT.continue}
+        {t('onboarding:continue')}
       </StepSubmit>
       {notice}
     </>
