@@ -7,7 +7,7 @@
 - Cuando voy bajando por una lista en el celular con un teclado o un lector de pantalla y una fila necesita que haga algo, quiero llegar a sus acciones y usarlas sin deslizar, sabiendo siempre en cuál estoy, para resolverlo en el momento, como lo hace quien desliza.
 - Cuando abro Customers en el celular, entre pedidos o en medio de un chat, quiero ver a tantos de los que me deben como entren en una pantalla, cada uno con su monto y desde cuándo, y cobrarle a cualquiera ahí mismo, para decidir a quién reclamarle o cobrarle sin desplazarme por filas altas. (GH-2455. Afina el job de Customers de ver quién debe y cobrarle; no es un trabajo nuevo.)
 - Cuando recorro Customers en el celular y presiono una fila, quiero que se vea un relleno suave y redondeado alrededor de toda la fila, con aire alrededor de las cifras, para saber sobre qué Customer tengo el dedo y seguir leyendo lo que debe. (Parte 3 de GH-2497. Afina el job de saber quién debe y cuánto; no es un trabajo nuevo.)
-- Cuando recorro en el celular a los que me deben, entre pedidos o en medio de un chat, y ya sé a quién le voy a cobrar, quiero que un solo deslizamiento hasta el fondo ejecute la acción de esa fila, para empezar a cobrar en un solo movimiento sin tener que apuntarle después a un botón. (GH-2499. Afina el job de GH-2455; no es un trabajo nuevo. La pieza ya lo permite como opción, y todavía ninguna pantalla la prende.)
+- Cuando recorro en el celular a los que me deben, entre pedidos o en medio de un chat, y ya sé a quién le voy a cobrar, quiero que un solo deslizamiento hasta el fondo abra el Record payment de esa persona, para empezar a cobrar en un solo movimiento sin tener que apuntarle a un botón. (GH-2499. Afina el job de GH-2455; no es un trabajo nuevo.)
 
 # Sliding row
 
@@ -17,7 +17,7 @@ La fila compartida de las listas del celular que se desliza hacia la izquierda p
 
 Es neutral: no sabe qué contiene la fila ni qué hacen sus acciones, y no tiene ningún texto propio.
 
-La usan las filas de deudor de Customers en el celular, con una sola acción, "Collect" ("Dónde se usa", abajo). Ninguna otra pantalla la monta todavía.
+La usan las filas de deudor de Customers en el celular, con una sola acción, "Collect", y con el deslizamiento entero prendido ("Dónde se usa", abajo). Ninguna otra pantalla la monta todavía.
 
 Es solo para el celular: una pantalla que la monte mantiene sus acciones visibles en la computadora.
 
@@ -32,16 +32,19 @@ Solo por debajo de 900 px. En la computadora, la fila de deudor conserva su bot�
 - **Qué filas se deslizan**: las de todo Customer que debe, en "Owed to you", en "All", en los resultados de búsqueda y en la lista plana que se ve cuando falla la lectura de deudores.
 - **Cerrada**, muestra quién debe, cuánto y "owes you since dd/mm", con el monto y la fecha en el borde derecho. No tiene botón, chevron ni ninguna señal de que se desliza. Tocarla abre la ficha del Customer.
 - **Abierta**, muestra una sola acción, "Collect", con su ícono y su palabra. Su nombre accesible es "Collect from <name>", y cada deudor tiene exactamente un link con ese nombre.
-- **"Collect"** abre Record payment con ese Customer ya elegido, como un paso más en el historial de la app. Son un deslizamiento y un toque. Deslizar solo no abre ni registra nada.
+- **"Collect"** abre Record payment con ese Customer ya elegido, como un paso más en el historial de la app. Se llega de dos formas:
+  - con un deslizamiento corto, que muestra "Collect" y no abre nada, y un toque ahí;
+  - con un solo deslizamiento entero, soltado más allá del punto, que hace exactamente lo mismo que ese toque: el mismo link y el mismo paso en el historial. Vale en los cuatro estados de la lista y también desde una fila que ya estaba abierta. Sus reglas están en "El deslizamiento entero", abajo.
+- **Ningún deslizamiento registra un Payment.** Quien vende siempre confirma en el formulario.
 - **Las filas de quien no debe** conservan su chevron y no se deslizan. Son filas marcadas: con otra fila abierta, tocarlas solo la cierra.
-- **Al volver de Record payment**, la lista está en el mismo lugar y todas las filas están cerradas. A dónde va el foco lo dice [payment-return.md](payment-return.md).
+- **Al volver de Record payment**, la lista está en el mismo lugar y todas las filas están cerradas, también cuando se llegó con un deslizamiento entero. El foco queda en el link de la fila, como lo define [payment-return.md](payment-return.md).
 - **Detrás del formulario de un Customer nuevo**, las filas siguen inertes: no se deslizan ni responden.
 - **Nada se guarda en el dispositivo**: ni qué fila estaba abierta ni si la persona ya deslizó alguna vez.
 
 Costos aceptados:
 
-- cobrar desde Customers en el celular pasa de un toque a un deslizamiento y un toque;
-- una fila cerrada no avisa que se puede deslizar.
+- cobrar desde Customers en el celular pide un deslizamiento entero, o uno corto y un toque, en lugar del único toque que pedía el botón a la vista;
+- una fila cerrada no avisa que se puede deslizar, ni que deslizarla entera abre Record payment.
 
 Home no cambia: su bloque "Owed to you" conserva "Collect" a la vista.
 
@@ -66,7 +69,7 @@ Recibe:
 
 - `children`: el contenido de la fila, que lleva su propio link.
 - `actions`: una o más acciones ya armadas, en orden; la última queda en el extremo derecho.
-- `fullSlide`: opcional y apagada por defecto. Prende "El deslizamiento entero" (abajo) y solo se acepta cuando hay exactamente una acción.
+- `fullSlide`: opcional y apagada por defecto. Prende "El deslizamiento entero" (abajo) y solo se acepta cuando hay exactamente una acción. La prende `ClienteFila` en la fila de deudor del celular.
 
 Exporta:
 
@@ -86,9 +89,9 @@ No importa nada de `screens/`, `api/` ni `copy/`.
 - El movimiento es suave solo si la persona no pidió reducir el movimiento.
 - Las acciones siguen disponibles para las tecnologías de asistencia con la fila cerrada.
 
-### El deslizamiento entero (parte 1 de GH-2499)
+### El deslizamiento entero (GH-2499)
 
-Una opción de la pieza, `fullSlide`, para que deslizar la fila casi hasta el fondo alcance para ejecutar su única acción, sin tocarla después. **Todavía ninguna pantalla la prende**: en toda la app, deslizar una fila sigue sin ejecutar nada.
+Una opción de la pieza, `fullSlide`, para que deslizar la fila casi hasta el fondo alcance para ejecutar su única acción, sin tocarla después. **La prenden las filas de deudor de Customers en el celular**, donde ejecutar "Collect" abre Record payment y no registra nada. Ninguna otra pantalla la prende. Una acción que borra o cambia algo sin un formulario propio nunca la usa. La opción reemplaza una sola decisión de #1834: que un deslizamiento entero no hiciera nada más que uno corto. El resto de #1834 sigue igual.
 
 Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su comportamiento son los del resto de este documento. Con la opción, deslizar solo una parte y tocar la acción sigue funcionando igual.
 
@@ -98,12 +101,12 @@ Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su co
 - Un toque puede ejecutar la acción solo si ese mismo toque deslizó la fila más hacia la izquierda en algún momento. Un toque va desde que se apoya el primer dedo en la fila hasta que la dejan todos. El movimiento propio de la fila al cerrarse no cuenta como deslizarla.
 - En ese toque, cuenta solo dónde está la fila cuando la deja el último dedo, nunca la velocidad ni el movimiento posterior. Con dos dedos sobre la fila, levantar uno no ejecuta nada.
 - Soltada más allá del punto, la acción se ejecuta una sola vez, exactamente como con un toque, y la fila termina cerrada.
-- Soltada antes del punto, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre.
+- Soltada antes del punto, con la señal apagada, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre.
 
 **Qué se ve antes de soltar**
 
 - El color de la acción llena todo el espacio que deja la fila, antes y después del punto. El color no cambia al llegar al punto.
-- Hasta el punto, el ícono y la palabra se quedan en el borde de la pantalla. Más allá del punto, pasan juntos a quedar pegados al contenido, sin taparlo nunca. Esa es la señal de que soltar ejecuta la acción.
+- Hasta el punto, el ícono y la palabra se quedan en el borde de la pantalla. Más allá del punto, pasan juntos a quedar pegados al contenido, enteros y sin taparlo nunca. Esa es la señal de que soltar ejecuta la acción (decisión del dueño).
 - La señal se prende al 60 % y se apaga recién cuando la fila vuelve por debajo del 55 %, así que no titila con el dedo apoyado en el punto. Al apagarse, el ícono y la palabra vuelven al borde.
 - Lo que se ve y lo que hace soltar coinciden siempre: entre el 55 % y el 60 %, soltar ejecuta la acción si la señal está prendida y no hace nada si está apagada.
 - El cambio es una animación corta, o ninguna si la persona pidió reducir el movimiento.
@@ -112,6 +115,8 @@ Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su co
 **Qué nunca ejecuta nada**
 
 - Una fila soltada a la mitad de su ancho o menos, medido desde la fila cerrada.
+- Una fila llevada más allá del punto y devuelta hasta que la señal se apaga, antes de soltarla.
+- Un deslizamiento corto y rápido, tampoco cuando la fila termina de moverse sola.
 - Un toque que no deslizó la fila hacia la izquierda, aunque la fila esté más allá del punto. Pasa cuando la fila todavía está volviendo después de ejecutar su acción y se la toca, se la arrastra hacia la derecha o se empieza a mover la lista desde ella: no se ve la señal, no se ejecuta nada y la fila descansa abierta o cerrada, como siempre. Si en cambio ese toque la desliza otra vez hacia la izquierda, valen las reglas de arriba.
 - Un toque que el celular cancela. Después de uno, la señal no vuelve hasta que todos los dedos dejaron la fila y empieza un toque nuevo.
 - Un scroll vertical, el gesto de volver, la rueda del mouse, un trackpad o el foco.
@@ -218,9 +223,20 @@ El toque siguiente al que cerró la fila funciona como siempre.
 
 ## Cómo se mide
 
-Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite, cuándo empieza y cuándo termina el estado de "El aspecto del contenido mientras la fila se mueve" y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
+Los tests de la pieza comprueban el orden de las acciones, que estén accesibles con la fila cerrada, que deslizar sin la opción no active nada y que la hoja de estilos declare la geometría y el aspecto de arriba. También comprueban que quede una sola fila abierta, cada forma de cerrarla, qué hace cada toque de la tabla, los casos límite, cuándo empieza y cuándo termina el estado de "El aspecto del contenido mientras la fila se mueve" y cada regla de "Uso sin el gesto", incluidas las tres reglas de contorno de foco en la hoja de estilos: la del contenido, la de las acciones y la de una acción no disponible. No pueden probar un toque real, dónde se detiene el scroll, qué regla de estilo gana, que los contornos se vean enteros ni qué hace un lector de pantalla del celular.
 
-De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55 %, el último de dos dedos, un toque cancelado, el movimiento sin ningún dedo sobre la fila, un toque sobre la fila que está volviendo, con y sin un nuevo deslizamiento hacia la izquierda, una acción no disponible, la fila sin la opción, una fila de ancho cero, la ejecución con su cierre y hasta dónde abre el foco. Con toque real, el comportamiento se comprobó a mano en Chromium al construir la opción, y el resultado está en el PR. Como ninguna pantalla la prende, todavía no hay una prueba de navegador que la recorra.
+De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55 %, el último de dos dedos, un toque cancelado, el movimiento sin ningún dedo sobre la fila, un toque sobre la fila que está volviendo, con y sin un nuevo deslizamiento hacia la izquierda, una acción no disponible, la fila sin la opción, una fila de ancho cero, la ejecución con su cierre y hasta dónde abre el foco.
+
+Con toque real, el deslizamiento entero lo comprueba en el navegador `web/e2e/slidingRowFull.spec.ts`, sobre una fila de deudor de Customers:
+
+- soltada más allá del punto, desde cerrada y desde abierta, abre Record payment con ese Customer y registra 0 Payments;
+- no abre nada al ir más allá del punto y volver, con un deslizamiento corto y rápido (tampoco cuando la fila se detiene), con un toque cancelado más allá del punto, con un scroll vertical ni al arrastrar hacia la derecha desde la franja izquierda de una fila abierta, donde empieza el gesto de volver (Chromium no tiene el gesto del sistema);
+- al cerrar el formulario, la lista está en el mismo lugar, la fila está cerrada y el foco está en su link, como después de un toque;
+- más allá del punto, el ícono y la palabra están junto al contenido, enteros y sin tocar las cifras, y de vuelta por debajo están en el borde, en claro y en oscuro, a 320 y a 390 px;
+- con el dedo apoyado en el punto, no alternan;
+- con el movimiento reducido, nada se anima.
+
+Lo que solo muestra un iPhone real (dónde se detiene la fila, su inercia, su estiramiento y cómo se siente el cambio de lugar bajo el dedo) está listado en `docs/evidence/GH-2499/e2e-full-slide.md`, junto a las capturas.
 
 El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/slidingRowLook.spec.ts`, sobre una fila de deudor de Customers, en claro y en oscuro y a 320, 390 y 430 px:
 
@@ -228,11 +244,11 @@ El aspecto del contenido en movimiento lo comprueba en el navegador `web/e2e/sli
 - con el aspecto de presionada, a mitad de camino y abierta: no hay relleno, sombra, achique ni aspecto de presionado en el avatar. El estado `:active` se fuerza, porque Chromium lo suelta cuando empieza el scroll; así que esta prueba demuestra los estilos, no lo que hace iOS, que se mira en un celular;
 - el ancho que se puede recorrer y el lugar donde se detiene la fila abierta, que es el ancho de la acción y se mide después de levantar el dedo, no cambian.
 
-`web/e2e/slidingRowEdge.spec.ts` comprueba en un navegador, a 320, 390 y 430 px y en claro y oscuro, que el color de la última acción, disponible, no disponible y presionada, llegue al borde de la pantalla con la fila estirada más allá de su final, y que la acción presionada conserve su anillo interior. También comprueba que el ancho de scroll y el lugar donde se detiene la fila no cambien, y que una fila cerrada no muestre nada de la acción. El navegador de los tests no estira una fila, así que el estiramiento se simula corriendo el contenido y las acciones dentro del test: no prueba el estiramiento real de un iPhone.
+`web/e2e/slidingRowEdge.spec.ts` comprueba en un navegador, a 320, 390 y 430 px y en claro y oscuro, que el color de la última acción, disponible, no disponible y presionada, llegue desde el contenido hasta el borde de la pantalla con la fila más allá de su posición abierta, y que la acción presionada conserve su anillo interior. También comprueba que la fila abierta se detenga en el ancho de la acción, y que una fila cerrada no muestre nada de la acción. Con una acción disponible, la prueba desplaza la fila más allá, por el espacio que agrega el deslizamiento entero. Con una no disponible ese espacio no existe y el navegador de los tests no estira una fila, así que el estiramiento se simula corriendo el contenido y las acciones dentro del test. Ninguno de los dos casos prueba el estiramiento real de un iPhone.
 
 ### Para quien vende, en cualquier pantalla que la monte
 
-Estos criterios se comprueban en un navegador, y los del toque y el lector de pantalla en un celular. Customers es la primera pantalla donde se pueden comprobar; el conjunto completo de pruebas de toque es de una parte posterior.
+Estos criterios se comprueban en un navegador, y los del toque y el lector de pantalla en un celular. Customers es la primera pantalla donde se pueden comprobar.
 
 1. Cerrada, muestra solo su contenido, y un deslizamiento hacia la izquierda muestra todas las acciones, en orden.
 2. Deslizar nunca abre el link ni dispara una acción, salvo un deslizamiento entero en una fila con esa opción, y tanto el scroll de la lista como el gesto de volver del celular funcionan como antes.
@@ -249,14 +265,15 @@ Estos criterios se comprueban en un navegador, y los del toque y el lector de pa
 ### El deslizamiento entero, en una fila con la opción (GH-2499)
 
 1. **Un solo movimiento**: desde la fila cerrada o abierta, un deslizamiento soltado más allá del punto ejecuta la acción exactamente 1 vez, como un toque, y la fila termina cerrada.
-2. **Sin accidentes**: la acción se ejecuta 0 veces al soltar antes del punto y en cada caso de "Qué nunca ejecuta nada", incluido un toque sobre la fila que todavía está volviendo. Lo que se ve antes de soltar coincide siempre con lo que pasa al soltar.
-3. **Sin la opción, nada cambia**: la fila se ve y se comporta como siempre, también con teclado y con lector de pantalla.
+2. **Sin accidentes**: la acción se ejecuta 0 veces al soltar antes del punto con la señal apagada y en cada caso de "Qué nunca ejecuta nada", incluido un toque sobre la fila que todavía está volviendo.
+3. **Se sabe antes de soltar**: lo que se ve antes de soltar coincide siempre con lo que pasa al soltar.
+4. **Sin la opción, nada cambia**: la fila se ve y se comporta como siempre, también con teclado y con lector de pantalla.
 
-### En Customers, en el celular (GH-2455)
+### En Customers, en el celular (GH-2455 y GH-2499)
 
 1. **Más deudores a la vista**: a 390 px y con los mismos datos, la fila de deudor es más baja que antes y entra al menos una fila entera más. El PR lleva el alto de la fila y la cantidad de filas enteras, antes y después.
-2. **Cobrar ahí mismo**: un deslizamiento y un toque abren Record payment con el Customer elegido en 4 de 4 estados de la lista ("Owed to you", "All", búsqueda y lista plana). Deslizar solo abre o registra algo en 0. Los tests de pantalla comprueban en los cuatro estados que cada fila de deudor se deslice y que su único "Collect" apunte a ese Record payment; `web/e2e/clientesCobrar.spec.ts` lo abre con un deslizamiento táctil real en "Owed to you" y en "All", y comprueba que deslizar solo no abra nada. La búsqueda y la lista plana no tienen todavía una prueba con toque real. `tapBudget` cuenta el deslizamiento aparte de los toques.
-3. **De vuelta en su lugar**: al volver de Record payment, la lista está donde estaba y hay 0 filas abiertas, también cuando "Close" se activa con el teclado (`web/e2e/cobroHoja.spec.ts`).
+2. **Cobrar ahí mismo**: un solo deslizamiento entero, o uno corto y un toque, abren Record payment con el Customer elegido en 4 de 4 estados de la lista ("Owed to you", "All", búsqueda y lista plana). Un deslizamiento corto abre algo en 0, y cualquier deslizamiento registra un Payment en 0. Los tests de pantalla comprueban en los cuatro estados que cada fila de deudor se deslice, que tenga prendido el deslizamiento entero y que su único "Collect" apunte a ese Record payment. Con toque real, `web/e2e/clientesCobrar.spec.ts` lo abre con un deslizamiento corto y un toque en "Owed to you" y en "All", y comprueba que el deslizamiento corto solo no abra nada; `web/e2e/slidingRowFull.spec.ts` lo abre con un deslizamiento entero en "Owed to you". Todavía no tienen una prueba con toque real el deslizamiento entero en "All" ni ningún deslizamiento en la búsqueda y en la lista plana. `tapBudget` cuenta los deslizamientos aparte de los toques.
+3. **De vuelta en su lugar**: al volver de Record payment, la lista está donde estaba y hay 0 filas abiertas, también cuando "Close" se activa con el teclado (`web/e2e/cobroHoja.spec.ts`) y cuando se llegó con un deslizamiento entero (`web/e2e/slidingRowFull.spec.ts`).
 4. **Fácil de leer**: cerrada, a 320 y a 390 px, la fila muestra quién, cuánto y desde cuándo, y nada de la acción asoma.
 5. **Un solo link**: cada deudor tiene exactamente un link "Collect from <name>".
 6. **Sin infractores**: el Mobile check pasa con 0 entradas nuevas en las listas de infractores.

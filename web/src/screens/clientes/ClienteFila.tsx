@@ -9,9 +9,10 @@
  * initials.
  *
  * Where "Cobrar" sits depends on the viewport: beside the row as a button on a computer, and
- * behind a slide on a phone, where a debtor's row is a `SlidingRow` (`sliding-row.md`). On a
- * phone a row that does not owe is marked, so a tap on it while another row is open only closes
- * that one.
+ * behind a slide on a phone, where a debtor's row is a `SlidingRow` (`sliding-row.md`): a short
+ * slide reveals Collect, and a slide released past the row's point opens Record payment as a tap
+ * on it does, recording nothing. On a phone a row that does not owe is marked, so a tap on it
+ * while another row is open only closes that one.
  */
 
 import { CUSTOMER, paymentLink, pathTo } from '../../routes'
@@ -88,6 +89,7 @@ export default function ClienteFila({ id, name, phoneDisplay = null, vip = false
           </>
         ) : (
           <SlidingRow
+            fullSlide
             actions={[
               // The class is written out, not imported: the control scan reads only literals.
               <BotonLink key="collect" {...collect} className="sliding-row__action">
