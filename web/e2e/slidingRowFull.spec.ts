@@ -165,12 +165,18 @@ function restingScrollLeft(row: Locator): Promise<number> {
 async function rowSlider(finger: HeldTouch, row: Locator): Promise<(share: number) => Promise<void>> {
   const width = await row.evaluate((element) => element.clientWidth)
   let distance: number | null = null
+  let sent: number | null = null
   return async (share) => {
     const target = width * share
     distance ??= target - (await scrollLeftOf(row))
     let at = Number.NaN
     for (let attempt = 0; attempt < 5; attempt += 1) {
+      const before = await scrollLeftOf(row)
+      const moves = distance !== sent
+      sent = distance
       await finger.slideTo(distance)
+      // A position read before the scroll applies would correct twice and overshoot the target.
+      if (moves) await expect.poll(() => scrollLeftOf(row), { message: 'the row followed the finger' }).not.toBe(before)
       at = await restingScrollLeft(row)
       if (Math.abs(at - target) <= 2) return
       distance += target - at
@@ -243,12 +249,12 @@ async function expectBesideContent(action: Locator, rowLink: Locator): Promise<v
   expect(look.uncovered, 'nothing is painted over the icon or the word').toBe(true)
 }
 
-/** The icon and word are at the screen's edge. */
-async function expectAtEdge(action: Locator, rowLink: Locator): Promise<void> {
+/** The icon and word are at the screen's edge: no further from it than the open action's width. */
+async function expectAtEdge(action: Locator, rowLink: Locator, openWidth: number): Promise<void> {
   const look = await readLook(action, rowLink)
   expect(Math.abs(look.box.right - look.screen), 'Collect ends at the screen edge').toBeLessThanOrEqual(1)
-  expect(look.icon.left, 'the icon is at the edge').toBeGreaterThanOrEqual(look.box.left)
-  expect(look.word.left, 'the word is at the edge').toBeGreaterThanOrEqual(look.box.left)
+  expect(look.screen - look.icon.left, 'the icon is at the edge').toBeLessThanOrEqual(openWidth + 1)
+  expect(look.screen - look.word.left, 'the word is at the edge').toBeLessThanOrEqual(openWidth + 1)
 }
 
 /** Every pixel from Collect's right edge to the screen edge, at its mid-height, is its fill. */
@@ -410,7 +416,7 @@ test('a vertical scroll that starts on a row opens nothing', async ({ page }) =>
   await expectNothingOpened(page, debtor.id, steps)
 })
 
-test('the Back gesture from the left strip of an open row neither moves it nor opens anything', async ({ page }) => {
+test('the Back gesture from the left strip of an open row does not drag it, and opens nothing', async ({ page }) => {
   const { name, id, row, rowLink } = await openDebtor(page)
   await bringRowIntoView(rowLink)
   await slideRowOpen(page, name)
@@ -450,7 +456,8 @@ test('the Back gesture from the left strip of an open row neither moves it nor o
     startAt,
   )
 
-  await restingScrollLeft(row)
+  // Chromium takes no touch away here, so the lift is a touch outside the action: it closes the row.
+  expect(await restingScrollLeft(row), 'the lift closes the open row').toBe(0)
   expect((await readDrag())?.signalled, 'the signal never turned on').toBe(0)
   await expectNothingOpened(page, id, steps)
 })
@@ -502,13 +509,14 @@ for (const scheme of SCHEMES) {
       else await expect(html).not.toHaveAttribute('data-tema')
       await bringRowIntoView(rowLink)
       const suffix = `${String(width)}-${scheme}`
+      const openWidth = (await settledBox(collect)).width
 
       await holdRowTouch(page, row, async (finger) => {
         const slideTo = await rowSlider(finger, row)
         await slideTo(UNDER_POINT)
         await expectSignal(row, false)
         await finishAnimations(collect)
-        await expectAtEdge(collect, rowLink)
+        await expectAtEdge(collect, rowLink, openWidth)
         await capture(page, testInfo, `half-way-${suffix}`)
 
         await slideTo(JUST_PAST_POINT)
@@ -521,7 +529,7 @@ for (const scheme of SCHEMES) {
         await slideTo(UNDER_POINT)
         await expectSignal(row, false)
         await finishAnimations(collect)
-        await expectAtEdge(collect, rowLink)
+        await expectAtEdge(collect, rowLink, openWidth)
 
         // As far as the finger goes: from where it went down to the screen's left edge.
         const before = await scrollLeftOf(row)

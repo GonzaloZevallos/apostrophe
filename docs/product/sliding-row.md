@@ -230,7 +230,7 @@ De "El deslizamiento entero", esos tests comprueban las marcas del 60 % y del 55
 Con toque real, el deslizamiento entero lo comprueba en el navegador `web/e2e/slidingRowFull.spec.ts`, sobre una fila de deudor de Customers:
 
 - soltada más allá del punto, desde cerrada y desde abierta, abre Record payment con ese Customer y registra 0 Payments;
-- no abre nada al ir más allá del punto y volver, con un deslizamiento corto y rápido (tampoco cuando la fila se detiene), con un toque cancelado más allá del punto, con un scroll vertical ni con el gesto de volver;
+- no abre nada al ir más allá del punto y volver, con un deslizamiento corto y rápido (tampoco cuando la fila se detiene), con un toque cancelado más allá del punto, con un scroll vertical ni al arrastrar hacia la derecha desde la franja izquierda de una fila abierta, donde empieza el gesto de volver (Chromium no tiene el gesto del sistema);
 - al cerrar el formulario, la lista está en el mismo lugar, la fila está cerrada y el foco está en su link, como después de un toque;
 - más allá del punto, el ícono y la palabra están junto al contenido, enteros y sin tocar las cifras, y de vuelta por debajo están en el borde, en claro y en oscuro, a 320 y a 390 px;
 - con el dedo apoyado en el punto, no alternan;

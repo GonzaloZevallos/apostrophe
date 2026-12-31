@@ -20,6 +20,10 @@ Sin la opción `fullSlide` en la fila (quitada a mano solo para probarlo, y rest
 caso que abre Registrar cobro desde la fila cerrada y el del dedo quieto sobre el punto. No hizo
 falta cambiar `SlidingRow`.
 
+Al integrar, el caso nuevo ganó comprobaciones más estrictas (Collect en el borde y la fila tras
+el caso de Atrás) y ahora espera a que la fila se mueva antes de medirla. El código de la app no
+cambió desde `bb3855937`, así que las capturas siguen valiendo.
+
 ## Las capturas
 
 - `half-way-{320,390}-{light,dark}.png`: dedo apoyado, fila a la mitad, Collect en el borde.
@@ -32,8 +36,9 @@ falta cambiar `SlidingRow`.
 - Solo Chromium. No se probó Safari ni un teléfono.
 - El `:active` de las capturas `pressed` está forzado con DevTools.
 - El caso de Atrás es un dedo que baja sobre la franja izquierda de una fila abierta y arrastra a
-  la derecha: comprueba que la fila no se mueve, que no aparece la señal y que no se abre nada.
-  Chromium no tiene el gesto del sistema, así que no prueba que el teléfono vuelva atrás.
+  la derecha: comprueba que la fila no se mueve con el dedo apoyado, que no aparece la señal y que
+  no se abre nada. Al levantar el dedo la fila se cierra, como con cualquier toque fuera de la
+  acción. Chromium no tiene el gesto del sistema, así que no prueba que el teléfono vuelva atrás.
 
 ## Lo que solo puede mostrar un iPhone real
 
