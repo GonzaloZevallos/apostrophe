@@ -119,7 +119,7 @@ Sin la opción, la estructura de la fila, el ancho que se puede recorrer y su co
 
 El uso con teclado y con lector de pantalla no cambia: una acción que recibe el foco abre la fila solo hasta el ancho de la propia acción.
 
-La señal se marca en la fila con el atributo `data-full-slide`, que `SlidingRow.tsx` escribe directamente en el DOM, como `data-slid`.
+La señal se marca en la fila con el atributo `data-full-slide`, que `slidingRowFullSlide.ts` escribe directamente en el DOM, como `SlidingRow.tsx` escribe `data-slid`.
 
 ### El aspecto del contenido mientras la fila se mueve
 
