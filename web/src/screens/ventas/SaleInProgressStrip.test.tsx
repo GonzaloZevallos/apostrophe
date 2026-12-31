@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { SALES_TEXT } from '../../copy/sales'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { resolveKey } from '../../i18n/resolve'
+import { englishBundle } from '../../i18n/resources'
 import SaleInProgressStrip from './SaleInProgressStrip'
 
 function renderStrip(props: { n: number; total: number; repricing: boolean }, onBack = vi.fn()) {
@@ -13,7 +15,7 @@ function renderStrip(props: { n: number; total: number; repricing: boolean }, on
       <SaleInProgressStrip
         words={{
           saleInProgress: SALES_TEXT.saleInProgress,
-          back: SALES_TEXT.back,
+          back: resolveKey(englishBundle(), 'onboarding:back'),
           products: SALES_TEXT.products(props.n),
           name: (amount) => SALES_TEXT.saleInProgressName(SALES_TEXT.products(props.n), amount),
         }}

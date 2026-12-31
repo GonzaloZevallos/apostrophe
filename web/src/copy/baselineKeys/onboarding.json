@@ -41,5 +41,8 @@
   "onboarding.ts:ONBOARDING_TEXT.varietyMany": { "key": "onboarding:varieties_other", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryOne": { "key": "onboarding:entries_one", "fill": {"count": ""}, "trim": true },
   "onboarding.ts:ONBOARDING_TEXT.entryMany": { "key": "onboarding:entries_other", "fill": {"count": ""}, "trim": true },
-  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
+  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" },
+  "onboarding.ts:DISCARD_DETAIL": { "key": "onboarding:discardDetail" },
+  "onboarding.ts:ONBOARDING_TEXT.back": { "key": "onboarding:back" },
+  "sales.ts:SALES_TEXT.back": { "key": "onboarding:back" }
 }
