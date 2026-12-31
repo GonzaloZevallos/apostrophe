@@ -52,6 +52,16 @@
   scroll-snap-align: end;
 }
 
+/* A slid row (`data-slid`, set by SlidingRow.tsx) paints no fill on its content, pressed or focused:
+ * in motion it would touch the text and stop short of the action. (0,4,1) beats the pressed group
+ * and the phone's focused row in app.css. */
+.sliding-row[data-list-row][data-slid] .sliding-row__content > a,
+.sliding-row[data-list-row][data-slid] .sliding-row__content > button {
+  background-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
 /* The revealed action (owner's Design 1: A). Every action selector starts with the row and its
  * actions group, so it beats .boton and .boton-icono whatever the import order. 80px, 20px, 13px,
  * weight 600 and the 3px ring have no token and are literal on purpose. */
@@ -81,6 +91,13 @@
   touch-action: manipulation;
 }
 
+/* A row can be pulled past its end, so the last action paints its own fill to the screen's edge. A
+ * shadow adds no scrollable width, and a spread equal to the offset starts it at the button's left
+ * edge, so it covers no earlier action. */
+.sliding-row .sliding-row__actions > .sliding-row__action:last-child {
+  box-shadow: 100vw 0 0 100vw var(--boton);
+}
+
 /* Boton wraps a plain-text word in this span, a nowrap row in app.css. */
 .sliding-row .sliding-row__actions > .sliding-row__action .boton__contenido {
   display: flex;
@@ -107,12 +124,21 @@
   transition: none;
 }
 
+.sliding-row .sliding-row__actions > .sliding-row__action:last-child:active:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: inset 0 0 0 3px var(--papel), 100vw 0 0 100vw var(--boton);
+}
+
 /* A disabled main .boton takes these same three values from its own, more specific rule in app.css. */
 .sliding-row .sliding-row__actions > .sliding-row__action:disabled,
 .sliding-row .sliding-row__actions > .sliding-row__action[aria-disabled='true'] {
   background-color: var(--acento-suave);
   color: var(--acento);
   opacity: 1;
+}
+
+.sliding-row .sliding-row__actions > .sliding-row__action:last-child:disabled,
+.sliding-row .sliding-row__actions > .sliding-row__action:last-child[aria-disabled='true'] {
+  box-shadow: 100vw 0 0 100vw var(--acento-suave);
 }
 
 /* Focus outlines: the row clips what is drawn outside it, so all of them go inside. On an

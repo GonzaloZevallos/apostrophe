@@ -36,7 +36,9 @@ export function refusalWalkProblems(
   for (const [source, mapping] of Object.entries(mappings)) {
     if (isRowsMapping(mapping)) {
       problems.push(`${source}: mapped by rows, which the walk does not prove`)
-      for (const item of mapping.rows) used.add(item.key)
+      for (const item of mapping.rows) {
+        if ('key' in item) used.add(item.key)
+      }
     } else used.add(mapping.key)
   }
   const bundle = en['refusals']

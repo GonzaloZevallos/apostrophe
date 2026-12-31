@@ -49,6 +49,7 @@ const ARCHIVED = {
   archived: true,
   unit: 'gram',
   current_price: null,
+  photo_version: null,
 } satisfies Variety
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {

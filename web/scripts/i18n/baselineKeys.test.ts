@@ -395,9 +395,41 @@ describe('rows: a fill holds the unplaced arguments and their separators, never 
 
   test.each([
     ['an object', { total: 1 }],
-    ['a list', ['1']],
+    ['a list', [['1']]],
     ['the mark of undefined', { $undefined: true }],
   ])('refuses %s left unplaced', (_what, value) => {
+    expect(judged(['a', value], ['name', null], undefined, 'a')).toEqual(['a.ts:f row 0: argument 1 cannot be left unplaced'])
+  })
+
+  test('an unplaced list counts as its elements, each in a fill, around words the key holds', () => {
+    const entry: Entry = { source: 'a.ts:f', args: [[8, 9, 10]], text: '8, 9 or 10' }
+    const item = { key: 'x:f', params: [null], fill: { name: '8, 9', amount: '10' } }
+
+    expect(mappingProblems(only('a.ts:f', { rows: [item] }), [entry], { x: { f: '{{name}} or {{amount}}' } })).toEqual([])
+  })
+
+  test('an empty list needs no fill, and an empty element neither', () => {
+    expect(judged(['a', []], ['name', null], undefined, 'a')).toEqual([])
+    expect(judged(['a', ['']], ['name', null], undefined, 'a')).toEqual([])
+  })
+
+  test.each([
+    ['one element', ['1']],
+    ['several elements', ['1', '2']],
+  ])('a list of %s in no fill is one problem', (_what, list) => {
+    expect(judged(['a', list], ['name', null], undefined, 'a')).toEqual(['a.ts:f row 0: argument 1 is in no fill'])
+  })
+
+  test('each occurrence in a list is matched once', () => {
+    expect(judged(['a', ['5', 5]], ['name', null], ' 5 · 5', 'a 5 · 5')).toEqual([])
+    expect(judged(['a', ['5', 5]], ['name', null], ' 5', 'a 5')).toEqual(['a.ts:f row 0: argument 1 is in no fill'])
+  })
+
+  test.each([
+    ['a boolean', [true]],
+    ['a null', [null]],
+    ['an object', ['1', { total: 1 }]],
+  ])('refuses a list holding %s left unplaced', (_what, value) => {
     expect(judged(['a', value], ['name', null], undefined, 'a')).toEqual(['a.ts:f row 0: argument 1 cannot be left unplaced'])
   })
 
@@ -443,6 +475,71 @@ describe('rows: every name is placed by the key', () => {
     const files = only('a.ts:f', { rows: [{ key: 'x:absent', params: ['amount', 'name'] }] })
 
     expect(mappingProblems(files, [entry], bundle)).toEqual(['a.ts:f row 0: x:absent: no such key'])
+  })
+})
+
+describe('rows: a data row echoes its argument and has no key', () => {
+  const bundle = { x: { renews: 'Renews on {{date}}' } }
+  const echo = (...args: unknown[]): Entry => ({ source: 'a.ts:f', args, text: String(args[0]) })
+  const data = { data: true as const }
+  const renews = { key: 'x:renews', params: ['date'] }
+  const NOT_DATA = 'a.ts:f row 0: a data row has one argument, a text or a list of texts and numbers, and renders it'
+  const problemsOf = (entry: Entry): string[] => mappingProblems(only('a.ts:f', { rows: [data] }), [entry], bundle)
+
+  test('is parsed with the mapping', () => {
+    expect(parseMappings('x.json', '{"a.ts:f":{"rows":[{"data":true},{"key":"x:a"}]}}').mappings['a.ts:f']).toEqual({ rows: [{ data: true }, { key: 'x:a' }] })
+  })
+
+  test.each([
+    ['a key beside it', '{"data":true,"key":"x:a"}', 'x.json: a.ts:f item 0 holds data and another field'],
+    ['params beside it', '{"data":true,"params":[]}', 'x.json: a.ts:f item 0 holds data and another field'],
+    ['a value that is false', '{"data":false}', 'x.json: a.ts:f item 0 data is not true'],
+    ['a value that is a text', '{"data":"Rosa"}', 'x.json: a.ts:f item 0 data is not true'],
+  ])('is refused with %s', (_what, item, message) => {
+    expect(() => parseMappings('x.json', `{"a.ts:f":{"rows":[${item}]}}`)).toThrow(new Error(message))
+  })
+
+  test.each([
+    ['a text', echo('xx')],
+    ['a list of one number', echo([9])],
+    ['an empty list', echo([])],
+  ])('passes on %s, and is listed apart from the key rows', (_what, entry) => {
+    const files = only('a.ts:f', { rows: [data] })
+
+    expect(problemsOf(entry)).toEqual([])
+    expect(mappedRows(files, [entry])).toEqual({ rows: [], data: [{ source: 'a.ts:f', index: 0 }], problems: [] })
+  })
+
+  test.each([
+    ['a list rendered with words', { source: 'a.ts:f', args: [[8, 9]], text: '8 or 9' }],
+    ['another text than the argument', { source: 'a.ts:f', args: ['xx'], text: 'yy' }],
+    ['a number', echo(9)],
+    ['null', echo(null)],
+    ['a list holding a list', echo([[9]])],
+    ['two arguments', echo('xx', 'xx')],
+    ['no args', { source: 'a.ts:f', args: null, text: '' }],
+  ])('refuses %s', (_what, entry) => {
+    expect(problemsOf(entry)).toEqual([NOT_DATA])
+    expect(mappedRows(only('a.ts:f', { rows: [data] }), [entry]).data).toEqual([])
+  })
+
+  const mixed: Entry[] = [echo('Rosa'), { source: 'a.ts:f', args: ['28/09'], text: 'Renews on 28/09' }]
+
+  test('mixed with key items, each passes by its own rule', () => {
+    const files = only('a.ts:f', { rows: [data, renews] })
+
+    expect(mappingProblems(files, mixed, bundle)).toEqual([])
+    expect(mappedRows(files, mixed).rows.map((row) => row.index)).toEqual([1])
+  })
+
+  const reworded: Entry[] = [echo('Rosa'), { source: 'a.ts:f', args: ['28/09'], text: 'Ends on 28/09' }]
+
+  test.each([
+    ['a wrong number of items', mixed, [data], 'a.ts:f: 1 items against 2 rows'],
+    ['an unknown key', mixed, [data, { key: 'x:absent', params: ['date'] }], 'a.ts:f row 1: x:absent: no such key'],
+    ['a differing text', reworded, [data, renews], 'a.ts:f row 1: renders another text in en'],
+  ])('mixed with key items, reports %s', (_what, entries, rows, problem) => {
+    expect(mappingProblems(only('a.ts:f', { rows }), entries, bundle)).toEqual([problem])
   })
 })
 

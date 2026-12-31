@@ -8,12 +8,15 @@
 
 import type { Browser, Page } from '@playwright/test'
 import { HOME, LOGIN } from '../src/routes.js'
-import { BRAKE_MESSAGE, FORGOT_SHEET_TEXT } from '../src/copy/auth.js'
+import { ENGLISH_STATIC } from '../src/i18n/englishStatic.ts'
+import { resolveKey } from '../src/i18n/resolve.ts'
 import { expect, test, withToastRecorder } from './fixtures.js'
 import { expectBusinessNameOnPhone, signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
 
 const FORGOT = 'Forgot your password?'
+const BRAKE_MESSAGE = resolveKey(ENGLISH_STATIC, 'auth:brakeMessage')
+const WHAT_TO_ASK = resolveKey(ENGLISH_STATIC, 'auth:forgotSheet.whatToAsk')
 const PHONES = [
   { width: 320, height: 568 },
   { width: 375, height: 812 },
@@ -116,7 +119,7 @@ for (const scheme of SCHEMES) {
     await page.getByLabel('Password', { exact: true }).fill('equivocada123')
 
     await page.getByRole('button', { name: FORGOT }).click()
-    await expect(page.getByRole('dialog', { name: FORGOT })).toContainText(FORGOT_SHEET_TEXT.whatToAsk)
+    await expect(page.getByRole('dialog', { name: FORGOT })).toContainText(WHAT_TO_ASK)
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByLabel('Email address', { exact: true })).toHaveValue('ana@example.com')

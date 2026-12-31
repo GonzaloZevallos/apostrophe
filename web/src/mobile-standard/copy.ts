@@ -10,6 +10,13 @@ import type { Refusal } from '../i18n/refusalKeys.ts'
 import { type Args, resolveKey } from '../i18n/resolve.ts'
 import type { CopyKey } from '../i18n/resources.generated.ts'
 
+type AuthKey = Extract<CopyKey, `auth:${string}`>
+
+/** The English text of an `auth:` key, `{{name}}` filled from `args`. */
+export function auth(key: AuthKey, args?: Args): string {
+  return resolveKey(ENGLISH_STATIC, key, args)
+}
+
 type CommonKey = Extract<CopyKey, `common:${string}`>
 
 /** The English text of a `common:` key, `{{name}}` filled from `args`. */
