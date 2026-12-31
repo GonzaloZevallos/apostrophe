@@ -5,7 +5,7 @@
  * expectation is a figure the fixture or the case itself carries.
  */
 
-import { describe, expect, test } from 'vitest'
+import { describe, expect, onTestFinished, test } from 'vitest'
 import analysisFixture from '../api/fixtures/analysis.json'
 import { analysisMixed } from '../api/fixtures/unitVariants'
 import {
@@ -23,8 +23,10 @@ import {
   SHORTFALL_LABEL,
 } from '../copy/analysis'
 import { COMMON_TEXT } from '../copy/common'
+import inicioPseudo from '../copy/locales/en-XA/inicio.json'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { formatGrams, moneyFormatter } from '../format/money'
+import { addFixtureNamespace, removeFixtureNamespace, testT, testTIn } from '../i18n/testing'
 import { BEST_WEEK_MARK } from './analisis/marks'
 import {
   type AmountFigure,
@@ -40,7 +42,7 @@ import {
 
 const money = moneyFormatter({ symbol: '$', decimals: 0 })
 const NO_SALES = 'No sales'
-const figuresOf = (period: AnalysisWeekView | AnalysisMonthRowView) => withNoSales(periodFigures(period, money), NO_SALES)
+const figuresOf = (period: AnalysisWeekView | AnalysisMonthRowView) => withNoSales(periodFigures(period, money, testT), NO_SALES)
 
 /** The amount figures of a reading, narrowed with the one guard: only these have `parts`. */
 const amountsOf = (figures: PeriodFigure[]): AmountFigure[] => figures.filter(isAmountFigure)
@@ -256,7 +258,7 @@ describe('a Business that sells by more than the gram', () => {
         ],
       },
     }
-    const profit = periodFigures(period, money)
+    const profit = periodFigures(period, money, testT)
       .filter(isAmountFigure)
       .find((figure) => figure.kind === 'profit')
     expect(profit?.parts.marker).toBe(ANALYSIS_TEXT.pendingSuffix('3\u00a0u'))
@@ -269,7 +271,7 @@ describe('the Gift cost under "You gave away"', () => {
     { unit: 'unit' as const, quantity: 3 },
   ]
   const gifted = (gift_cost: GiftCostView) =>
-    periodFigures({ ...week, gift_cost }, money)
+    periodFigures({ ...week, gift_cost }, money, testT)
       .filter(isAmountFigure)
       .find((entry) => entry.kind === 'gifted')
 
@@ -310,12 +312,12 @@ describe('the Gift cost under "You gave away"', () => {
       pending_by_unit: kgAndUnit,
     }
     const period = { ...week, gift_cost }
-    const row = (card: CardProps) => amountRowsOf(card).find((entry) => entry.before === `${ANALYSIS_TEXT.regalaste} `)
+    const row = (card: CardProps) => amountRowsOf(card).find((entry) => entry.before === 'You gave away ')
     const weekRow = row(weekCard(period, figuresOf(period), false, money))
     const monthRow = row(monthCard({ ...period, month: '2026-09' }, figuresOf(period), money))
     expect(weekRow).toEqual({
       kind: 'amount',
-      before: `${ANALYSIS_TEXT.regalaste} `,
+      before: 'You gave away ',
       figure: money.money(1200),
       after: '',
       pending: ANALYSIS_TEXT.pendingSuffix('1,5\u00a0kg · 3\u00a0u'),
@@ -325,7 +327,7 @@ describe('the Gift cost under "You gave away"', () => {
 })
 
 describe('periodFigures', () => {
-  const kinds = (period: AnalysisWeekView) => periodFigures(period, money).map((figure) => figure.kind)
+  const kinds = (period: AnalysisWeekView) => periodFigures(period, money, testT).map((figure) => figure.kind)
 
   test('order: average sale, sold, gifted, cost of goods, expenses, purchases, profit, cash', () => {
     expect(kinds(week)).toEqual([
@@ -359,16 +361,16 @@ describe('periodFigures', () => {
       'profit',
       'cash',
     ])
-    const labels = amountsOf(periodFigures(full, money)).map((figure) => figure.before)
+    const labels = amountsOf(periodFigures(full, money, testT)).map((figure) => figure.before)
     expect(labels.slice(3, 6)).toEqual([`${SHORTFALL_LABEL} `, 'Gifts ', 'Own use '])
   })
 
   test('each figure reads as the API sent it, with its own words', () => {
-    const figures = periodFigures(week, money)
+    const figures = periodFigures(week, money, testT)
     expect(figures[1]).toEqual({ kind: 'sold', sold: week.sold })
     expect(amountsOf(figures).map((figure) => [figure.before, figure.parts.amount, figure.after])).toEqual([
       [`${ANALYSIS_TEXT.ventaPromedio} `, money.money(30000), ''],
-      [`${ANALYSIS_TEXT.regalaste} `, money.money(1200), ''],
+      ['You gave away ', money.money(1200), ''],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000), ''],
       [ANALYSIS_TEXT.gastos, money.money(5000), ''],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000), ''],
@@ -378,7 +380,7 @@ describe('periodFigures', () => {
   })
 
   test('a null Average sale has no amount, never "$ 0"; withNoSales fills in the words', () => {
-    const figures = periodFigures({ ...week, average_sale: null }, money)
+    const figures = periodFigures({ ...week, average_sale: null }, money, testT)
     expect(amountsOf(figures)[0]?.parts).toEqual({
       amount: null,
       marker: '',
@@ -394,12 +396,19 @@ describe('periodFigures', () => {
   })
 
   test('withNoSales leaves a real Average sale alone', () => {
-    const figures = periodFigures(week, money)
+    const figures = periodFigures(week, money, testT)
     expect(withNoSales(figures, NO_SALES)).toEqual(figures)
   })
 
+  test('the gifted words come from the t the caller passes', () => {
+    addFixtureNamespace('inicio', inicioPseudo, 'en-XA')
+    onTestFinished(() => removeFixtureNamespace('inicio', 'en-XA'))
+    const figures = amountsOf(periodFigures(week, money, testTIn('en-XA')))
+    expect(figures.find((figure) => figure.kind === 'gifted')?.before).toBe(`${inicioPseudo.regalaste} `)
+  })
+
   test('Purchases of 0 is a real amount', () => {
-    const purchases = periodFigures({ ...week, purchases: 0 }, money)
+    const purchases = periodFigures({ ...week, purchases: 0 }, money, testT)
       .filter(isAmountFigure)
       .find((figure) => figure.kind === 'purchases')
     expect(purchases?.parts.amount).toBe(money.money(0))
@@ -407,7 +416,7 @@ describe('periodFigures', () => {
   })
 
   test('a fully pending cost has only its grams; a partly pending one adds them to the amount', () => {
-    const all = periodFigures({ ...week, cost_of_goods: cost(0, 4, true) }, money)
+    const all = periodFigures({ ...week, cost_of_goods: cost(0, 4, true) }, money, testT)
     expect(all.filter(isAmountFigure).find((figure) => figure.kind === 'costOfGoods')?.parts).toEqual({
       amount: null,
       marker: ANALYSIS_TEXT.noCostAlone(formatGrams(4)),
@@ -420,6 +429,7 @@ describe('periodFigures', () => {
         profit: { amount: 85000, pending_by_unit: grams(2.5) },
       },
       money,
+      testT,
     )
     const marker = ANALYSIS_TEXT.pendingSuffix(formatGrams(2.5))
     expect(part.filter(isAmountFigure).find((figure) => figure.kind === 'costOfGoods')?.parts).toMatchObject({
@@ -440,7 +450,7 @@ describe('periodFigures', () => {
       pending: true,
       pending_by_unit: grams(3),
     }
-    const figure = periodFigures({ ...week, withdrawals: [line] }, money)
+    const figure = periodFigures({ ...week, withdrawals: [line] }, money, testT)
       .filter(isAmountFigure)
       .find((entry) => entry.kind === 'withdrawal')
     expect(figure?.parts).toEqual({
@@ -451,7 +461,7 @@ describe('periodFigures', () => {
   })
 
   test('negative profit and cash keep their minus sign', () => {
-    const figures = periodFigures({ ...week, profit: { amount: -4000, pending_by_unit: [] }, cash: -15000 }, money)
+    const figures = periodFigures({ ...week, profit: { amount: -4000, pending_by_unit: [] }, cash: -15000 }, money, testT)
     expect(figures.filter(isAmountFigure).find((figure) => figure.kind === 'profit')?.parts.amount).toBe(
       money.money(-4000),
     )
@@ -470,7 +480,7 @@ describe('weekCard', () => {
     expect(card.rows[1]).toEqual({ kind: 'sold', sold: week.sold })
     expect(amountRowsOf(card).map((row) => [row.before, row.figure])).toEqual([
       [`${ANALYSIS_TEXT.ventaPromedio} `, money.money(30000)],
-      [`${ANALYSIS_TEXT.regalaste} `, money.money(1200)],
+      ['You gave away ', money.money(1200)],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000)],
       [ANALYSIS_TEXT.gastos, money.money(5000)],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000)],
@@ -542,7 +552,7 @@ describe('the Sold figure of a period', () => {
 
   test('carries the period Sold as read, and isAmountFigure refuses it', () => {
     expect(mixedWeek.sold.byUnit.map((entry) => entry.unit)).toEqual(['unit', 'kilogram'])
-    const figures = periodFigures(mixedWeek, money)
+    const figures = periodFigures(mixedWeek, money, testT)
     const sold = figures.find((entry) => entry.kind === 'sold')
     expect(sold).toEqual({ kind: 'sold', sold: mixedWeek.sold })
     expect(sold !== undefined && isAmountFigure(sold)).toBe(false)
@@ -550,7 +560,7 @@ describe('the Sold figure of a period', () => {
   })
 
   test('withNoSales leaves it alone and the card row carries the same Sold', () => {
-    const figures = periodFigures(mixedWeek, money)
+    const figures = periodFigures(mixedWeek, money, testT)
     expect(withNoSales(figures, NO_SALES)).toEqual(figures)
     const card = weekCard(mixedWeek, withNoSales(figures, NO_SALES), false, money)
     expect(card.rows[1]).toEqual({ kind: 'sold', sold: mixedWeek.sold })

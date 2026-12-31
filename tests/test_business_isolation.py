@@ -19,7 +19,8 @@ list bodies before and after B's call catches that even when no single-record re
 would.
 """
 
-from collections.abc import Callable, Iterator
+from base64 import b64encode
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -50,6 +51,7 @@ from app.onboarding.domain.onboarding import Onboarding
 from app.payments.adapters import router as payments_router_module
 from app.payments.adapters.sql_payments import SqlPayments
 from app.payments.adapters.tables import PaymentRow
+from app.products.adapters.tables import ProductRow
 from app.results.domain.periods import periods as compute_periods
 from app.settings import Settings
 from app.shared.calendar import Month
@@ -68,6 +70,7 @@ from tests.conftest import (
 from tests.fakes.archive import archive_by_hand
 from tests.fakes.telegram import FakeTelegram
 from tests.payment_body import payment_body
+from tests.product_photo.conftest import picture, store
 
 MARKER = "zz-isolation-marker"
 
@@ -391,7 +394,14 @@ SEEDERS: list[Callable[[TestClient], dict[str, int]]] = [
     seed_first_run,
 ]
 
+# A usable photo, so that another business's 404 comes from isolation and not from a bad image.
+_PHOTO = picture("sweep")
+
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
+    ("PUT", "/api/products/{product_id}/photo"): {
+        "photo": b64encode(_PHOTO.photo).decode("ascii"),
+        "thumbnail": b64encode(_PHOTO.thumbnail).decode("ascii"),
+    },
     ("POST", "/api/products"): {"name": "Another variety"},
     ("PATCH", "/api/products/{product_id}"): {"name": "Renamed", "unit": "kilogram"},
     ("POST", "/api/products/{product_id}/prices"): {
@@ -470,6 +480,7 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "emoji": None,
         "indica_share": 50,
         "aroma": "another aroma",
+        "description": "another description",
     },
     ("PUT", "/catalog/header-footer"): {
         "header": "another header",
@@ -617,7 +628,17 @@ def seed_customer_type_price(engine: Engine, names: dict[str, int]) -> None:
         session.commit()
 
 
-def _concrete(path: str, names: dict[str, int]) -> str:
+@pytest.fixture
+def addresses(seeded: dict[str, int], engine: Engine) -> Mapping[str, int | str]:
+    """The seeded names plus the `version` of a real photo of A's seeded Product, stored once
+    every seeder has run. It goes through the repository, which needs no request."""
+    with Session(engine) as session:
+        business_id = session.get_one(ProductRow, seeded["product_id"]).business_id
+    version = store(engine, seeded["product_id"], picture("isolation"), business_id)
+    return {**seeded, "version": version}
+
+
+def _concrete(path: str, names: Mapping[str, int | str]) -> str:
     for name, value in names.items():
         path = path.replace(f"{{{name}}}", str(value))
     assert "{" not in path, f"no seeder names the parameters of {path}"
@@ -655,7 +676,7 @@ def _assert_a_lists_unchanged(business_a: TestClient, before: dict[str, Any]) ->
 def _assert_another_business_cannot_reach_a_record(
     business_a: TestClient,
     business_b: TestClient,
-    seeded: dict[str, int],
+    addresses: Mapping[str, int | str],
     method: str,
     path: str,
 ) -> None:
@@ -663,11 +684,13 @@ def _assert_another_business_cannot_reach_a_record(
     comparison against a deliberately broken route, instead of a copy of it."""
     before = _lists_snapshot(business_a)
 
-    response = business_b.request(method, _concrete(path, seeded), json=BODIES.get((method, path)))
+    response = business_b.request(
+        method, _concrete(path, addresses), json=BODIES.get((method, path))
+    )
 
     assert response.status_code == 404, response.text
     for read in [p for m, p in BY_ID if m == "GET"]:
-        assert business_a.get(_concrete(read, seeded)).status_code == 200
+        assert business_a.get(_concrete(read, addresses)).status_code == 200
     _assert_a_lists_unchanged(business_a, before)
 
 
@@ -690,11 +713,11 @@ def _assert_a_business_s_write_touches_only_its_own_business(
 def test_another_business_cannot_reach_a_record(
     business_a: TestClient,
     business_b: TestClient,
-    seeded: dict[str, int],
+    addresses: Mapping[str, int | str],
     method: str,
     path: str,
 ) -> None:
-    _assert_another_business_cannot_reach_a_record(business_a, business_b, seeded, method, path)
+    _assert_another_business_cannot_reach_a_record(business_a, business_b, addresses, method, path)
 
 
 @pytest.fixture
@@ -1119,10 +1142,33 @@ def test_another_business_cannot_look_up_with_the_saved_token_of_a_business(
     assert MARKER not in other.text
 
 
-def test_the_list_check_catches_a_write_that_a_bare_404_check_would_miss(
+def test_another_business_cannot_send_a_test_with_the_saved_settings_of_a_business(
     business_a: TestClient,
     business_b: TestClient,
     seeded: dict[str, int],
+    telegram: FakeTelegram,
+) -> None:
+    """The saved-test send takes the token and the chat of the caller's own business
+    only: B, with none, reaches Telegram with nothing of A's."""
+    telegram.calls.clear()
+
+    other = business_b.post("/pinned-catalog/test/saved", json={})
+
+    assert other.status_code == 422, other.text
+    assert other.json()["code"] == "pinned_catalog.token_required"
+    assert telegram.calls == []
+    assert MARKER not in other.text
+    own = business_a.post("/pinned-catalog/test/saved", json={})
+    assert own.status_code == 204, own.text
+    assert [call[:3] for call in telegram.calls] == [
+        ("send", f"{MARKER}:bot-token", f"{MARKER} own chat")
+    ]
+
+
+def test_the_list_check_catches_a_write_that_a_bare_404_check_would_miss(
+    business_a: TestClient,
+    business_b: TestClient,
+    addresses: Mapping[str, int | str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Proven negative (CODING_STANDARDS §5): before trusting the before/after list
@@ -1155,7 +1201,7 @@ def test_the_list_check_catches_a_write_that_a_bare_404_check_would_miss(
         _assert_another_business_cannot_reach_a_record(
             business_a,
             business_b,
-            seeded,
+            addresses,
             "DELETE",
             "/expense-categories/{category_id}",
         )
@@ -1628,7 +1674,7 @@ def test_another_business_gets_404_deleting_an_on_the_spot_payment(
 def test_the_delete_check_catches_a_payment_delete_that_ignores_business(
     business_a: TestClient,
     business_b: TestClient,
-    seeded: dict[str, int],
+    addresses: Mapping[str, int | str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Proven negative (CODING_STANDARDS §5), modelled on the expense-category proof
@@ -1651,7 +1697,7 @@ def test_the_delete_check_catches_a_payment_delete_that_ignores_business(
 
     with pytest.raises(AssertionError):
         _assert_another_business_cannot_reach_a_record(
-            business_a, business_b, seeded, "DELETE", "/payments/{payment_id}"
+            business_a, business_b, addresses, "DELETE", "/payments/{payment_id}"
         )
 
 
@@ -1872,22 +1918,22 @@ def test_another_business_reads_none_of_the_archived_catalog_attributes(
 def test_each_business_reads_only_its_own_product_description(
     business_a: TestClient, business_b: TestClient, engine: Engine
 ) -> None:
-    """No route accepts a description, so each Business's is written to the column."""
+    """Each Business saves its own through the route and reads only that one back."""
     owners = [(business_a, f"Ours {MARKER}"), (business_b, "Theirs")]
     ids = []
     for business, description in owners:
         variety = business.post("/api/products", json={"name": "Described"}).json()
         saved = business.put(
             f"/catalog/products/{variety['id']}",
-            json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+            json={
+                "shown": True,
+                "emoji": None,
+                "indica_share": None,
+                "aroma": None,
+                "description": description,
+            },
         )
         assert saved.status_code == 200, saved.text
-        with engine.begin() as connection:
-            written = connection.execute(
-                text("UPDATE catalog_attribute SET description = :stored WHERE variety_id = :id"),
-                {"stored": description, "id": variety["id"]},
-            )
-            assert written.rowcount == 1
         ids.append(variety["id"])
 
     for business, description in owners:
@@ -1900,6 +1946,27 @@ def test_each_business_reads_only_its_own_product_description(
     for business, description in owners:
         archived = business.get("/catalog/archived").json()
         assert [r["description"] for r in archived] == [description]
+
+
+def test_b_cannot_change_the_description_of_as_product(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    variety = business_a.post("/api/products", json={"name": "Described"}).json()
+    body = {"shown": True, "emoji": None, "indica_share": None, "aroma": None}
+    saved = business_a.put(
+        f"/catalog/products/{variety['id']}", json=body | {"description": f"Ours {MARKER}"}
+    )
+    assert saved.status_code == 200, saved.text
+
+    for description in ("Theirs", None):
+        refused = business_b.put(
+            f"/catalog/products/{variety['id']}", json=body | {"description": description}
+        )
+        assert refused.status_code == 404, refused.text
+        assert refused.json()["code"] == "catalog.variety_not_found"
+
+    (row,) = business_a.get("/catalog").json()["products"]
+    assert row["description"] == f"Ours {MARKER}"
 
 
 def _priced_variety(client: TestClient) -> int:

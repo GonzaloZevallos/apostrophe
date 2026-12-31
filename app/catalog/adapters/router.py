@@ -25,12 +25,14 @@ from app.catalog.application.ports import (
     CatalogMoneyFormat,
     CatalogPricingSettings,
     CatalogWordsSource,
+    Keep,
 )
 from app.catalog.application.read_archived import read_archived
 from app.catalog.application.read_catalog import read_catalog
 from app.catalog.application.read_product_text import read_product_text
 from app.catalog.domain.errors import (
     AromaTooLong,
+    DescriptionTooLong,
     EmojiInvalid,
     FooterTooLong,
     HeaderTooLong,
@@ -113,7 +115,17 @@ LanguageDep = Annotated[CatalogLanguage, Depends(get_language)]
 as_http = TranslateErrors(
     [
         (404, (CatalogVarietyNotFound, ProductNotFound, ProductArchived)),
-        (422, (EmojiInvalid, IndicaShareInvalid, AromaTooLong, HeaderTooLong, FooterTooLong)),
+        (
+            422,
+            (
+                EmojiInvalid,
+                IndicaShareInvalid,
+                AromaTooLong,
+                DescriptionTooLong,
+                HeaderTooLong,
+                FooterTooLong,
+            ),
+        ),
     ]
 )
 
@@ -187,6 +199,7 @@ def put_variety_attributes(
                 body.emoji,
                 body.indica_share,
                 body.aroma,
+                body.description if "description" in body.model_fields_set else Keep.KEEP,
                 today,
             )
         except CatalogVarietyArchived as exc:

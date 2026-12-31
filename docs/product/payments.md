@@ -4,7 +4,7 @@
 
 Es el mismo job de "manejar mi negocio desde el celular" que el de cualquier otra capacidad. Reemplaza la única columna pagado/pendiente de la planilla. Saldar una deuda pisaba esa columna, así que no quedaba fecha de pago ni pago parcial.
 
-**Cuando** manejo mi negocio desde el celular entre pedidos o en medio del chat con un cliente, varias veces por día, **quiero** que la app esté armada según lo que hago de verdad y con qué frecuencia, **para poder** volver con el cliente en lugar de buscar entre menús. (El job de **Navigation**, navigation.md: acá lo sirve "Collect" en cada fila de deudor de Customers y de Home, que abre Record payment con el cliente elegido en 2 toques como máximo.)
+**Cuando** manejo mi negocio desde el celular entre pedidos o en medio del chat con un cliente, varias veces por día, **quiero** que la app esté armada según lo que hago de verdad y con qué frecuencia, **para poder** volver con el cliente en lugar de buscar entre menús. (El job de **Navigation**, navigation.md: acá lo sirve "Collect" en cada fila de deudor de Customers y de Home, que abre Record payment con el cliente elegido: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un deslizamiento y un toque ([sliding-row.md](sliding-row.md)).)
 
 **Cuando** un cliente me paga mientras charlo con él en el celular, **quiero** abrir Record payment desde su ficha o desde su fila de deudor, registrar el pago y volver enseguida a ese cliente, **para** ver que su Balance baja sin perder mi lugar. (Seguimiento de GH-46: en el celular Record payment es una **Sheet** sobre la pantalla desde la que se abrió, nunca una página propia, y esa pantalla conserva su posición de scroll.)
 
@@ -40,7 +40,7 @@ El dinero que un **Customer** entrega, y lo que cada Customer debe por eso: su *
 
 Criterios de éxito:
 
-1. **Rápido desde el celular**: un Payment se registra en menos de un minuto, con la fecha ya puesta en hoy. Record payment, con el Customer elegido, se abre en 2 toques como máximo desde cualquier **Tab root** ("Collect" en Customers o en Home). Pagar todo lo que se debe lleva un toque ("All"). Elegir el medio cuesta un paso: abrir el campo y tocar la opción.
+1. **Rápido desde el celular**: un Payment se registra en menos de un minuto, con la fecha ya puesta en hoy. Record payment, con el Customer elegido, se abre desde cualquier **Tab root** con "Collect" en Customers o en Home: en 2 toques como máximo desde Home y en la computadora, y desde Customers en el celular con un deslizamiento y un toque, más el toque de la pestaña desde otra Tab root. Pagar todo lo que se debe lleva un toque ("All"). Elegir el medio cuesta un paso: abrir el campo y tocar la opción.
 2. **Los Payments parciales andan solos, primero la deuda más vieja**: el vendedor nunca elige una Sale. Cada Payment posterior salda primero la Sale impaga más vieja del Customer, después la siguiente. Antes de guardar, el vendedor ve qué Sales salda y cuánto queda debiendo. Después de guardar, ve cuánto queda debiendo.
 3. **El Balance siempre es correcto**:
    - El Balance es igual a lo que se compró y no se pagó, menos los Payments, al peso.
@@ -244,12 +244,12 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 - **Su cabecera**: el Total owed, sin título de sección y sin la línea "N sales owing"; esa cantidad sigue en el bloque "Owed to you" de Home (results.md). La cantidad de Customers que deben está en el control, "Owed to you · N".
 - **Sus filas**: solo los Customers cuyo Balance es mayor que $0, en el orden de la lista de deudores: por Owing since (el más viejo primero), después el Balance mayor, después el nombre sin distinguir mayúsculas ni acentos, después el orden de registro.
   - Cada fila muestra el Balance en ámbar y "since dd/mm", nunca como chip.
-  - Cada fila lleva **"Collect"** (nombre accesible "Collect from <name>"), que abre Record payment con ese Customer ya elegido. Tocar el resto de la fila abre la ficha del Customer. En el celular, "Collect" y las opciones del control son blancos táctiles de al menos 44×44 (navigation.md, "Disposición en el celular").
+  - Cada fila lleva **"Collect"** (nombre accesible "Collect from <name>"), que abre Record payment con ese Customer ya elegido. Tocar el resto de la fila abre la ficha del Customer. En la computadora, y en Home en cualquier ancho, "Collect" está a la vista; en las filas de Customers en el celular se revela al deslizar la fila hacia la izquierda, y con teclado o lector de pantalla se llega sin deslizar ([sliding-row.md](sliding-row.md), GH-2455). En el celular, "Collect" y las opciones del control son blancos táctiles de al menos 44×44 (navigation.md, "Disposición en el celular").
   - El contenedor de las filas lleva `tabIndex=-1` y `data-place={OWED_PLACE}`: es el lugar de la vista para el foco.
 - **Nadie debe** (`debtor_count` 0): la vista dice solo un "Nobody owes you" fijo, sin nada para tocar, sin Total owed y sin lista vacía; esa línea es entonces el lugar para el foco (`tabIndex=-1`, `data-place={OWED_PLACE}`).
-- **Mientras la lectura está pendiente** no se muestra el Total owed, ninguna fila ni "Nobody owes you"; si falla, Customers muestra la lista plana de todos, con "Collect" en cada fila de quien debe (customers.md).
+- **Mientras la lectura está pendiente** no se muestra el Total owed, ninguna fila ni "Nobody owes you"; si falla, Customers muestra la lista plana de todos, con "Collect" en cada fila de quien debe (en el celular, al deslizarla; customers.md).
 - **La cabecera de Customers** no lleva ninguna cifra de deuda tocable: la vista misma está en pantalla.
-- **Búsqueda**: mientras se escribe una consulta, Customers deja el control de vistas y muestra una sola lista plana por nombre (customers.md); un Customer que debe conserva ahí su Balance, "owes you since dd/mm" y "Collect".
+- **Búsqueda**: mientras se escribe una consulta, Customers deja el control de vistas y muestra una sola lista plana por nombre (customers.md); un Customer que debe conserva ahí su Balance, "owes you since dd/mm" y "Collect" (en el celular, al deslizar su fila).
 - **Los Customers con Credit** nunca aparecen en la vista "Owed to you" y no cuentan en ninguna cifra. En la vista "All" muestran "Credit $ X" con el tratamiento neutro/azul, nunca verde ni ámbar.
 - Los tramos de antigüedad, el Customer type y las líneas por Sale todavía no se muestran: los mostrarán partes posteriores de GH-831. Las cantidades de Customers y de deudores sí se muestran, en el control de vistas.
 
@@ -287,7 +287,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 
 ![Record payment en el teléfono](../assets/screens/Cobro.webp)
 
-- **Se abre desde**: "Collect" en una fila de deudor de Customers (cualquiera de las dos vistas, los resultados de búsqueda o la lista plana) o del bloque "Owed to you" de Home, y "Record payment" en la ficha del Customer. Cada uno lo abre con ese Customer ya elegido.
+- **Se abre desde**: "Collect" en una fila de deudor de Customers (cualquiera de las dos vistas, los resultados de búsqueda o la lista plana; en el celular, al deslizar la fila) o del bloque "Owed to you" de Home, y "Record payment" en la ficha del Customer. Cada uno lo abre con ese Customer ya elegido.
 - **Una Sheet en el celular, un modal en la computadora** (navigation.md):
   - En el celular es una Sheet de pantalla completa dibujada con el único `Sheet` compartido (ADR-0062), sobre la pantalla desde la que se abrió (la ficha del Customer, Customers o Home), nunca una página propia. Esa pantalla queda debajo. No tiene manija ni deja asomar la pantalla de atrás.
   - En el celular la Sheet no tiene afuera: "Close" arriba y el gesto de volver del celular, que son la misma acción, son sus únicas salidas. Un toque en la franja de área segura junto a la barra de estado no hace nada.
@@ -307,7 +307,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - **Lo que nunca trae una fila a la vista**: "Close", Escape, tocar el fondo, descartar, un guardado que falla o se rechaza, y Record payment abierto desde Customers, Home o un link directo.
   - **Descartar con el guardado en curso**: si ese guardado después sale bien, la app no vuelve a navegar ni trae la fila a la vista, ni en ese momento ni en una visita posterior. El Payment queda registrado y cuenta en la cuenta y en el Balance la próxima vez que la ficha carga sus datos.
   - El refresco posterior al guardado actualiza las filas en su lugar y nunca reinicia el scroll.
-  - El foco vuelve al "Collect" (o "Record payment") que se tocó, sin mover la página; en Customers en el teléfono va al link de la fila del Customer ([payment-return.md](payment-return.md)).
+  - El foco vuelve al "Collect" (o "Record payment") que se tocó, sin mover la página; en Customers en el teléfono va al link de la fila del Customer, con todas las filas cerradas ([payment-return.md](payment-return.md)).
   - Cuando el Payment salda todo el Balance y la fila del Customer sale de "Owed to you", la lista queda en el mismo desplazamiento y las filas se cierran; nada salta arriba de todo. En Customers el foco va a la lista de la vista "Owed to you", o a "Nobody owes you" cuando ya nadie debe; en Home, a su título "Owed to you". Desde la vista "All", el Customer sigue en la lista: el foco va a su fila en el teléfono, y en la computadora, donde ya no hay "Collect", a la opción elegida del control ([payment-return.md](payment-return.md)).
   - Esto vale solo para este flujo; la restauración del scroll en el resto de la app no es parte de los pagos.
 - **La Sheet**:
@@ -387,7 +387,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 
 ## Métricas
 
-- **Tiempo de registro (criterio 1)**: un Payment se registra a través del front desde un viewport de celular en menos de 60 s. Desde Customers y desde Home, Record payment se abre con el Customer elegido en 2 toques como máximo. "All" completa todo el Balance en un toque. El medio suma como máximo un paso (abrir el campo, tocar la opción).
+- **Tiempo de registro (criterio 1)**: un Payment se registra a través del front desde un viewport de celular en menos de 60 s. Record payment se abre con el Customer elegido en 2 toques como máximo desde Home y en la computadora, y con un deslizamiento y un toque desde Customers en el celular (`web/e2e/tapBudget.spec.ts` cuenta el deslizamiento aparte; `web/e2e/clientesCobrar.spec.ts` usa un deslizamiento táctil real en "Owed to you" y en "All"; los tests de pantalla de `Clientes` y `TeDeben` cubren los cuatro estados de la lista). "All" completa todo el Balance en un toque. El medio suma como máximo un paso (abrir el campo, tocar la opción).
 - **Matriz de Settlement (criterios 2, 3)**: 100% aprobada. Cubre:
   - la deuda más vieja primero;
   - un Payment parcial;
@@ -417,20 +417,20 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 - **Aislamiento (criterio 7)**: toda ruta de Payment está en el barrido y responde 404 o vacío desde otro Business; la cuenta de un Customer de otro Business responde 404 (`tests/test_business_isolation.py`); un Payment con el medio de otro Business responde 404 y no escribe nada.
 - **Sin eco (criterio 7)**: ningún rechazo ni línea de log contiene un monto ni un nombre. Después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ninguno.
 - **Sin curl (criterio 8)**: una corrida end-to-end solo a través del front:
-  - registra un Payment desde "Collect" en Customers y desde "Collect" en Home, eligiendo el medio con el campo "Payment method";
+  - registra un Payment desde "Collect" en Customers (en el celular, tras deslizar la fila) y desde "Collect" en Home, eligiendo el medio con el campo "Payment method";
   - salda todo con "All";
   - registra un Payment parcial;
   - elimina un Payment;
   - lee la vista "Owed to you" de Customers y su Total owed, y elige la vista "All" para encontrar a un Customer que no debe.
 
   Los controles del estado de guardado en curso siguen como estaban.
-- **Sheet en el celular (criterio 9)**: una corrida end-to-end en un viewport de celular abre Record payment desde "Collect" en Customers, "Collect" en Home y el "Record payment" de la ficha. Verifica cuatro cosas:
+- **Sheet en el celular (criterio 9)**: una corrida end-to-end en un viewport de celular abre Record payment desde "Collect" en Customers (tras deslizar la fila), "Collect" en Home y el "Record payment" de la ficha. Verifica cuatro cosas:
   - es una Sheet con la pantalla de abajo todavía montada, no un cambio de pantalla;
   - "Close" vuelve a esa misma pantalla;
   - un guardado vuelve ahí con el Balance leído más bajo;
   - en un viewport de computadora, los mismos accesos abren un modal.
 - **Foco y texto escrito (GH-319)**: un test del front muestra el foco en el primer campo cuando se abre la Sheet del celular; un test de cambio de viewport (de celular a computadora y de vuelta) conserva el monto escrito; los tests de cambios sin guardar de Record payment pasan sin editarse sus aserciones; la lista de infractores del **Mobile check** no nombra ningún estado de Sheet recorrido de Record payment.
-- **Lugar conservado (criterio 9)**: una corrida end-to-end desplaza Customers y Home de modo que la fila de deudor tocada quede debajo de la primera pantalla, después abre Record payment y lo cierra, una vez con "Close" y una vez con un guardado parcial. Cada vez el desplazamiento queda sin cambios y el foco está en el "Collect" tocado, salvo en Customers en el teléfono, donde está en el link de la fila del Customer ([payment-return.md](payment-return.md)). Después de un guardado que salda todo el Balance, el desplazamiento queda sin cambios y el foco está en la lista de "Owed to you" (o en "Nobody owes you") en Customers, y en el título "Owed to you" en Home.
+- **Lugar conservado (criterio 9)**: una corrida end-to-end desplaza Customers y Home de modo que la fila de deudor tocada quede debajo de la primera pantalla, después abre Record payment y lo cierra, una vez con "Close" y una vez con un guardado parcial. Cada vez el desplazamiento queda sin cambios y el foco está en el "Collect" tocado, salvo en Customers en el teléfono, donde está en el link de la fila del Customer, con todas las filas cerradas ([payment-return.md](payment-return.md); `web/e2e/cobroHoja.spec.ts`, también con "Close" desde el teclado). Después de un guardado que salda todo el Balance, el desplazamiento queda sin cambios y el foco está en la lista de "Owed to you" (o en "Nobody owes you") en Customers, y en el título "Owed to you" en Home.
 - **La fila nueva a la vista (criterio 9, parte 2 de GH-1946)**: una corrida end-to-end a ancho de celular, sobre un Customer con una historia larga, guarda desde la ficha un Payment con fecha de hoy, uno con fecha anterior y uno con fecha anterior que salda toda la deuda. Las tres veces la fila queda entera dentro del viewport sin que el vendedor desplace nada, también después del refresco, y no se superpone con el botón fijo "New sale to" ni con el toast mientras se ve; si el toast no flota sobre la página, ese control no tiene con qué superponerse y no prueba que el toast esté libre. Cerrar sin guardar desde la ficha deja el desplazamiento sin cambios. Los tests del front muestran que nada trae la fila a la vista después de Close, un descarte, un guardado que falla, un link directo o un guardado abierto desde Customers o Home, y que un guardado que sale bien después de descartar no navega.
 - **Acuerdo con el diseño (criterio 9)**: la Design capture de Record payment en el celular muestra que el dibujo y la app construida son los dos una Sheet, con el campo "Payment method" cerrado como el Selector dibujado en Registrar cobro (`Cobro`, `CobroOscuro` y `CobroCompu` en `docs/product/design-system/pantallas/`). La nota de evidencia no deja ninguna diferencia abierta; la manija y el asomo del dibujo son una diferencia conocida, descartada a propósito (ADR-0062).
 - **Acuerdo con el diseño de la cuenta (criterio 5)**: la Design capture de `ClienteFicha` compara con el dibujo la fila de Payment, la fila "In your favor" y el título "Sale #N". Toda diferencia con el dibujo aprobado va al dueño como desvío.

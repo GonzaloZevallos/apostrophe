@@ -5,11 +5,13 @@
  * `GET /payments/debtors` alone (payments.md, "Quién debe y los totales").
  */
 
-import { CUSTOMER, CUSTOMERS } from '../../routes'
+import { CUSTOMER, CUSTOMERS, pathTo } from '../../routes'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import TeDeben from './TeDeben'
+import { LIST_ROW_ATTRIBUTE, SLIDING_ROW_ACTION_CLASS } from '../../components/SlidingRow'
+import { stubViewport } from '../../test-viewport'
 import { baselineText } from '../../i18n/testing'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { Debtors } from '../../api/payments'
@@ -18,6 +20,10 @@ import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
 const DEBTORS_FIXTURE = debtorsOf()
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 function renderTeDeben(data: Debtors) {
   render(
@@ -31,6 +37,40 @@ function renderTeDeben(data: Debtors) {
     </MoneyFormatProvider>,
   )
 }
+
+const TWO_DEBTORS = debtorsOf({
+  debtors: [
+    ...DEBTORS_FIXTURE.debtors,
+    { customer: { id: 2, name: 'Beto', phone: null }, balance: 22000, owing_since: '2026-09-20', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
+  ],
+})
+
+test('on a phone each debtor row slides to its one "Collect from {name}" link, with no chevron', () => {
+  stubViewport('phone')
+  renderTeDeben(TWO_DEBTORS)
+
+  for (const name of ['Ana Pérez', 'Beto']) {
+    const collect = screen.getByRole('link', { name: `Collect from ${name}` })
+    expect(collect).toHaveClass(SLIDING_ROW_ACTION_CLASS)
+    const card = screen.getByRole('link', { name: new RegExp(`${name}.*owes you since`) })
+    const row = collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)
+    expect(row).toContainElement(card)
+    // The sliding row holds the link inside its content, so the marker is not the link's own parent.
+    expect(card.parentElement).not.toBe(row)
+    expect(card.querySelector('svg')).toBeNull()
+  }
+})
+
+test('on a computer the debtor row keeps its visible Collect and does not slide', () => {
+  stubViewport('computer')
+  renderTeDeben(TWO_DEBTORS)
+
+  for (const name of ['Ana Pérez', 'Beto']) {
+    const collect = screen.getByRole('link', { name: `Collect from ${name}` })
+    expect(collect).not.toHaveClass(SLIDING_ROW_ACTION_CLASS)
+    expect(collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
+  }
+})
 
 test("heads with the total owed and lists debtors in the API's own order", () => {
   // `debtors.json` (plan, invariants: "used by the front's fetch fakes") holds one
@@ -94,6 +134,29 @@ test('the summary card heads the view, and the old red figure is gone', () => {
   expect(total).toHaveTextContent(/\$ 57\.800$/)
   // The one place the Total owed is written is the card's group: a bare figure would be a second.
   expect(screen.getAllByText('$ 57.800')).toHaveLength(1)
+})
+
+test('on a computer each debtor has one visible Collect beside its row link, and the row does not slide', () => {
+  stubViewport('computer')
+  renderTeDeben(
+    debtorsOf({
+      debtors: [
+        ...DEBTORS_FIXTURE.debtors,
+        { customer: { id: 2, name: 'Beto', phone: null }, balance: 22000, owing_since: '2026-09-20', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
+      ],
+    }),
+  )
+
+  for (const [id, name] of [[DEBTORS_FIXTURE.debtors[0]!.customer.id, 'Ana Pérez'], [2, 'Beto']] as const) {
+    const collect = screen.getByRole('link', { name: `Collect from ${name}` })
+    expect(collect).toBeVisible()
+    const row = collect.previousElementSibling
+    expect(row).toHaveAttribute('href', pathTo(CUSTOMER, { id }))
+    expect(row).toHaveTextContent(name)
+    expect(collect.parentElement?.children).toHaveLength(2)
+    expect(collect.parentElement).toHaveClass('lista-clientes__item--debe')
+    expect(collect.closest(`[${LIST_ROW_ATTRIBUTE}]`)).toBeNull()
+  }
 })
 
 test('with nobody owing the card is not drawn', () => {

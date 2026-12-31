@@ -8,6 +8,7 @@
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, SALE_NEW, VARIETIES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
+import { slideAndCollect } from './helpers/slideRow.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { newBusinessInvitationUrl } from './backend.js'
@@ -62,7 +63,7 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
 
   // A dirty Record payment, reached from Customers' "Collect from".
   await page.goto(CUSTOMERS)
-  await page.getByRole('link', { name: 'Collect from Carla Volver' }).first().click()
+  await slideAndCollect(page, 'Carla Volver')
   await choosePaymentMethod(page, 'Cash')
   // Back only once the form has taken the choice: a Back sent before it counts the form clean leaves unasked.
   await expect(page.getByRole('button', { name: /^Payment method/ })).toHaveText('Cash')

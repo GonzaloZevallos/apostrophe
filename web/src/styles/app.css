@@ -1745,7 +1745,8 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
-.lista-clientes__item > .lista-clientes__fila {
+/* The item draws the one bottom line, over a plain row and a sliding one, where the link sits deeper. */
+.lista-clientes__item .lista-clientes__fila {
   border-bottom: 0;
 }
 
@@ -1816,10 +1817,13 @@ a.ajustes-tema__opcion {
 
 /* The row with focus on a phone, as after Record payment (payment-return.md): a soft rounded fill only,
  * carried past both sides by shadows since the row has no side padding. The transparent outline is
- * what forced colors draws. A pressed row keeps its own fill alone. */
+ * what forced colors draws; it must beat the accent ring a sliding row gives its content's
+ * `:focus-visible`, and sits inside, where the sliding row cannot clip it. A pressed row keeps its
+ * own fill alone. */
 @media (max-width: 899.98px) {
-  .lista-clientes__fila:focus {
+  .lista-clientes .lista-clientes__item .lista-clientes__fila:focus {
     outline: 2px solid transparent;
+    outline-offset: -2px;
   }
 
   .lista-clientes__fila:focus:not(:active) {
@@ -7207,8 +7211,9 @@ a.boton--enlace {
 }
 
 /* ===== area-customers ===== */
-/* "Cobrar" on a debtor's row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
- * compact pill the row has always had, at the end of the row, never the full-width button. */
+/* "Cobrar" on a computer's debtor row (Clientes and Te deben): `BotonLink`'s `.boton` drawn as the
+ * compact pill the row has always had, at the end of the row, never the full-width button. A
+ * phone's sits inside the row's actions, so this does not reach it. */
 .lista-clientes__item > .boton {
   align-self: flex-end;
   width: auto;
@@ -7217,6 +7222,72 @@ a.boton--enlace {
   padding: 0 var(--espacio-lg);
   font-size: 14px;
   text-decoration: none;
+}
+
+/* A debtor's row on a computer (`debtor-row.md`): the name over the amount, and "Collect" on the
+ * amount's line. The row link borrows the item's tracks, so the amount inside it and the button
+ * beside it share a row and its baseline without one lying over the other. */
+@media (min-width: 900px) {
+  .lista-clientes__item--debe {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0 var(--espacio-md);
+  }
+
+  .lista-clientes__item--debe > .lista-clientes__fila {
+    grid-area: 1 / 1 / -1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: 0 var(--espacio-md);
+    padding: var(--espacio-xs) 0;
+  }
+
+  .lista-clientes__item--debe .avatar {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: start;
+    margin-block-start: var(--espacio-xs);
+  }
+
+  .lista-clientes__item--debe .lista-clientes__datos {
+    grid-area: 1 / 2 / 2 / -1;
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre {
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre-texto {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__nombre > .vip-insignia {
+    flex-shrink: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__balance {
+    grid-area: 2 / 2;
+    align-self: baseline;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .lista-clientes__item--debe .lista-clientes__balance > :first-child {
+    white-space: nowrap;
+  }
+
+  /* Positioned with no offsets: a pressed row link is scaled and filled, and would paint over it. */
+  .lista-clientes__item.lista-clientes__item--debe > .boton {
+    position: relative;
+    grid-area: 2 / 3;
+    align-self: baseline;
+    margin-block-end: var(--espacio-xs);
+  }
 }
 
 /* The full-width actions of Clientes and a customer's card: a link drawn as `.boton`, with

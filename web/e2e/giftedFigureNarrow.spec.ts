@@ -17,7 +17,6 @@ import analysisFixture from '../src/api/fixtures/analysis.json' with { type: 'js
 import panelFixture from '../src/api/fixtures/panel.json' with { type: 'json' }
 import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { COMMON_TEXT, ERROR_GENERICO_MENSAJE } from '../src/copy/common.js'
-import { INICIO_TEXT } from '../src/copy/inicio.js'
 import { ENGLISH_STATIC } from '../src/i18n/englishStatic.ts'
 import { resolveKey } from '../src/i18n/resolve.ts'
 import { expect, test } from './fixtures.js'
@@ -33,6 +32,7 @@ const PENDING = [
   { unit: 'liter', quantity: 2 },
 ]
 
+const GIFTED = resolveKey(ENGLISH_STATIC, 'inicio:regalaste')
 const WEEK_FIRST_DAY = '2026-08-31'
 /** The one months-table row that carries the mixed Gift cost; the table finds it by that mark, not by its title. */
 const MONTH_FIRST_DAY = '2026-08-01'
@@ -216,7 +216,7 @@ function card(page: Page, title: string): Locator {
 
 function cardSite(page: Page, name: string, title: string): Site {
   const cardLocator = card(page, title)
-  const row = cardLocator.getByText(INICIO_TEXT.regalaste)
+  const row = cardLocator.getByText(GIFTED)
   return {
     name,
     container: row,
@@ -240,7 +240,7 @@ function headerSite(page: Page): Site {
 
 /** The words that name the figure: the month header says "given away", every other row "You gave away". */
 function labelOf(site: Site): string {
-  return site.name === 'month header' ? ANALYSIS_TEXT.regalados.trim() : INICIO_TEXT.regalaste
+  return site.name === 'month header' ? ANALYSIS_TEXT.regalados.trim() : GIFTED
 }
 
 async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
@@ -255,7 +255,7 @@ async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
  * Period cell holds one labelled group per figure. */
 function secondLine(page: Page, tableHeader: string, rowHas: Locator): Site {
   const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: tableHeader, exact: true }) })
-  const line = table.getByRole('row').filter({ has: rowHas }).getByRole('group', { name: INICIO_TEXT.regalaste, exact: true })
+  const line = table.getByRole('row').filter({ has: rowHas }).getByRole('group', { name: GIFTED, exact: true })
   return { name: `${tableHeader} table`, container: line, figure: null, neighbour: null, mark: null }
 }
 
@@ -269,7 +269,7 @@ async function openAnalysis(page: Page, part: Part, size: { width: number; heigh
 
 async function homeSite(page: Page, tab: string, name: string): Promise<Site> {
   await page.getByRole('button', { name: tab, exact: true }).click()
-  const group = page.getByRole('group', { name: INICIO_TEXT.regalaste, exact: true })
+  const group = page.getByRole('group', { name: GIFTED, exact: true })
   return {
     name,
     container: group,
@@ -301,7 +301,7 @@ for (const size of PHONES) {
         [COMMON_TEXT.month, 'Home Month'],
       ] as const) {
         const site = await homeSite(page, tab, name)
-        await expectSite(page, site, 'part', INICIO_TEXT.regalaste, false)
+        await expectSite(page, site, 'part', GIFTED, false)
         await expect(site.container).toContainText(resolveKey(ENGLISH_STATIC, 'inicio:pendingCostNote'))
         await expectFigureLikeNeighbour(site, false)
       }
@@ -330,7 +330,7 @@ test.describe('all pending at 246 px', () => {
       [COMMON_TEXT.month, 'Home Month'],
     ] as const) {
       const site = await homeSite(page, tab, name)
-      await expectSite(page, site, 'all', INICIO_TEXT.regalaste, false)
+      await expectSite(page, site, 'all', GIFTED, false)
       await expect(site.container).toContainText(resolveKey(ENGLISH_STATIC, 'inicio:giftsWithoutCost'))
       await expect(site.container).not.toContainText(/\$\s?0(?!\d)/)
     }

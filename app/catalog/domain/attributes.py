@@ -52,6 +52,11 @@ class Aroma:
         return cls(collapsed)
 
 
+def normalised_description(raw: str) -> str:
+    """A Product description's line breaks written as LF, then the whole text trimmed."""
+    return raw.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 @dataclass(frozen=True)
 class ProductDescription:
     """Line breaks written as LF and the whole text trimmed, inner breaks and blank lines
@@ -61,7 +66,7 @@ class ProductDescription:
     text: str
 
     def __post_init__(self) -> None:
-        if not self.text or "\r" in self.text or self.text != self.text.strip():
+        if not self.text or self.text != normalised_description(self.text):
             raise ValueError(
                 "a ProductDescription holds normalised, non-empty text; "
                 "build it through ProductDescription.of"
@@ -71,7 +76,7 @@ class ProductDescription:
 
     @classmethod
     def of(cls, raw: str) -> ProductDescription | None:
-        normalised = raw.replace("\r\n", "\n").replace("\r", "\n").strip()
+        normalised = normalised_description(raw)
         if not normalised:
             return None
         return cls(normalised)
