@@ -265,13 +265,15 @@ export function useVoidSale(
     if (router.state.location.key !== entry) return
     if (leftFor.current?.record === done.mutation && leftFor.current.entry === entry) return
     leftFor.current = { record: done.mutation, entry }
+    // Asked now, not taken from the render: a late notice may have been raised since.
+    const send = sends.get(done.variables)
     // A deletion with no send record announces nothing.
-    const announce = seen?.record === done.mutation && seen.entry === entry && doneSend?.told === 'no'
+    const announce = seen?.record === done.mutation && seen.entry === entry && send?.told === 'no'
     // Before the page hears of it, so no late notice follows the one it raises on leaving.
-    if (doneSend !== undefined && (announce || (fromAccount && outcome === 'leaving'))) doneSend.told = 'page'
+    if (send !== undefined && (announce || (fromAccount && outcome === 'leaving'))) send.told = 'page'
     const { reason } = done.variables
     if (fromAccount) onDeleted({ reason, announce, outcome })
-    else onDeleted(doneSend?.told === 'late' ? { reason, announce, noticeFollows: true } : { reason, announce })
+    else onDeleted(send?.told === 'late' ? { reason, announce, noticeFollows: true } : { reason, announce })
   })
 
   // A deletion seen running that found the Sale already gone, and that this instance did not act
