@@ -230,3 +230,228 @@ test('nothing moves under a finger or before the page settles; then one new plac
 
   expect(place()).toEqual(atBottom(112))
 })
+
+test('a newer result keeps the edge and the distance until the page settles', async () => {
+  const view = mount(SAVED)
+  await settle()
+  button('740 790')
+
+  await view.show({ ...SAVED, id: 2 })
+  expect(place()).toEqual(atBottom(12))
+  await settle()
+
+  expect(place()).toEqual(atTop(12))
+})
+
+test('a result after a spent one is placed as a first appearance', async () => {
+  const publish = button('740 790')
+  const view = mount(SAVED)
+  expect(place()).toEqual(atTop(12))
+  await view.show({ id: 2, kind: 'offline' }, true)
+  publish.remove()
+
+  await view.show({ ...SAVED, id: 3 })
+
+  expect(place()).toEqual(atBottom(12))
+})
+
+test('room for a protected button is in the page before it moves, never shrinks and goes on unmount', async () => {
+  page.height = VIEWPORT_HEIGHT
+  button('20 60')
+  const publish = button('740 790')
+  const roomAtMove: number[] = []
+  const { smoothTo } = fake.scroller
+  fake.scroller.smoothTo = (top) => {
+    roomAtMove.push(room())
+    smoothTo(top)
+  }
+  const view = mount(SAVED)
+  expect(spacer()).not.toBeInTheDocument()
+  expect(fake.smoothMoves).toEqual([])
+
+  await settle()
+  expect(roomAtMove).toEqual([62])
+  expect(fake.smoothMoves).toEqual([62])
+  expect(spacer()?.parentElement).toBe(document.body)
+
+  // The plans caused by the move and by the room itself move nothing.
+  await act(async () => {
+    fake.stepSmooth()
+    window.dispatchEvent(new Event('scroll'))
+    FakeResizeObserver.resize(document.body)
+  })
+  await settle()
+  await settle()
+  expect(place()).toEqual(atBottom(12))
+  expect(fake.smoothMoves).toEqual([62])
+  expect(room()).toBe(62)
+
+  publish.remove()
+  await act(async () => FakeResizeObserver.resize(document.body))
+  await settle()
+  expect(room()).toBe(62)
+
+  await view.show(null)
+  expect(room()).toBe(62)
+  view.unmount()
+  expect(spacer()).not.toBeInTheDocument()
+})
+
+test('a text that does not fit is capped, and only then', async () => {
+  const view = mount(SAVED)
+  expect(layer()).not.toHaveAttribute('data-capped')
+  expect(layer().style.maxHeight).toBe('')
+
+  page.notice = 900
+  await view.show({ id: 2, kind: 'attention', text: 'A very long reason' })
+  expect(layer()).toHaveAttribute('data-capped')
+  expect(layer().style.maxHeight).toBe('776px')
+
+  // Planned again from the natural height, it stays capped.
+  await settle()
+  expect(layer().style.maxHeight).toBe('776px')
+
+  page.notice = 60
+  await act(async () => FakeResizeObserver.resize(layer().firstElementChild as Element))
+  await settle()
+  expect(layer()).not.toHaveAttribute('data-capped')
+  expect(layer().style.maxHeight).toBe('')
+})
+
+test('a banner that appears or leaves causes one new placement; an unrelated change, none', async () => {
+  mount(SAVED)
+  await settle()
+  const publish = button('740 790')
+  addToPage('<p>Unrelated</p>')
+  await settle()
+  expect(place()).toEqual(atBottom(12))
+
+  publish.remove()
+  const notice = banner('700 790')
+  await settle()
+  expect(place()).toEqual(atBottom(112))
+
+  notice.remove()
+  await settle()
+  // The edge it is on is still clear, and its distance follows the space that is free again.
+  expect(place()).toEqual(atBottom(12))
+})
+
+test.each([
+  ['a scroll', () => window.dispatchEvent(new Event('scroll'))],
+  ['a resize', () => window.dispatchEvent(new Event('resize'))],
+  ['a change of the page’s size', () => FakeResizeObserver.resize(document.body)],
+  ['a change of the notice’s size', () => FakeResizeObserver.resize(layer().firstElementChild as Element)],
+])('%s causes one new placement', async (_, trigger) => {
+  mount(SAVED)
+  await settle()
+  button('740 790')
+
+  await act(async () => void trigger())
+  expect(place()).toEqual(atBottom(12))
+  await settle()
+
+  expect(place()).toEqual(atTop(12))
+})
+
+test('a change of another notice’s size causes one new placement', async () => {
+  const notice = banner('700 790')
+  mount(SAVED)
+  await settle()
+  notice.setAttribute('data-box', '600 790')
+
+  await act(async () => FakeResizeObserver.resize(notice))
+  await settle()
+
+  expect(place()).toEqual(atBottom(212))
+})
+
+test('on a computer the usual edge is the top', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  mount(SAVED)
+
+  expect(place()).toEqual(atTop(12))
+})
+
+test('with the keyboard open it stays inside the visible stretch', async () => {
+  const viewport = Object.assign(new EventTarget(), { height: VIEWPORT_HEIGHT, offsetTop: 0, scale: 1 })
+  vi.stubGlobal('visualViewport', viewport)
+  mount(SAVED)
+  await settle()
+  expect(place()).toEqual(atBottom(12))
+
+  viewport.height = 400
+  await act(async () => void viewport.dispatchEvent(new Event('resize')))
+  expect(place()).toEqual(atBottom(12))
+  await settle()
+  // The edge is kept, above what the keyboard hides.
+  expect(place()).toEqual(atBottom(412))
+})
+
+test('with the keyboard already open the usual edge is the top', () => {
+  vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 }))
+  mount(SAVED)
+
+  expect(place()).toEqual(atTop(12))
+})
+
+/** What is left watching: the window's scroll and resize listeners, and both kinds of observer. */
+function watching() {
+  const added = vi.spyOn(window, 'addEventListener')
+  const removed = vi.spyOn(window, 'removeEventListener')
+  const mutations = new Set<MutationObserver>()
+  const { observe, disconnect } = MutationObserver.prototype
+  vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(function (this: MutationObserver, target, options) {
+    mutations.add(this)
+    observe.call(this, target, options)
+  })
+  vi.spyOn(MutationObserver.prototype, 'disconnect').mockImplementation(function (this: MutationObserver) {
+    mutations.delete(this)
+    disconnect.call(this)
+  })
+  const count = (type: string) =>
+    added.mock.calls.filter((call) => call[0] === type).length - removed.mock.calls.filter((call) => call[0] === type).length
+  return () => ({
+    scroll: count('scroll'),
+    resize: count('resize'),
+    mutations: mutations.size,
+    sizes: FakeResizeObserver.live.size,
+  })
+}
+
+const NOTHING = { scroll: 0, resize: 0, mutations: 0, sizes: 0 }
+
+test.each([
+  ['the result goes', (view: ReturnType<typeof mount>) => view.show(null)],
+  ['the screen is left', async (view: ReturnType<typeof mount>) => view.unmount()],
+])('nothing is left watching once %s', async (_, leave) => {
+  const left = watching()
+  const view = mount(null)
+  // What the router and the component keep for their whole life.
+  const idle = left()
+  expect(idle).toMatchObject({ mutations: 0, sizes: 0 })
+  await view.show(SAVED)
+  expect(left()).not.toEqual(idle)
+  // A plan is pending: a finger holds the page.
+  fake.fingers(1)
+  await act(async () => void window.dispatchEvent(new Event('resize')))
+
+  await leave(view)
+
+  const { held, disconnect } = servePageScroll(() => undefined)
+  disconnect()
+  expect(held.settled.size).toBe(0)
+  expect(held.move).toBeNull()
+  expect({ ...left(), resize: left().resize - idle.resize, scroll: left().scroll - idle.scroll }).toMatchObject(NOTHING)
+})
+
+test('where ResizeObserver does not exist it mounts, draws and is placed', async () => {
+  vi.stubGlobal('ResizeObserver', undefined)
+  button('740 790')
+  mount(SAVED)
+
+  await settle()
+
+  expect(screen.getByRole('status')).toHaveTextContent('Customer saved')
+  expect(place()).toEqual(atTop(12))
+})
