@@ -1,11 +1,12 @@
 """Probarlo and Publicar/upkeep (plan, "How a sync runs"): read in a closed session,
 call Telegram with no session open, then record in a new short transaction that writes
 only if the saved token fingerprint and channel chat are unchanged. This module is the
-only owner of the per-business lock (the plan's invariant), and `PinRecorder.record`'s
-only caller — `push` itself, `test_send`, and `record_unreachable` (the `upkeep`
-subtask's own fallback for an exception `push` never expected, still under the same
-lock and still a fresh read, never a stale one written from outside); `SettingsWriter.
-save` is called only from here, by `test_send`, and only after a successful send.
+only owner of the per-business lock (the plan's invariant), taken by `push`,
+`test_send`, `send_saved_test` (which writes nothing) and `record_unreachable` (the
+`upkeep` subtask's own fallback for an exception `push` never expected, still under the
+same lock and still a fresh read, never a stale one written from outside). It is also
+`PinRecorder.record`'s only caller; `SettingsWriter.save` is called only from here, by
+`test_send`, and only after a successful send.
 """
 
 from __future__ import annotations
@@ -42,11 +43,11 @@ from app.pinned_catalog.domain.status import needs_send as domain_needs_send
 
 
 class BusinessLocks:
-    """One `threading.Lock` per business, created on first use: `push`, `test_send` and
-    `record_unreachable` are the only code that takes it, so no two attempts for the
-    same business ever read, call Telegram and record at once (the plan's invariant).
-    Correct only in-process — `scripts/serve.sh` runs one uvicorn worker (the plan's
-    own note)."""
+    """One `threading.Lock` per business, created on first use: `push`, `test_send`,
+    `send_saved_test` and `record_unreachable` are the only code that takes it, so no two
+    attempts for the same business ever read, call Telegram and record at once (the
+    plan's invariant). Correct only in-process — `scripts/serve.sh` runs one uvicorn
+    worker (the plan's own note)."""
 
     def __init__(self) -> None:
         self._locks: dict[int, threading.Lock] = {}
@@ -94,11 +95,11 @@ def record_unreachable(
     expected (not one of its own `TelegramOutcomeFailure`s) escapes an upkeep attempt,
     so the pin shows `telegram_unreachable` rather than silently going stale.
 
-    Takes the same per-business lock `push` and `test_send` do (the plan's invariant:
-    only this module takes it), so it can never race a concurrent Publicar or upkeep
-    attempt into overwriting a fresher result — unlike reading and recording outside
-    the lock, every pin fact it writes (`message_id`, `last_published_text`, and so on)
-    is read fresh under that same lock, never stale.
+    Takes the same per-business lock `push`, `test_send` and `send_saved_test` do (the
+    plan's invariant: only this module takes it), so it can never race a concurrent
+    Publicar or upkeep attempt into overwriting a fresher result — unlike reading and
+    recording outside the lock, every pin fact it writes (`message_id`,
+    `last_published_text`, and so on) is read fresh under that same lock, never stale.
     """
     with locks.for_business(business_id):
         snap = snapshots.snapshot(business_id, today)
@@ -142,14 +143,7 @@ def test_send(
             raise TokenRequired()
         if own_chat == "":
             raise OwnChatRequired()
-        plain, spans = telegram_bold(current.text)
-        if not fits_in_one_message(plain):
-            raise TooLong()
-
-        try:
-            telegram.send(effective_token, own_chat, plain, spans)
-        except TelegramRefused as exc:
-            raise for_test_send(exc.cause) from None
+        _send_test(telegram, effective_token, own_chat, current.text)
 
         token_changed = token is not None and token != current.settings.token
         channel_changed = channel_chat != current.settings.channel_chat
@@ -159,6 +153,37 @@ def test_send(
 
         saved = settings_writer.save(business_id, token, own_chat, channel_chat, today)
         return TestSendResult(settings=saved, previous_pin_left=previous_pin_left)
+
+
+def send_saved_test(
+    telegram: TelegramApi,
+    snapshots: PinSnapshots,
+    locks: BusinessLocks,
+    business_id: int,
+    today: date,
+) -> None:
+    """The Test send with the saved Bot settings: today's Catalog to the saved own
+    chat only, writing nothing, so it takes no `SettingsWriter` and no `PinRecorder`."""
+    with locks.for_business(business_id):
+        current = snapshots.snapshot(business_id, today)
+        token, own_chat = current.settings.token, current.settings.own_chat
+        if token is None:
+            raise TokenRequired()
+        if not own_chat:
+            raise OwnChatRequired()
+        _send_test(telegram, token, own_chat, current.text)
+
+
+def _send_test(telegram: TelegramApi, token: str, own_chat: str, text: str) -> None:
+    """The one send both test sends make, so their message, limit and refusals cannot
+    differ."""
+    plain, spans = telegram_bold(text)
+    if not fits_in_one_message(plain):
+        raise TooLong()
+    try:
+        telegram.send(token, own_chat, plain, spans)
+    except TelegramRefused as exc:
+        raise for_test_send(exc.cause) from None
 
 
 def push(
