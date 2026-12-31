@@ -20,6 +20,7 @@ export const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
   archived: false,
   current_price: null,
   unit: GRAM_UNIT,
+  photo_version: null,
 }))
 
 /**

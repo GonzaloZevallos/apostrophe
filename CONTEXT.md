@@ -234,7 +234,7 @@ _Avoid_: post, broadcast
 _In the app_: Pinned message
 
 **Test send**:
-El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. _In the app_: Test it.
+El Catalog enviado solo al chat de Telegram propio del User, con los Bot settings tipeados en la pantalla. Se guardan solo si el envío tiene éxito. Hace falta un Test send exitoso desde el último cambio de los Bot settings antes de Publish. La API además manda el Catalog de hoy al chat propio guardado con los Bot settings guardados (`POST /pinned-catalog/test/saved`): no escribe nada, no cuenta para ese requisito y todavía ninguna pantalla lo ofrece. _In the app_: Test it.
 _Avoid_: preview, draft
 _In the app_: Test it
 
