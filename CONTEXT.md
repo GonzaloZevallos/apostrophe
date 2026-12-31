@@ -816,3 +816,7 @@ _Avoid_: Aroma, Note, detail, "description" a secas
 **Sliding row**:
 La fila compartida de las listas del celular que se desliza hacia la izquierda para mostrar sus acciones; cerrada, muestra solo su contenido. Es neutral sobre lo que contiene; la usan las filas de deudor de Customers en el celular, con la acción "Collect", y su regla completa vive en `docs/product/sliding-row.md`. En la app: no tiene palabra propia.
 _Avoid_: swipe row, swipeable, carousel, drawer, swipe menu, fila deslizable
+
+**Floating result**:
+El aviso que muestra el resultado de un toque (éxito, atención o sin conexión) por encima de la página, uno solo por vez, sin ocupar lugar, sin dejar tapado un botón protegido y sin moverse ni mover la página bajo la mano de quien vende. Nunca lleva una línea permanente, y todavía ninguna pantalla lo monta; en el código es `FloatingResult` y su regla completa vive en `docs/product/floating-result.md`. _In the app_: no tiene palabra propia.
+_Avoid_: toast, snackbar, banner, popup, alert, Tappable notice, Offline notice
