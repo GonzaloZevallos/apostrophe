@@ -55,7 +55,7 @@ Vale para toda fila de la lista de Customers en el celular, se deslice (la de un
 - La forma no cambia el tamaño de la fila ni agranda el ancho que se puede deslizar.
 - La fila cerrada en reposo, la fila cerrada con foco, el relleno del avatar en reposo, los contornos y todo lo que se ve desde 900 px se ven como antes.
 
-La forma se define en `web/src/styles/app.css`, no en la pieza; el gris y el achique salen del bloque compartido de lo presionado. Su especificidad es de (0,4,0) como máximo, para que una regla de la pieza se la pueda quitar a una fila en movimiento. Esta regla no define qué pasa con el relleno una vez que la fila se mueve.
+La forma se define en `web/src/styles/app.css`, no en la pieza; el gris y el achique salen del bloque compartido de lo presionado. Su especificidad es de (0,4,0) como máximo, para que la regla de la pieza se la quite a una fila en movimiento. Qué pasa con el relleno una vez que la fila se mueve lo dice "El aspecto del contenido mientras la fila se mueve", abajo.
 
 ## La pieza
 
