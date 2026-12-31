@@ -46,6 +46,7 @@ import type { MoneyFormat } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { formatMoneyInput, moneyInputMode, parseMoneyInput, readMoneyInput } from '../../format/parse'
 import { GENERIC_REFUSAL } from './ClienteForm'
+import { previewFailure, previewIsCurrent } from './cobroLabels'
 import {
   paymentMethodName,
   paymentMethodOf,
@@ -136,8 +137,10 @@ export default function Cobro({
   // Only the phone standard asks for `autocomplete`; the computer form's DOM stays as it was.
   const phoneAutoComplete = useViewport() === 'phone' ? 'off' : undefined
   const balance = customer.balance
+  // The Balance can change under an open form (a late deletion): what was opened with stays.
+  const [openedBalance] = useState(balance)
   // The number the API receives: the field's text is only how it is shown (`money.money`).
-  const [amount, setAmount] = useState<number | null>(balance)
+  const [amount, setAmount] = useState<number | null>(openedBalance)
   // What was typed, while the business keeps decimals: there the field shows the text as typed (and
   // as `formatMoneyInput` writes it on leaving it), not a figure re-formatted on every key.
   const [typed, setTyped] = useState<string | null>(null)
@@ -158,7 +161,7 @@ export default function Cobro({
   const dateErrorId = useId()
 
   // Touched means any of the three fields differs from what the form opened with.
-  const dirty = amount !== balance || date !== today || method !== null
+  const dirty = amount !== openedBalance || date !== today || method !== null
   // A layout effect, so the host's leave guard counts the form dirty in the same task that
   // shows the choice: a passive effect leaves a window in which a Back leaves unasked.
   useLayoutEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
@@ -192,6 +195,13 @@ export default function Cobro({
     gcTime: 0,
     retry: false,
   })
+  // A refetch the server refuses (a late deletion lowered the Balance) keeps the old answer in the
+  // cache: it is no longer drawn, and the field says why without waiting for Save.
+  const refusedAsOver = previewFailure(preview.error) === 'above_balance'
+  const overBalance =
+    refusedAsOver &&
+    previewIsCurrent({ amount: debouncedAmount, date: debouncedDate }, { amount: previewAmount, date })
+  const shownAmountError = amountError ?? (overBalance ? PAYMENTS_TEXT.amountOverBalance : null)
 
   const record = useMutation({
     mutationFn: (body: PaymentIn) => recordPayment(customerId, body),
@@ -292,14 +302,16 @@ export default function Cobro({
               required
             />
           </label>
-          <div className="cobro__todo">
-            <Boton variant="link" onClick={() => { setAmount(balance); setTyped(null) }}>
-              {PAYMENTS_TEXT.all}{money.money(balance)}
-            </Boton>
-          </div>
-          {amountError !== null && (
+          {balance > 0 && (
+            <div className="cobro__todo">
+              <Boton variant="link" onClick={() => { setAmount(balance); setTyped(null) }}>
+                {PAYMENTS_TEXT.all}{money.money(balance)}
+              </Boton>
+            </div>
+          )}
+          {shownAmountError !== null && (
             <span className="campo__error" role="alert">
-              {amountError}
+              {shownAmountError}
             </span>
           )}
 
@@ -352,7 +364,7 @@ export default function Cobro({
             )}
           </div>
 
-          {previewAmount !== null && preview.data !== undefined && (
+          {previewAmount !== null && preview.data !== undefined && !refusedAsOver && (
             <div className="campo cobro__resumen">
               <span className="campo__rotulo">{PAYMENTS_TEXT.takenFromOldestDebt}</span>
               {preview.data.applied_to.map((split) => (
