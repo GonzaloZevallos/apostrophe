@@ -391,13 +391,44 @@ test.describe('Collect with the keyboard open', () => {
       return boxOf(locator)
     }
 
-    /** Moves through the fields; each must end wholly between the top area and Collect. */
+    /** `--espacio-sm`: from a refusal's text to its backing's line, and clear under that line. */
+    const clearance = (): Promise<number> =>
+      sheet.evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--espacio-sm')))
+
+    /** The top scroll padding of the sheet's scrolling box, which the fields are inside. */
+    const topPadding = async (): Promise<number> => {
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      return received.evaluate((element) => {
+        let scroller = element.parentElement
+        while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement
+        return scroller === null ? Number.NaN : Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop)
+      })
+    }
+
+    /** Where a refusal's line ends: the backing and its line are the `::before` of the message's wrapper. */
+    const lineBottom = async (): Promise<number> => {
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
+      return message.locator('..').evaluate((wrapper) => {
+        const backing = getComputedStyle(wrapper, '::before')
+        return wrapper.getBoundingClientRect().top + Number.parseFloat(backing.top) + Number.parseFloat(backing.height)
+      })
+    }
+
+    /**
+     * Moves through the fields; each must end wholly between the top area and Collect. The top area ends
+     * where a refusal's line may lie, the lower of the title row and one clearance under the message's
+     * place, and one more clearance stays free below it.
+     */
     const expectFieldsInView = async (state: string): Promise<void> => {
+      const clear = await clearance()
       for (const [name, field] of fields) {
         await focusAndAwaitScroll(field)
         const box = await openBox(field)
-        const top = Math.max(bottomOf(await openBox(titleRow)), bottomOf(await openBox(place)))
-        expect(box.y, `${name} below the title row and the message's area, ${state}`).toBeGreaterThanOrEqual(top)
+        const line = Math.max(bottomOf(await openBox(titleRow)), bottomOf(await openBox(place)) + clear)
+        expect(box.y, `${name} clear under the title row and the message's area, ${state}`).toBeGreaterThanOrEqual(line + clear)
+        expect(await topPadding(), `the scroll padding keeps that room for ${name}, ${state}`).toBeGreaterThanOrEqual(
+          line + clear,
+        )
         expect(bottomOf(box), `${name} above Collect, ${state}`).toBeLessThanOrEqual((await openBox(button)).y)
       }
     }
@@ -452,7 +483,13 @@ test.describe('Collect with the keyboard open', () => {
       expect(shown.y, 'the message is at the top of the sheet').toBeLessThan(title.y + title.height / 2)
       expect(field.y, 'the message does not cover the focused field').toBeGreaterThanOrEqual(bottomOf(shown))
 
+      const line = await lineBottom()
+      const clear = await clearance()
+      expect(line - bottomOf(shown), 'the line is clear of the text').toBeGreaterThanOrEqual(clear)
+      expect(field.y - line, 'the focused field is clear of the line').toBeGreaterThanOrEqual(clear)
+
       // A tap goes through the message, so pointer events are turned on for the hit test alone.
+      await expect(sheet).toHaveAttribute('data-teclado', 'abierto')
       const hit = await message.evaluate((element) => {
         const box = element.getBoundingClientRect()
         element.style.pointerEvents = 'auto'
@@ -461,6 +498,16 @@ test.describe('Collect with the keyboard open', () => {
         return element.contains(found)
       })
       expect(hit, 'the message is painted over the title row, not under it').toBe(true)
+
+      // A refusal that reaches past the title row, as larger system text makes it: the line follows the text.
+      await message.evaluate((element) => {
+        element.style.paddingBottom = '48px'
+      })
+      const tallBottom = bottomOf(await openBox(message))
+      expect((await lineBottom()) - tallBottom, 'the line is clear of a tall refusal').toBeCloseTo(clear, 0)
+      await message.evaluate((element) => {
+        element.style.paddingBottom = ''
+      })
     })
 
     await test.step('the keyboard closes and the place returns above Collect', async () => {

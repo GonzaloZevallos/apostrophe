@@ -50,7 +50,7 @@ Decisión del dueño en GH-2252: Collect queda siempre fijo justo arriba del tec
 
 - El espacio reservado arriba del botón se va, y Collect queda a su distancia normal del borde visible de abajo.
 - El mensaje, si hay uno, se muestra arriba de todo en la Sheet, por encima del contenido y de la fila del título, sin empujar nada. Que aparezca, cambie o se vaya no mueve nada debajo.
-- El mensaje puede tapar Close, que sigue funcionando con un toque en su lugar. Es un costo aceptado.
+- El mensaje puede tapar Close, que sigue funcionando con un toque en su lugar. Es un costo aceptado: excepción que sale de la decisión del dueño en GH-2252 del 2026-12-27 ("Design 1: A").
 - "Not saved" y "already saved" conservan su ícono y su color, sobre un fondo sólido del color de la Sheet con una línea fina debajo. El aviso de sin conexión conserva su propio recuadro.
 - El campo en el que se escribe se ve siempre entero entre la fila del título, o el lugar del mensaje si llega más abajo, y Collect, también a 320x300. Ese lugar se respeta aunque no haya ningún mensaje, así que uno que aparece no tapa el campo.
 - Los toasts van arriba, salvo el aviso global de sin conexión, y solo mientras no esté abierta la lista de How they pay ni una confirmación. Esa lista se sigue viendo por encima del pie.

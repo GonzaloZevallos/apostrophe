@@ -6190,11 +6190,13 @@ a.boton--enlace {
     );
   }
 
-  /* Held with no message too, so a failure never covers the field being typed in. */
+  /* Held with no message too, so a failure never covers the field being typed in. A refusal's line ends
+   * the title row or one `--espacio-sm` under the message, whichever is lower, and the padding keeps
+   * another `--espacio-sm` clear under it. */
   .sheet[data-teclado='abierto'] .sheet__body:has(.save-failure-slot) {
     scroll-padding-top: max(
-      var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable),
-      var(--inset-arriba) + var(--espacio-md) + var(--save-failure-height, 0px) + var(--espacio-xs)
+      var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable) + var(--espacio-sm),
+      var(--inset-arriba) + var(--espacio-md) + var(--save-failure-height, 0px) + 2 * var(--espacio-sm)
     );
     scroll-padding-bottom: calc(var(--sheet-actions-height) + var(--inset-abajo));
   }
@@ -6231,7 +6233,7 @@ a.boton--enlace {
     left: calc(-1 * (var(--inset-izquierda) + var(--margen-pantalla)));
     right: calc(-1 * (var(--inset-derecha) + var(--margen-pantalla)));
     height: max(
-      100% + var(--inset-arriba) + var(--espacio-md) + var(--espacio-xs),
+      100% + var(--inset-arriba) + var(--espacio-md) + var(--espacio-sm),
       var(--espacio-lg) + var(--inset-arriba) + var(--alto-tocable)
     );
     background: var(--papel);
