@@ -561,6 +561,11 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 
 function expectNoNotice(): void {
   expect(screen.queryByText('Sale deleted')).not.toBeInTheDocument()
+  expectNoFailureNotice()
+}
+
+/** Neither the gone notice nor a failure's, whatever else is shown. */
+function expectNoFailureNotice(): void {
   expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
   expect(screen.queryByText(OFFLINE_WORDS)).not.toBeInTheDocument()
   expect(screen.queryByText(FAILED_WORDS)).not.toBeInTheDocument()
@@ -686,19 +691,20 @@ test.each(['reopened while it deletes', 'reached after it succeeded'])(
 
     await waitFor(() => expect(saved()).toEqual([false, false]))
     expect(screen.getByText(FAILED_WORDS)).toBeInTheDocument()
-    expect(screen.queryByText('Sale deleted')).not.toBeInTheDocument()
+    // The page open when the answer arrives has the late notice over its error.
+    expect(screen.queryAllByText('Sale deleted')).toHaveLength(when === 'reopened while it deletes' ? 1 : 0)
     expect(screen.queryByRole('link', GONE_LINK)).not.toBeInTheDocument()
     expect(navigate).not.toHaveBeenCalled()
     expect(app.router.state.location.pathname).toBe(SALE_10)
   },
 )
 
-test.each<[string, Ending]>([
-  ['succeeds', deleted],
-  ['finds the Sale gone', gone],
-  ['fails', failed],
-  ['is offline', offline],
-])('from the Account, a deletion that %s after the seller left moves nothing and says nothing', async (_case, ending) => {
+test.each<[string, Ending, number]>([
+  ['succeeds', deleted, 1],
+  ['finds the Sale gone', gone, 0],
+  ['fails', failed, 0],
+  ['is offline', offline, 0],
+])('from the Account, a deletion that %s after the seller left moves nothing and says "Sale deleted" only for a success', async (_case, ending, notices) => {
   const { app, navigate } = await openFromCard()
   const end = await startDeletion('Void')
   await act(() => app.router.navigate(-1))
@@ -709,7 +715,100 @@ test.each<[string, Ending]>([
 
   expect(screen.getByText('customer card')).toBeInTheDocument()
   expect(navigate).not.toHaveBeenCalled()
-  expectNoNotice()
+  expect(screen.queryAllByText('Sale deleted')).toHaveLength(notices)
+  expectNoFailureNotice()
+})
+
+/** The one late notice on screen, and no navigation but the test's own. */
+async function expectOneLateNotice(): Promise<void> {
+  await settle()
+  expect(screen.getAllByText('Sale deleted')).toHaveLength(1)
+  expectNoFailureNotice()
+}
+
+test.each([
+  ['just before', (leave: () => void) => leave()],
+  ['just after', (leave: () => void) => queueMicrotask(leave)],
+])('from the Account, the answer landing %s the seller leaves, in one tick: one notice, no navigation', async (_when, order) => {
+  const { app, navigate } = await openFromCard()
+  const end = await startDeletion('Void')
+  navigate.mockClear()
+
+  await end(() => {
+    order(() => void app.router.navigate(-1))
+    return json(200, { returned: [] })
+  })
+
+  expect(await screen.findByText('customer card')).toBeInTheDocument()
+  await expectOneLateNotice()
+  expect(navigate.mock.calls.map(([to]) => to)).toEqual([-1])
+})
+
+test('from the Account, the same Sale on two adjacent entries, answered on the second: one notice, no navigation', async () => {
+  const { app, navigate } = await openFromCard()
+  const end = await startDeletion('Void')
+  await act(() => app.router.navigate(SALE_10, { state: ACCOUNT }))
+  navigate.mockClear()
+
+  await end(deleted)
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+  await expectOneLateNotice()
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+test('from the Account, a page of the Sale reopened from the Sales list goes to Sales, and the late notice stays there', async () => {
+  const { app } = await openFromCard()
+  const end = await startDeletion('Void')
+  await reopen(app)
+
+  await end(deleted)
+
+  await expectSales('Sale deleted', app)
+  await expectOneLateNotice()
+})
+
+test('from the Account, a page of the Sale reopened from the Account stays, with one notice in total', async () => {
+  const { app, navigate } = await openFromCard()
+  const end = await startDeletion('Void')
+  await reopen(app, ACCOUNT)
+  navigate.mockClear()
+
+  await end(deleted)
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+  await expectOneLateNotice()
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+test('from the Account, the card already in view changes its row and figures in place, with no loading state', async () => {
+  let balance = 'owes 2500'
+  let row = 'Sale #2'
+  const loadings: boolean[] = []
+  function CardFigures() {
+    const { id = '' } = useParams()
+    const customer = useQuery({ queryKey: keys.customer(id), queryFn: async () => balance })
+    const account = useQuery({ queryKey: keys.customerAccount(id), queryFn: async () => row })
+    loadings.push(customer.isPending || account.isPending)
+    return (
+      <span>
+        customer card: {customer.data}, {account.data}
+      </span>
+    )
+  }
+  const app = await openSale(ACCOUNT, { card: CARD, cardPage: <CardFigures /> })
+  const end = await startDeletion('Void')
+  await act(() => app.router.navigate(-1))
+  expect(await screen.findByText('customer card: owes 2500, Sale #2')).toBeInTheDocument()
+  loadings.length = 0
+  balance = 'owes nothing'
+  row = 'no sales'
+
+  await end(deleted)
+
+  expect(await screen.findByText('customer card: owes nothing, no sales')).toBeInTheDocument()
+  expect(loadings).not.toContain(true)
+  await expectOneLateNotice()
 })
 
 /** The Customer card as far as its queries go: it draws what the cache holds for them. */
