@@ -6,7 +6,7 @@
 
 import { SETTINGS_INTEGRATIONS } from '../routes'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -37,7 +37,7 @@ const UP_TO_DATE = { state: 'up_to_date', reason: null, last_published_on: '2026
 
 function renderPin(
   pinned: unknown,
-  overrides?: (url: string, init?: RequestInit) => Response | undefined,
+  overrides?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined,
   props: { sendsTheAppsText?: boolean } = {},
 ) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
@@ -55,8 +55,24 @@ function renderPin(
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+
+const realSetTimeout = globalThis.setTimeout
+
+/** Lets pending promises settle on the real clock, so a faked clock does not move. */
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => realSetTimeout(resolve, 20))
+  })
+}
+
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
 
 test('not_tested disables Publicar, says why and links to Integraciones', async () => {
   renderPin({ can_publish: false, publish_blocked_by: 'not_tested', status: null })
@@ -277,4 +293,54 @@ test('after a failed tap, the line stays before the refusal', async () => {
 
   const refusal = await screen.findByRole('alert')
   expect(follows(screen.getByText(APPS_TEXT_LINE), refusal)).toBe(true)
+})
+
+const READY_PIN = { can_publish: true, publish_blocked_by: null, status: UP_TO_DATE }
+const refused = () => jsonResponse(422, { detail: 'refused', code: 'pinned_catalog.bot_cannot_post' })
+
+/** Renders a ready pin whose Publish POST answers what `answer` says, then fakes the clock. */
+async function renderReadyOnAFakedClock(answer: () => Response | Promise<Response>) {
+  renderPin(READY_PIN, (url, init) =>
+    url === '/pinned-catalog/publish' && init?.method === 'POST' ? answer() : undefined,
+  )
+  const publish = await screen.findByRole('button', { name: 'Publish' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  return async () => {
+    fireEvent.click(publish)
+    await flush()
+  }
+}
+
+test('the toast leaves 3000 ms after the first success even when a second lands inside', async () => {
+  const tap = await renderReadyOnAFakedClock(() => jsonResponse(200, READY_PIN))
+
+  await tap()
+  expect(screen.getByText('Catalog published')).toBeInTheDocument()
+  await advance(2000)
+  await tap()
+
+  await advance(999)
+  expect(screen.getByText('Catalog published')).toBeInTheDocument()
+  await advance(1)
+  expect(screen.queryByText('Catalog published')).not.toBeInTheDocument()
+})
+
+test('a new tap clears the refusal but not a running toast, and a new refusal joins it', async () => {
+  let answer: () => Response | Promise<Response> = () => jsonResponse(200, READY_PIN)
+  const tap = await renderReadyOnAFakedClock(() => answer())
+  await tap()
+  answer = refused
+  await tap()
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+
+  let release: (response: Response) => void = () => undefined
+  answer = () => new Promise<Response>((resolve) => (release = resolve))
+  await tap()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByText('Catalog published')).toBeInTheDocument()
+
+  release(refused())
+  await flush()
+  expect(screen.getByRole('alert')).toHaveTextContent('The bot cannot post in the channel')
+  expect(screen.getByText('Catalog published')).toBeInTheDocument()
 })
