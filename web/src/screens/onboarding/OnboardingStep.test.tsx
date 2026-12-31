@@ -17,7 +17,6 @@ import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { HOME, ONBOARDING_BOT, ONBOARDING_DONE } from '../../routes'
-import { DISCARD_DETAIL, ONBOARDING_TEXT } from '../../copy/onboarding'
 import { resolveKey } from '../../i18n/resolve'
 import { englishBundle } from '../../i18n/resources'
 import OnboardingStep from './OnboardingStep'
@@ -129,12 +128,6 @@ afterEach(() => {
 test('isFirst and isLast are decided by the position in the steps, one step each', () => {
   expect(ORDER.filter(isFirst)).toEqual(['variety'])
   expect(ORDER.filter(isLast)).toEqual(['categories'])
-})
-
-// New sale and Products still read these two exports; the part that deletes one removes its line.
-test('the words whose export stays read the same in the bundle', () => {
-  expect(resolveKey(englishBundle(), 'onboarding:back')).toBe(ONBOARDING_TEXT.back)
-  expect(resolveKey(englishBundle(), 'onboarding:discardDetail')).toBe(DISCARD_DETAIL)
 })
 
 test('step 1 has no "Back": "Close" is its only way out', async () => {

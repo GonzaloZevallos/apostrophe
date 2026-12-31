@@ -1,7 +1,6 @@
 /**
  * The Onboarding words that are not locale keys yet, and the limits of the area's copy. The step
- * frame and the step table read `locales/en/onboarding.json`; `ONBOARDING_TEXT.back` and
- * `DISCARD_DETAIL` stay exported while New sale and Products read them.
+ * frame and the step table read `locales/en/onboarding.json`.
  */
 
 import { baselineArgs } from './baselineArgs.ts'
@@ -12,8 +11,6 @@ import { STOCK_TEXT } from './stock.ts'
 export const LANGUAGE: 'es' | 'en' = 'en'
 
 export const NAMESPACE = 'onboarding'
-
-export const DISCARD_DETAIL = 'What you typed is lost: nothing has been saved yet.'
 
 export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', key: 'onboarding:discardDetail' },
@@ -47,7 +44,6 @@ export const ONBOARDING_TEXT = {
   thisIsWhatGotSetUp: 'This is what got set up in your business.',
   addMyFirstSale: 'Add my first sale',
   goToHome: 'Go to Home',
-  back: 'Back',
   anotherToAddNow: 'Have another to add now? Each one takes its name, its price and its initial stock.',
   withTodaysPriceAndStock: 'With today\'s price and its initial stock',
   firstAddAVariety: 'First add a product with today\'s price.',

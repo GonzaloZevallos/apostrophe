@@ -25,5 +25,8 @@
   "onboarding.ts:ONBOARDING_TEXT.discardWhatYouTyped": { "key": "onboarding:discardWhatYouTyped" },
   "onboarding.ts:ONBOARDING_TEXT.missing": { "key": "onboarding:missing", "params": ["name"] },
   "onboarding.ts:ONBOARDING_TEXT.goOnToTheSetup": { "key": "onboarding:goOnToTheSetup" },
-  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" }
+  "onboarding.ts:PARTLY_SAVED_DETAIL": { "key": "onboarding:partlySavedDetail" },
+  "onboarding.ts:DISCARD_DETAIL": { "key": "onboarding:discardDetail" },
+  "onboarding.ts:ONBOARDING_TEXT.back": { "key": "onboarding:back" },
+  "sales.ts:SALES_TEXT.back": { "key": "onboarding:back" }
 }
