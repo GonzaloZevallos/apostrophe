@@ -104,3 +104,15 @@ test.each([
 ])('with %d of room applied, the furthest offset of the page itself is %d', (room, maxY) => {
   expect(read('', room).maxY).toBe(maxY)
 })
+
+// The bar of this page takes 120 at the bottom, its inset 20 at the top.
+test.each([
+  ['nothing hidden', null, { top: 20, bottom: 120 }],
+  ['a keyboard hiding the bottom', { top: 0, height: 500 }, { top: 20, bottom: 300 }],
+  ['a visible stretch that starts below the top', { top: 90, height: 710 }, { top: 90, bottom: 120 }],
+  ['a stretch inside what is already taken', { top: 10, height: 780 }, { top: 20, bottom: 120 }],
+])('the space taken at each edge with %s', (_, visible, taken) => {
+  document.body.innerHTML = BAR
+
+  expect(floatingTarget(null, 0, visible).taken).toEqual(taken)
+})

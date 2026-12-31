@@ -21,8 +21,15 @@ function liveBoxes(selector: string, layer: Element | null): { top: number; bott
     .map(({ top, bottom }) => ({ top, bottom }))
 }
 
-/** `layer` is the result layer, or null while there is none; `room` is what it has added to the page. */
-export function floatingTarget(layer: Element | null, room: number): FloatingMeasure {
+/**
+ * `layer` is the result layer, or null while there is none; `room` is what it has added to the page.
+ * `visible` is the stretch of the viewport the keyboard leaves in sight, or null for all of it.
+ */
+export function floatingTarget(
+  layer: Element | null,
+  room: number,
+  visible: { top: number; height: number } | null = null,
+): FloatingMeasure {
   const viewport = window.innerHeight
   const onScreen = (selector: string) =>
     liveBoxes(selector, layer).filter(({ top, bottom }) => bottom > 0 && top < viewport)
@@ -35,10 +42,14 @@ export function floatingTarget(layer: Element | null, room: number): FloatingMea
   // The + stands above the bar's top edge by its lift and its ring.
   const overBar = token('--plus-lift') + token('--plus-ring')
   const bars = onScreen('.bar-inferior').map(({ top }) => viewport - top + overBar)
+  const hidden = visible ? { top: visible.top, bottom: viewport - visible.top - visible.height } : { top: 0, bottom: 0 }
 
   return {
     viewport,
-    taken: { top: token('--inset-arriba'), bottom: Math.max(token('--inset-abajo'), ...bars) },
+    taken: {
+      top: Math.max(token('--inset-arriba'), hidden.top),
+      bottom: Math.max(token('--inset-abajo'), hidden.bottom, ...bars),
+    },
     gap: token('--espacio-md'),
     protectedBoxes: liveBoxes(`[${PROTECTED_ATTRIBUTE}]`, layer),
     notices: onScreen('.aviso-flotante'),
